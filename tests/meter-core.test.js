@@ -356,6 +356,18 @@ test('collectTokenHistoryAsync runs dual-source scan and returns valid data stru
     assert.ok(data.costEstimate);
     assert.ok(data.costEstimate.pricedRequestsCount >= 2);
     assert.equal(data.costEstimate.unpricedRequestsCount, 0);
+    const dates = Object.keys(data.costEstimateByDay.all);
+    assert.equal(dates.length, 1);
+    const date = dates[0];
+    const allDay = data.costEstimateByDay.all[date];
+    const desktopDay = data.costEstimateByDay.desktop[date];
+    const cliDay = data.costEstimateByDay.cli[date];
+    assert.equal(allDay.pricedRequestsCount, 2);
+    assert.equal(desktopDay.pricedRequestsCount, 1);
+    assert.equal(cliDay.pricedRequestsCount, 1);
+    assert.equal(allDay.pricedCostUSD, data.costEstimate.pricedCostUSD);
+    assert.ok(Math.abs(allDay.pricedCostUSD - desktopDay.pricedCostUSD - cliDay.pricedCostUSD) < 0.00011);
+
   } finally {
     try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
     try { fs.rmSync(tempCliDir, { recursive: true, force: true }); } catch {}
@@ -1440,6 +1452,9 @@ test('pure data pool isolation, PR #38 neutral interruption, short-window TPS fi
   assert.ok(snapModels.some(m => m.productLabel === 'Gemini 4 Neon' && m.aliases?.includes('MODEL_PLACEHOLDER_M532')));
   assert.ok(!snapModels.some(m => [...(m.modelIds || []), ...(m.aliases || [])].includes('chat_123')));
   assert.equal(classifyModelQuotaAvailability({ tagTitle: 'New' }, { status: 'identified', tierKey: 'pro' }).noticeTitle, null);
+  for (const tagTitle of ['不可用', '無法使用', '无法使用']) {
+    assert.equal(classifyModelQuotaAvailability({ tagTitle }).unavailable, true);
+  }
   assert.equal(classifyModelQuotaAvailability({ allowedTiers: ['g1-ultra-tier'] }, { status: 'unidentified' }).noPermission, false);
   assert.equal(classifyModelQuotaAvailability({ allowedTiers: ['g1-ultra-tier'] }, { status: 'identified', tierKey: 'pro' }).noPermission, true);
 
@@ -1491,4 +1506,19 @@ test('pure data pool isolation, PR #38 neutral interruption, short-window TPS fi
   assert.equal(effOverride.tierKey, 'ultra');
   assert.equal(effOverride.ultraSubTier, '20x');
   assert.equal(effOverride.sources.tier, 'custom');
+});
+
+
+test('identified model costs add across dates and leave missing usage unpriced', () => {
+  const days = { '2026-11-29': { total: 100, input: 100 }, '2026-11-30': { total: 200, input: 200 } };
+  const costs = { '2026-11-29': { pricedCostUSD: 2, pricedTokens: 80, pricedRequestsCount: 1, unpricedTokens: 20 }, '2026-11-30': { pricedCostUSD: 3, pricedTokens: 200, pricedRequestsCount: 1 } };
+  const opts = { mode: 'identified', identifiedCosts: costs, todayStr: '2026-11-30' };
+  const total = calculateIntervalCost(days, Object.keys(days), 'gemini-3.8-flash', opts);
+  assert.equal(total.totalCostUSD, 5);
+  assert.equal(total.unpricedTokens, 20);
+  assert.equal(total.pricedCount, 2);
+  const missing = calculateIntervalCost(days, Object.keys(days), 'gemini-3.8-flash', { ...opts, identifiedCosts: {} });
+  assert.equal(missing.totalCostUSD, 0);
+  assert.equal(missing.unpricedTokens, 300);
+  assert.equal(missing.missingPricing, true);
 });

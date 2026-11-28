@@ -65,7 +65,7 @@
           const d = item.date;
           heatPopDate.textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日${item.isToday ? '（今日）' : (item.key === win.firstStr ? '（首次使用）' : '')}`;
           const costInfo = getDailyModelCost(item.rec, item.key, activeCostModel, { mode: activeCostMode });
-          const costStr = costInfo.costUSD > 0 ? ` · ≈ $${costInfo.costUSD.toFixed(2)}${formatUsdSecondaryParen(costInfo.costUSD)}` : '';
+          const costStr = costInfo.costUSD > 0 ? ` · ${formatIdentifiedCost(costInfo, 0)}` : (costInfo.unpricedTokens || costInfo.missingPricing ? ' · 未计价' : '');
           heatPopVal.textContent = item.tokens > 0 ? `${fmtYi(item.tokens)} Tokens${costStr}` : (item.isFuture ? '未来日期（待产生记录）' : '0 Tokens');
           if (item.rec) {
             heatPopDet.innerHTML = `
@@ -147,10 +147,10 @@
           mode: activeCostMode,
           todayStr: formatLocalYmd(win.today)
         });
-        const costStr = costAgg.totalCostUSD > 0 ? ` · ≈ $${costAgg.totalCostUSD.toFixed(2)}${formatUsdSecondaryParen(costAgg.totalCostUSD)}` : '';
+        const costStr = costAgg.totalCostUSD > 0 ? ` · ${formatIdentifiedCost(costAgg, costAgg.totalTokens)}` : (costAgg.totalTokens ? ' · 未计价' : '');
         heatPopDate.textContent = `${w.sDate.getFullYear()}.${w.sDate.getMonth() + 1}.${w.sDate.getDate()} - ${w.eDate.getMonth() + 1}.${w.eDate.getDate()}`;
         heatPopVal.textContent = w.sum > 0 ? `${fmtYi(w.sum)} Tokens${costStr}` : '0 Tokens';
-        heatPopDet.innerHTML = `<span>周累计 (折合日均 $${costAgg.dailyAverageUSD.toFixed(2)})</span>`;
+        heatPopDet.innerHTML = `<span>每周总量 (折合日均 $${costAgg.totalTokens && !costAgg.pricedCount ? '--' : costAgg.dailyAverageUSD.toFixed(2)})</span>`;
         heatPopDet.style.display = 'block';
         const r = col.getBoundingClientRect();
         positionHeatPopover(r.left + r.width / 2, r.top - 6);
@@ -257,10 +257,10 @@
         mode: activeCostMode,
         todayStr: formatLocalYmd(win.today)
       });
-      const costStr = costAgg.totalCostUSD > 0 ? ` · ≈ $${costAgg.totalCostUSD.toFixed(2)}${formatUsdSecondaryParen(costAgg.totalCostUSD)}` : '';
-      heatPopDate.textContent = `${pt.date.getFullYear()}年${pt.date.getMonth() + 1}月${pt.date.getDate()}日 (累计)`;
+      const costStr = costAgg.totalCostUSD > 0 ? ` · ${formatIdentifiedCost(costAgg, costAgg.totalTokens)}` : (costAgg.totalTokens ? ' · 未计价' : '');
+      heatPopDate.textContent = `${pt.date.getFullYear()}年${pt.date.getMonth() + 1}月${pt.date.getDate()}日 (截至当日总量)`;
       heatPopVal.textContent = `${fmtYi(pt.val)} Tokens${costStr}`;
-      heatPopDet.innerHTML = `<span>截至当日累计 (折合日均 $${costAgg.dailyAverageUSD.toFixed(2)})</span>`;
+      heatPopDet.innerHTML = `<span>截至当日总量 (折合日均 $${costAgg.totalTokens && !costAgg.pricedCount ? '--' : costAgg.dailyAverageUSD.toFixed(2)})</span>`;
       heatPopDet.style.display = 'block';
       positionHeatPopover(e.clientX, r.top + (height - (pt.val / max) * (height - 12)) - 6);
     };
@@ -288,9 +288,9 @@
     });
 
     sumTokensEl.textContent = `${fmtYi(costAgg.totalTokens)} Tokens`;
-    sumCostEl.textContent = `≈ $${costAgg.totalCostUSD.toFixed(2)}${formatUsdSecondaryParen(costAgg.totalCostUSD)}`;
-    sumDailyAvgEl.textContent = `$${costAgg.dailyAverageUSD.toFixed(2)}`;
-    sumActiveAvgEl.textContent = `$${costAgg.activeDailyAverageUSD.toFixed(2)} (${costAgg.activeDays}天)`;
+    sumCostEl.textContent = formatIdentifiedCost(costAgg, costAgg.totalTokens);
+    sumDailyAvgEl.textContent = costAgg.totalTokens && !costAgg.pricedCount ? '--' : `$${costAgg.dailyAverageUSD.toFixed(2)}`;
+    sumActiveAvgEl.textContent = costAgg.totalTokens && !costAgg.pricedCount ? '--' : `$${costAgg.activeDailyAverageUSD.toFixed(2)} (${costAgg.activeDays}天)`;
 
     if ((viewType === 'monthly' || viewType === 'yearly') && subRatioWrapEl && subRatioEl) {
       const plan = resolveEffectivePlanStatus(ANTIGRAVITY_TOKEN_DATA.planStatus, ANTIGRAVITY_TOKEN_DATA.customPlanSettings);
@@ -298,7 +298,7 @@
       const isAnnualPlan = String(plan.billingCycle || '').includes('年');
       const paidVal = (rawPaidVal !== null && isAnnualPlan) ? (rawPaidVal / 12) : rawPaidVal;
       const isZeroCost = plan.isZeroExtraCost || paidVal === 0;
-      if (!isZeroCost && paidVal > 0 && costAgg.totalCostUSD > 0) {
+      if (!isZeroCost && paidVal > 0 && costAgg.totalCostUSD > 0 && !costAgg.unpricedTokens && !costAgg.unpricedCount && !costAgg.missingPricing) {
         const subMonthlyUSD = plan.currency === 'USD' ? paidVal : (plan.actualPricePaidCNY ? (isAnnualPlan ? plan.actualPricePaidCNY / 12 : plan.actualPricePaidCNY) / 6.72 : paidVal);
         if (subMonthlyUSD > 0) {
           const ratio = (costAgg.totalCostUSD / (viewType === 'yearly' ? subMonthlyUSD * 12 : subMonthlyUSD)).toFixed(1);
@@ -388,7 +388,7 @@
 
       const showPop = () => {
         const costInfo = getDailyModelCost(rec, k, activeCostModel, { mode: activeCostMode });
-        const costStr = costInfo.costUSD > 0 ? ` · ≈ $${costInfo.costUSD.toFixed(2)}${formatUsdSecondaryParen(costInfo.costUSD)}` : '';
+        const costStr = costInfo.costUSD > 0 ? ` · ${formatIdentifiedCost(costInfo, 0)}` : (costInfo.unpricedTokens || costInfo.missingPricing ? ' · 未计价' : '');
         heatPopDate.textContent = `${targetYear}年${targetMonth + 1}月${day}日${isToday ? '（今日）' : ''}`;
         heatPopVal.textContent = tokens > 0 ? `${fmtYi(tokens)} Tokens${costStr}` : (isFuture ? '未来日期（待产生记录）' : '0 Tokens');
         if (rec) {
@@ -560,10 +560,10 @@
           mode: activeCostMode,
           todayStr: formatLocalYmd(win.today)
         });
-        const costStr = costAgg.totalCostUSD > 0 ? ` · ≈ $${costAgg.totalCostUSD.toFixed(2)}${formatUsdSecondaryParen(costAgg.totalCostUSD)}` : '';
+        const costStr = costAgg.totalCostUSD > 0 ? ` · ${formatIdentifiedCost(costAgg, costAgg.totalTokens)}` : (costAgg.totalTokens ? ' · 未计价' : '');
         heatPopDate.textContent = `${targetYear}年${item.monthName}${item.isCurrent ? '（进行中）' : (item.monthIndex === peakMonthIndex ? '（年度峰值）' : '')}`;
         heatPopVal.textContent = item.tokens > 0 ? `${fmtYi(item.tokens)} Tokens${costStr}` : (item.isFuture ? '未来月份（尚未产生用量）' : '0 Tokens');
-        heatPopDet.innerHTML = `<span>月累计 · 折合日均 $${costAgg.dailyAverageUSD.toFixed(2)} (活跃 ${costAgg.activeDays} 天)</span>`;
+        heatPopDet.innerHTML = `<span>每月总量 · 折合日均 $${costAgg.totalTokens && !costAgg.pricedCount ? '--' : costAgg.dailyAverageUSD.toFixed(2)} (活跃 ${costAgg.activeDays} 天)</span>`;
         heatPopDet.style.display = 'block';
 
         const r = g.getBoundingClientRect ? g.getBoundingClientRect() : { left: cx, top: cy, width: radius * 2 };

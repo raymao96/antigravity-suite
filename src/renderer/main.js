@@ -8,8 +8,8 @@
     calculateRequestApiCost,
     normalizeModelId,
     getLvlForRange,
-    getDailyModelCost,
-    calculateIntervalCost,
+    getDailyModelCost: calculateDailyModelCost,
+    calculateIntervalCost: calculateModelIntervalCost,
     convertToCNY,
     convertCurrency,
     resolveEffectivePlanStatus
@@ -132,7 +132,7 @@
   const range = value => value ? `≈ ${short(value.low)}–${short(value.high)}` : '—';
   const token = value => value == null ? '未提供' : `${fmt(value)} tokens`;
   const state = {
-    route: null, count: 0, latest: null, requestAt: 0, requestError: '',
+    route: null, count: 0, scanGeneratorCount: -1, latest: null, requestAt: 0, requestError: '',
     requestBusy: false, requestNext: 0, scanBusy: false, scanNext: 0,
     scanError: '', scan: null, generation: 0, controllers: new Set(),
     disposed: false, layoutMode: 'wide', tooltipOpen: false,
@@ -144,7 +144,18 @@
   let heatMonthOffset = 0;
   let heatYearOffset = 0;
   let activeCostModel = 'gemini-3.8-flash';
-  let activeCostMode = 'ref';
+  let activeCostMode = 'identified';
+  function getDailyModelCost(record, date, model, options = {}) {
+    return calculateDailyModelCost(record, date, model, { ...options, identifiedCosts: ANTIGRAVITY_TOKEN_DATA.costEstimateByDay?.[activeTokenSource] });
+  }
+  function calculateIntervalCost(map, dates, model, options = {}) {
+    return calculateModelIntervalCost(map, dates, model, { ...options, identifiedCosts: ANTIGRAVITY_TOKEN_DATA.costEstimateByDay?.[activeTokenSource] });
+  }
+  function formatIdentifiedCost(cost, totalTokens = 0) {
+    if (totalTokens > 0 && !cost.pricedCount) return '暂无可计价数据';
+    const amount = `≈ $${Number(cost.totalCostUSD ?? cost.costUSD ?? 0).toFixed(2)}${formatUsdSecondaryParen(Number(cost.totalCostUSD ?? cost.costUSD ?? 0))}`;
+    return amount + ((cost.unpricedTokens || cost.unpricedCount || cost.missingPricing) ? ' · 部分未计价' : '');
+  }
   let autoCheckUpdate = false;
   let cachedLatestRelease = null;
 
@@ -2324,7 +2335,7 @@
     if (!drawerBody) return;
     const isHidden = drawerBody.style.display === 'none' || !drawerBody.style.display;
     drawerBody.style.display = isHidden ? 'block' : 'none';
-    if (drawerArrow) drawerArrow.textContent = isHidden ? '▲ 点击收起明细' : '▼ 点击展开明细';
+    if (drawerArrow) drawerArrow.textContent = isHidden ? '▲ 收起明细' : '▼ 展开明细';
     btnDetails.setAttribute('aria-expanded', String(isHidden));
   });
 
@@ -2357,7 +2368,8 @@
 
   // 费用估算范围（默认本期：自然月）与估值模式（默认参考模型折算，首屏展示真实用量价值）
   let activeCostScope = 'period'; // 'period' | 'all'
-  let costModelMode = 'ref'; // 'ref' | 'hybrid' | 'identified'
+  let costModelMode = 'identified'; // 'ref' | 'hybrid' | 'identified'
+  let selectedCostMonth = null;
   let activeRefMode = 'all'; // 兼容旧接口 'all' | 'hybrid'
 
   function switchCostScope(scope) {
@@ -2368,6 +2380,14 @@
   }
   el('cost-btn-scope-period')?.addEventListener('click', () => switchCostScope('period'));
   el('cost-btn-scope-all')?.addEventListener('click', () => switchCostScope('all'));
+
+  el('cost-month-select')?.addEventListener('focus', () => {
+    if (activeCostScope !== 'period') switchCostScope('period');
+  });
+  el('cost-month-select')?.addEventListener('change', event => {
+    selectedCostMonth = event.target.value;
+    switchCostScope('period');
+  });
 
   function switchCostModelMode(mode) {
     costModelMode = mode;
@@ -2403,6 +2423,20 @@
 
   function renderActiveCostEstimateView() {
     const isPeriod = activeCostScope === 'period';
+    const currentMonth = ANTIGRAVITY_TOKEN_DATA.currentPeriod?.key || '';
+    const months = Object.keys(ANTIGRAVITY_TOKEN_DATA.costEstimateByMonth || {}).sort().reverse();
+    if (currentMonth && !months.includes(currentMonth)) months.unshift(currentMonth);
+    if (!selectedCostMonth || (!months.includes(selectedCostMonth) && months.length)) selectedCostMonth = currentMonth || months[0];
+    const monthSelect = el('cost-month-select');
+    if (monthSelect) {
+      const options = months.map(month => `<option value="${month}">${month}</option>`).join('');
+      if (monthSelect.innerHTML !== options) monthSelect.innerHTML = options;
+      monthSelect.value = selectedCostMonth || '';
+    }
+    const monthDaily = Object.entries(ANTIGRAVITY_TOKEN_DATA.dailyMapBySource?.[activeTokenSource] || ANTIGRAVITY_TOKEN_DATA.dailyMap || {})
+      .filter(([date]) => date.startsWith(selectedCostMonth || currentMonth))
+      .reduce((sum, [, day]) => ({ input: sum.input + Number(day.input || 0), cache: sum.cache + Number(day.cache || 0), output: sum.output + Number(day.output || 0), total: sum.total + Number(day.total || 0) }), { input: 0, cache: 0, output: 0, total: 0 });
+    const hasMonthData = Boolean(ANTIGRAVITY_TOKEN_DATA.costEstimateByMonth?.[selectedCostMonth]);
     const titleEl = el('cost-card-title');
     const periodTag = el('cost-period-tag');
     const grandVal = el('cost-grand-val');
@@ -2423,24 +2457,24 @@
     const outVal = el('ref-cost-output-val');
     const outTok = el('ref-cost-output-tok');
 
-    if (titleEl) titleEl.textContent = isPeriod ? '💰 本期 API 参考金额' : '💰 全量 API 参考金额';
+    if (titleEl) titleEl.textContent = isPeriod ? '💰 每月 API 参考金额' : '💰 全部用量 API 参考金额';
     if (periodTag) {
-      const pKey = ANTIGRAVITY_TOKEN_DATA.currentPeriod?.label || '本月自然月';
-      periodTag.textContent = isPeriod ? pKey : '全历史累计';
+      const pKey = selectedCostMonth ? `${selectedCostMonth} (自然月)` : (ANTIGRAVITY_TOKEN_DATA.currentPeriod?.label || '本月自然月');
+      periodTag.textContent = isPeriod ? pKey : '全部用量';
     }
 
     // 1. 提取当前范围真实用量与折算数据
     const curIn = isPeriod
-      ? Number(ANTIGRAVITY_TOKEN_DATA.summary?.currentMonthInput || 0)
+      ? (hasMonthData ? monthDaily.input : Number(ANTIGRAVITY_TOKEN_DATA.summary?.currentMonthInput || 0))
       : Number(ANTIGRAVITY_TOKEN_DATA.summary?.totalInputTokens || 0);
     const curCa = isPeriod
-      ? Number(ANTIGRAVITY_TOKEN_DATA.summary?.currentMonthCache || 0)
+      ? (hasMonthData ? monthDaily.cache : Number(ANTIGRAVITY_TOKEN_DATA.summary?.currentMonthCache || 0))
       : Number(ANTIGRAVITY_TOKEN_DATA.summary?.totalCacheTokens || 0);
     const curOut = isPeriod
-      ? Number(ANTIGRAVITY_TOKEN_DATA.summary?.currentMonthOutput || 0)
+      ? (hasMonthData ? monthDaily.output : Number(ANTIGRAVITY_TOKEN_DATA.summary?.currentMonthOutput || 0))
       : Number(ANTIGRAVITY_TOKEN_DATA.summary?.totalOutputTokens || 0);
     const curTotal = isPeriod
-      ? Number(ANTIGRAVITY_TOKEN_DATA.summary?.monthTokens || (curIn + curCa + curOut))
+      ? (hasMonthData ? monthDaily.total : Number(ANTIGRAVITY_TOKEN_DATA.summary?.monthTokens || (curIn + curCa + curOut)))
       : Number(ANTIGRAVITY_TOKEN_DATA.summary?.grandTotalTokens || (curIn + curCa + curOut));
 
     const refAll = ANTIGRAVITY_TOKEN_DATA.referenceCost?.all || {};
@@ -2453,7 +2487,7 @@
 
     const ceSourceMap = ANTIGRAVITY_TOKEN_DATA.costEstimateBySource || {};
     const ceAll = ceSourceMap[activeTokenSource] || ceSourceMap.all || ANTIGRAVITY_TOKEN_DATA.costEstimate || {};
-    const cePeriod = ANTIGRAVITY_TOKEN_DATA.costEstimateCurrentMonth || ceAll;
+    const cePeriod = ANTIGRAVITY_TOKEN_DATA.costEstimateByMonth?.[selectedCostMonth]?.[activeTokenSource] || ANTIGRAVITY_TOKEN_DATA.costEstimateCurrentMonth || ceAll;
     const curIdentified = isPeriod ? cePeriod : ceAll;
 
     let apiCost = 0;
@@ -2462,6 +2496,17 @@
 
     // 2. 估值模式计算
     let effectiveRef = curRef;
+    let effectiveHybrid = curHybrid;
+    const costCore = typeof __AGContextMeterCore !== 'undefined' ? __AGContextMeterCore : null;
+    if (isPeriod && hasMonthData && costCore?.calculateReferenceModelCost) {
+      const totals = { inputTokens: curIn, cacheTokens: curCa, outputTokens: curOut, totalTokens: curTotal };
+      const pricingDate = `${selectedCostMonth}-01`;
+      effectiveRef = costCore.calculateReferenceModelCost(totals, 'gemini-3.8-flash', { pricingDate });
+      effectiveHybrid = costCore.calculateReferenceModelCost(totals, 'gemini-3.8-flash', { pricingDate, mode: 'unpriced_only', knownUsage: { byCategory: curIdentified.byCategory, costUSD: curIdentified.pricedCostUSD } });
+    }
+    for (const [id, label] of [['cost-input-label', '输入 Token'], ['cost-cache-label', '缓存读取'], ['cost-output-label', '输出 Token']]) {
+      const node = el(id); if (node) node.textContent = label;
+    }
     if ((effectiveRef.totalCostUSD === undefined || effectiveRef.totalCostUSD === null) && curTotal > 0) {
       const core = typeof __AGContextMeterCore !== 'undefined' ? __AGContextMeterCore : null;
       if (core && core.calculateReferenceModelCost) {
@@ -2482,7 +2527,7 @@
     const scopeDescEl = el('cost-scope-desc');
     if (scopeDescEl) {
       const srcName = activeTokenSource === 'desktop' ? '桌面端' : activeTokenSource === 'cli' ? 'CLI' : '全部来源';
-      const pLabel = isPeriod ? (ANTIGRAVITY_TOKEN_DATA.currentPeriod?.label || '本月自然月') : '全历史累计';
+      const pLabel = isPeriod ? (selectedCostMonth ? `${selectedCostMonth} (自然月)` : '本月自然月') : '全部用量';
       scopeDescEl.textContent = `${srcName} · ${pLabel}`;
     }
     const nonPaidBadge = el('cost-non-paid-badge');
@@ -2503,7 +2548,7 @@
         }
       }
       if (grandSub) {
-        grandSub.textContent = `统一按 ${effectiveRef.modelDisplayName || 'Gemini 3.8 Flash'} 估算 (输入 ${formatUsdEstimate(rateIn)} / 缓存 ${formatUsdEstimate(rateCa)} / 输出 ${formatUsdEstimate(rateOut)} 每百万 Token)`;
+        grandSub.textContent = `统一按 ${effectiveRef.modelDisplayName || 'Gemini 3.8 Flash'} 估算 (输入 ${formatUsdEstimate(rateIn)} / 缓存 ${`$${rateCa}`} / 输出 ${formatUsdEstimate(rateOut)} 每百万 Token)`;
       }
       pillText = '参考模型估算';
       pillClass = 'key-pill pill-muted';
@@ -2515,7 +2560,7 @@
       if (outVal) outVal.textContent = `$${Number(effectiveRef.outputCostUSD || (curOut * rateOut / 1e6)).toFixed(2)}`;
       if (outTok) outTok.textContent = `${fmtYi(curOut)} tok`;
     } else if (costModelMode === 'hybrid') {
-      const h = curHybrid.hybrid || {};
+      const h = effectiveHybrid.hybrid || {};
       apiCost = Number(h.combinedTotalUSD || effectiveRef.totalCostUSD || 0);
       if (grandVal) {
         grandVal.textContent = formatUsdEstimate(apiCost, '约 ');
@@ -2544,7 +2589,7 @@
 
       if (grandVal) {
         if (totalCount === 0) {
-          grandVal.textContent = '暂无记录';
+          grandVal.textContent = curTotal > 0 ? '暂无法估值' : '暂无记录';
         } else if (pricedCount === 0) {
           grandVal.textContent = '暂无法估值';
           grandVal.title = '当前范围内已扫描请求均缺少模型信息或费率未收录，未记为 $0';
@@ -2555,7 +2600,7 @@
       }
       if (grandSub) {
         grandSub.textContent = pricedCount > 0
-          ? `仅计入 ${pricedCount} 条已知真实模型调用`
+          ? `按内置模型费率估算，计入 ${pricedCount} 条已识别模型调用`
           : '当前范围内请求缺少模型型号（未按 $0 计入）';
       }
       if (pricedCount === 0) {
@@ -2567,16 +2612,17 @@
         pillClass = `key-pill ${pct >= 100 ? 'pill-good' : 'pill-warn'}`;
       }
 
-      if (inVal) inVal.textContent = `$${((curIdentified.byCategory?.inputTokens || 0) * rateIn / 1e6).toFixed(2)}`;
+      if (inVal) inVal.textContent = curIdentified.byCategoryCost ? `$${Number(curIdentified.byCategoryCost.input || 0).toFixed(2)}` : '--';
       if (inTok) inTok.textContent = `${fmtYi(curIdentified.byCategory?.inputTokens || 0)} tok`;
-      if (caVal) caVal.textContent = `$${((curIdentified.byCategory?.cacheTokens || 0) * rateCa / 1e6).toFixed(2)}`;
+      if (caVal) caVal.textContent = curIdentified.byCategoryCost ? `$${Number(curIdentified.byCategoryCost.cache || 0).toFixed(2)}` : '--';
       if (caTok) caTok.textContent = `${fmtYi(curIdentified.byCategory?.cacheTokens || 0)} tok`;
-      if (outVal) outVal.textContent = `$${((curIdentified.byCategory?.outputTokens || 0) * rateOut / 1e6).toFixed(2)}`;
+      if (outVal) outVal.textContent = curIdentified.byCategoryCost ? `$${Number(curIdentified.byCategoryCost.output || 0).toFixed(2)}` : '--';
       if (outTok) outTok.textContent = `${fmtYi(curIdentified.byCategory?.outputTokens || 0)} tok`;
     }
 
     if (covPill) {
       covPill.textContent = pillText;
+      covPill.title = costModelMode === 'identified' ? '根据可计价的请求笔数与 token 用量比例估算；有未计价 token 时取两者较低值，未计价资料不计入费用。' : '';
       covPill.className = pillClass;
       covPill.setAttribute?.('class', pillClass);
     }
@@ -2589,13 +2635,13 @@
     if (subSpendVal && subNote) {
       if (ps.actualPricePaid === 0 || ps.isZeroExtraCost) {
         subSpendVal.textContent = `${curSymbol}0`;
-        subNote.textContent = `${ps.acquisitionSourceName || '免费活动'} · 用户确认 · 免费权益使用中${isPeriod ? '' : ' · 全量累计不直接对比单月支出'}`;
+        subNote.textContent = `${ps.acquisitionSourceName || '免费活动'} · 用户确认 · 免费权益使用中${isPeriod ? '' : ' · 全部用量不直接对比单月支出'}`;
       } else if (ps.actualPricePaid !== null && ps.actualPricePaid !== undefined) {
         subSpendVal.textContent = `${curSymbol}${Number(ps.actualPricePaid).toFixed(2)}`;
-        subNote.textContent = `${ps.acquisitionSourceName || '订阅支出'} · 实付 (${ps.billingCycle || '月付'})${ps.isExpired ? ' · ⚠️ 权益已到期' : ''}${isPeriod ? '' : ' · 全量累计不直接对比单月支出'}`;
+        subNote.textContent = `${ps.acquisitionSourceName || '订阅支出'} · 实付 (${ps.billingCycle || '月付'})${ps.isExpired ? ' · ⚠️ 权益已到期' : ''}${isPeriod ? '' : ' · 全部用量不直接对比单月支出'}`;
       } else if (ps.officialPriceMonthly !== null && ps.officialPriceMonthly !== undefined) {
         subSpendVal.textContent = '实付未知';
-        subNote.textContent = `公开参考价 $${ps.officialPriceMonthly}/月（实付未确认）${isPeriod ? '' : ' · 全量累计不直接对比单月支出'}`;
+        subNote.textContent = `公开参考价 $${ps.officialPriceMonthly}/月（实付未确认）${isPeriod ? '' : ' · 全部用量不直接对比单月支出'}`;
       } else {
         subSpendVal.textContent = '未知';
         subNote.textContent = '未获取到套餐与实付数据';
@@ -2615,13 +2661,13 @@
       }
     }
 
-    // 4. 用量与参考差额指标条（注明累计处理 Token，含缓存读取）
+    // 4. 用量与参考差额指标条（注明处理 Token 总数，含缓存读取）
     if (usageSummary) {
-      usageSummary.textContent = `累计处理 Token: ${fmtYi(curTotal)} (含 ${fmtYi(curCa)} 缓存读取)`;
+      usageSummary.textContent = `处理 Token 总数: ${fmtYi(curTotal)} (含 ${fmtYi(curCa)} 缓存读取)`;
     }
     if (diffSummary) {
       if (!isPeriod) {
-        diffSummary.textContent = '全量累计不直接与单月费用做差额比较 · 避免跨月虚高';
+        diffSummary.textContent = '全部用量不直接与单月费用做差额比较 · 避免跨月虚高';
       } else if (ps.actualPricePaid === 0 || ps.isZeroExtraCost) {
         diffSummary.textContent = `与此 API 方案参考差额 约 +$${apiCost.toFixed(2)} (免费权益使用中 · 不计算无限倍数)`;
       } else if (ps.actualPricePaid !== null && ps.currency === 'USD') {
@@ -2642,7 +2688,7 @@
       if (unpricedReasons.unsupportedModel) reasonParts.push(`${unpricedReasons.unsupportedModel} 条模型未收录公开费率`);
       if (unpricedReasons.missingUsage) reasonParts.push(`${unpricedReasons.missingUsage} 条缺少用量数据`);
       const unpricedTokensStr = curIdentified.unpricedTokens > 0 ? `，涉及约 ${fmtYi(curIdentified.unpricedTokens)} 未估值 Token` : '';
-      const unpricedNote = reasonParts.length ? `；未识别部分：${reasonParts.join('，')}${unpricedTokensStr}（已按所选参考模型价表折算）` : '';
+      const unpricedNote = (reasonParts.length || curIdentified.unpricedTokens > 0) ? `；未计价部分：${reasonParts.join('，')}${unpricedTokensStr}${costModelMode === 'identified' ? '（未计入金额）' : '（参考模型模式下折算）'}` : '';
       breakdown.textContent = `已识别真实模型明细：${modelDetails || '暂无已匹配真实模型'}${unpricedNote}。`;
     }
 
@@ -3007,6 +3053,7 @@
     }
 
     ANTIGRAVITY_TOKEN_DATA.rawPayload = payload;
+    ANTIGRAVITY_TOKEN_DATA.costEstimateByDay = payload.costEstimateByDay || null;
 
     const core = typeof __AGContextMeterCore !== 'undefined' ? __AGContextMeterCore : null;
     const todayStr = formatLocalYmd(new Date());
@@ -3117,6 +3164,7 @@
     if (payload.costEstimate) {
       ANTIGRAVITY_TOKEN_DATA.costEstimate = payload.costEstimate;
     }
+    if (payload.costEstimateByMonth) ANTIGRAVITY_TOKEN_DATA.costEstimateByMonth = payload.costEstimateByMonth;
     if (payload.costEstimateCurrentMonth) {
       ANTIGRAVITY_TOKEN_DATA.costEstimateCurrentMonth = payload.costEstimateCurrentMonth;
     }
@@ -3193,16 +3241,16 @@
     const tYearCost = el('t-year-cost');
 
     if (tTotalCost) {
-      tTotalCost.textContent = `≈ $${totalCostAgg.totalCostUSD.toFixed(2)}${formatUsdSecondaryParen(totalCostAgg.totalCostUSD)} · 日均 $${totalCostAgg.dailyAverageUSD.toFixed(2)}`;
+      tTotalCost.textContent = `${formatIdentifiedCost(totalCostAgg, totalCostAgg.totalTokens)}${totalCostAgg.pricedCount ? ` · 日均 $${totalCostAgg.dailyAverageUSD.toFixed(2)}` : ''}`;
     }
     if (tTodayCost) {
-      tTodayCost.textContent = `≈ $${todayCostInfo.costUSD.toFixed(2)}${formatUsdSecondaryParen(todayCostInfo.costUSD)}`;
+      tTodayCost.textContent = formatIdentifiedCost(todayCostInfo, shownToday);
     }
     if (tMonthCost) {
-      tMonthCost.textContent = `≈ $${monthCostAgg.totalCostUSD.toFixed(2)}${formatUsdSecondaryParen(monthCostAgg.totalCostUSD)} · 日均 $${monthCostAgg.dailyAverageUSD.toFixed(2)}`;
+      tMonthCost.textContent = `${formatIdentifiedCost(monthCostAgg, monthCostAgg.totalTokens)}${monthCostAgg.pricedCount ? ` · 日均 $${monthCostAgg.dailyAverageUSD.toFixed(2)}` : ''}`;
     }
     if (tYearCost) {
-      tYearCost.textContent = `≈ $${yearCostAgg.totalCostUSD.toFixed(2)}${formatUsdSecondaryParen(yearCostAgg.totalCostUSD)} · 日均 $${yearCostAgg.dailyAverageUSD.toFixed(2)}`;
+      tYearCost.textContent = `${formatIdentifiedCost(yearCostAgg, yearCostAgg.totalTokens)}${yearCostAgg.pricedCount ? ` · 日均 $${yearCostAgg.dailyAverageUSD.toFixed(2)}` : ''}`;
     }
 
     // 规范化已完整保留输入/缓存/输出分类，执行费用视图渲染
@@ -3435,7 +3483,7 @@
     const statusEl = el('up-pop-status');
     const applyBtn = el('btn-apply-update');
 
-    // 检查桥接是否存在；若缺失则直接判定为更新功能不可用，严禁显示“最新”
+    // 检查桥接是否存在；若缺失则直接判定为更新功能無法使用，严禁显示“最新”
     const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.8.2';
     const hasBridge = typeof window !== 'undefined' && typeof window.contextMeterAPI?.checkUpdate === 'function';
     if (!hasBridge) {
@@ -3712,7 +3760,7 @@
     } else if (session) {
       tipTitle.textContent = '上下文窗口（本地估算）：';
       tipPct.textContent = '等待请求统计（仅归档估算）';
-      tipDetail.textContent = `会话累计 ≈ ${fmtBubbleToken(session.total.low)}–${fmtBubbleToken(session.total.high)} token`;
+      tipDetail.textContent = `会话总量 ≈ ${fmtBubbleToken(session.total.low)}–${fmtBubbleToken(session.total.high)} token`;
     } else {
       tipTitle.textContent = '上下文窗口：';
       tipPct.textContent = '数据尚未就绪';
@@ -3798,7 +3846,7 @@
       : state.scanError ? '全会话扫描未完成：' + state.scanError
       : incomplete ? `存在 ${session.unknownFiles} 个附件含未知内容；会话总量仍未计全，不能据此保证不会超限。`
       : d?.estimated ? '只有客户端估算，附件等内容可能未计全；当前请求真实占用未知。'
-      : '请求用量与会话累计分别统计；会话 token 数始终为本地估算。';
+      : '请求用量与会话总量分别统计；会话 token 数始终为本地估算。';
     el('status').textContent = status;
 
     const corpus = session ? `会话${range(session.total)}${incomplete ? '＋未知' : ''}` : state.scanBusy ? '会话扫描中…' : '会话待扫描';
@@ -3863,7 +3911,7 @@
         }
 
         const usedTokenCount = d?.actual != null ? d.actual : (d?.used != null ? d.used : (d?.estimate != null ? d.estimate : (session?.total?.low ?? null)));
-        const budgetTokenCount = d?.budget || (d?.serviceLimit ? d.serviceLimit : 983040);
+        const budgetTokenCount = d?.budget || (d?.serviceLimit ? d.serviceLimit : 512000);
 
         if (disp.isOverflow) {
           if (keyUsed) keyUsed.textContent = d.serviceLimit ? `>${short(d.serviceLimit)}` : '超限';
@@ -4062,9 +4110,82 @@
         latestVal.cacheCliffRisk = (latestVal.actual || 0) >= 328000
           ? 'critical'
           : ((latestVal.actual || 0) >= 240000 ? 'warn' : 'none');
-        state.latest = latestVal;
+        latestVal.runtimeBudget = latestVal.budget || null;
+        try {
+          const cp = window.__AGContextMeterSettings?.customPlan;
+          if (cp && typeof cp === 'object') {
+            let customLim = 0;
+            if (cp.contextScopeMode !== 'per_model') {
+              if (cp.contextUnifiedPreference?.mode === 'fixed' && Number(cp.contextUnifiedPreference.limitTokens) > 0) {
+                customLim = Math.round(Number(cp.contextUnifiedPreference.limitTokens));
+              }
+            } else if (cp.contextPreferences && typeof cp.contextPreferences === 'object') {
+              const cands = [latestVal.modelId, latestVal.modelRaw, latestVal.model].map(v => String(v || '').trim().toLowerCase()).filter(Boolean);
+              for (const [k, ent] of Object.entries(cp.contextPreferences)) {
+                if (!ent || ent.mode !== 'fixed' || !(Number(ent.limitTokens) > 0)) continue;
+                const ek = [k, ent.modelId, ent.label].map(v => String(v || '').trim().toLowerCase()).filter(Boolean);
+                if (cands.some(c => ek.includes(c))) { customLim = Math.round(Number(ent.limitTokens)); break; }
+              }
+            }
+            if (customLim > 0) {
+              latestVal.budget = customLim;
+              if (latestVal.actual != null && !latestVal.exceeded) {
+                latestVal.percent = (latestVal.actual / customLim) * 100;
+              }
+            }
+          }
+        } catch {}
+        const matchedRow = latestIdx >= 0 ? rows[latestIdx] : null;
+        let matchedMaxStepIdx = -1;
+        const rawStepCandidates = Array.isArray(matchedRow?.stepIndices) && matchedRow.stepIndices.length > 0
+          ? matchedRow.stepIndices
+          : ((matchedRow?.stepIndex != null && matchedRow.stepIndex !== '') || (matchedRow?.step_index != null && matchedRow.step_index !== '')
+            ? [matchedRow.stepIndex ?? matchedRow.step_index]
+            : []);
+        const validMatchedSteps = rawStepCandidates
+          .filter((v) => v !== null && v !== '' && typeof v !== 'boolean')
+          .map(Number)
+          .filter((n) => Number.isFinite(n) && n >= 0);
+        if (validMatchedSteps.length > 0) {
+          matchedMaxStepIdx = Math.max(...validMatchedSteps);
+          latestVal.stepCount = matchedMaxStepIdx + 1;
+        }
+        latestVal.speedStepIndex = latestVal.speed ? matchedMaxStepIdx : -1;
+        latestVal.speedCreatedAtMs = 0;
+        latestVal.speedUsageSignature = '';
+        latestVal.metaMaxStepIndex = matchedMaxStepIdx;
+        latestVal.exactUsageStepIndex = matchedMaxStepIdx;
+        latestVal.updatedAtMs = Date.now();
+        const pf = state.postCompactFloor;
+        const curExact = typeof state.latest?.exactUsageStepIndex === 'number' ? state.latest.exactUsageStepIndex : -1;
+        const pfExact = (pf && pf.route === id && typeof pf.latest?.exactUsageStepIndex === 'number') ? pf.latest.exactUsageStepIndex : -1;
+        const knownExact = Math.max(curExact, pfExact);
+        const knownStepCount = Math.max(Number(state.latest?.stepCount || 0), pf && pf.route === id ? Number(pf.latest?.stepCount || 0) : 0);
+        const rowHasTrailingScanSteps = matchedMaxStepIdx >= 0 && matchedMaxStepIdx === knownExact && knownStepCount > matchedMaxStepIdx + 1;
+        const rowProvenAfterCp = Boolean(
+          pf && pf.route === id && matchedMaxStepIdx >= 0 && pf.lastCheckpointStepIdx >= 0 &&
+          matchedMaxStepIdx > pf.lastCheckpointStepIdx && matchedMaxStepIdx >= knownExact && !rowHasTrailingScanSteps
+        );
+        const sameScannedUnindexed = matchedMaxStepIdx < 0 && state.scanGeneratorCount >= 0 && state.count <= state.scanGeneratorCount && Number(state.latest?.stepCount) > 0;
+        const rowBehindKnownStep = (knownExact >= 0 && (matchedMaxStepIdx < 0 || matchedMaxStepIdx < knownExact || rowHasTrailingScanSteps)) || sameScannedUnindexed;
+        const rowPredatesFloorCp = Boolean(pf && pf.route === id && matchedMaxStepIdx >= 0 && pf.lastCheckpointStepIdx >= 0 && matchedMaxStepIdx <= pf.lastCheckpointStepIdx);
+        let adoptedLatest = false;
+        if (rowBehindKnownStep) {
+          if (pf && pf.route === id && state.count > pf.generatorCount) pf.generatorCount = state.count;
+          if (pf && pf.route === id && pf.latest && pfExact >= curExact) state.latest = pf.latest;
+        } else if (pf && pf.route === id && !rowProvenAfterCp && (rowPredatesFloorCp || (matchedMaxStepIdx < 0 && pf.lastCheckpointStepIdx >= 0 && knownExact > pf.lastCheckpointStepIdx) || (state.count <= pf.generatorCount && (latestVal.actual || 0) > ((pf.latest?.actual || 0) + 5000)))) {
+          if ((rowPredatesFloorCp || matchedMaxStepIdx < 0) && state.count > pf.generatorCount) pf.generatorCount = state.count;
+          state.latest = pf.latest;
+        } else {
+          if (pf && (rowProvenAfterCp || state.count > pf.generatorCount)) state.postCompactFloor = null;
+          state.latest = latestVal;
+          adoptedLatest = true;
+        }
+        if (adoptedLatest) state.requestAt = Date.now();
+      } else {
+        state.requestAt = Date.now();
       }
-      state.requestAt = Date.now(); state.requestError = '';
+      state.requestError = '';
     } catch (e) {
       if (generation === state.generation && !state.disposed && !(state.requestAt > startedAt && state.latest)) {
         state.requestError = e.name === 'AbortError' ? '读取超时' : e.message;
@@ -4091,9 +4212,27 @@
       if (Number.isFinite(genCount) && genCount > state.count) {
         state.count = genCount;
       }
-      if (result.data.scannedAt >= state.requestAt && result.data.latest) {
-        state.latest = result.data.latest;
-        state.requestAt = result.data.scannedAt;
+      const scanLat = result.data.latest;
+      const curExact = typeof state.latest?.exactUsageStepIndex === 'number' ? state.latest.exactUsageStepIndex : -1;
+      const scanExact = typeof scanLat?.exactUsageStepIndex === 'number' ? scanLat.exactUsageStepIndex : -1;
+      const scanCp = typeof scanLat?.lastCheckpointStepIdx === 'number' ? scanLat.lastCheckpointStepIdx : -1;
+      const staleCompactScan = Boolean(
+        scanLat?.compressionDetected && scanCp >= 0 && curExact > scanCp &&
+        (scanExact < 0 || curExact > scanExact || (curExact === scanExact && !state.latest?.compressionDetected))
+      );
+      const scanBehindCur = scanExact >= 0 && curExact >= 0 && scanExact < curExact;
+      const scanBlockedByFloor = Boolean(state.postCompactFloor && state.postCompactFloor.route === id && state.postCompactFloor.lastCheckpointStepIdx >= 0 && scanExact < 0 && !scanLat?.compressionDetected);
+      if (!staleCompactScan && scanLat?.compressionDetected && scanLat?.postCompactAtGeneratorCount != null) {
+        state.scanGeneratorCount = Number.isFinite(genCount) ? Math.max(genCount, state.count) : state.count;
+        state.postCompactFloor = { route: id, generatorCount: scanLat.postCompactAtGeneratorCount, lastCheckpointStepIdx: scanCp, latest: scanLat };
+        state.latest = scanLat;
+        state.requestAt = result.data.scannedAt || Date.now();
+        state.requestError = '';
+      } else if (!staleCompactScan && !scanBehindCur && !scanBlockedByFloor && scanLat && (scanExact > curExact || result.data.scannedAt >= state.requestAt)) {
+        state.scanGeneratorCount = Number.isFinite(genCount) ? Math.max(genCount, state.count) : state.count;
+        if (state.postCompactFloor && state.postCompactFloor.route === id && scanExact > state.postCompactFloor.lastCheckpointStepIdx) state.postCompactFloor = null;
+        state.latest = scanLat;
+        state.requestAt = Math.max(state.requestAt, result.data.scannedAt || Date.now());
         state.requestError = '';
       }
       state.latest = withStepError(state.latest);
@@ -4122,7 +4261,7 @@
       if (state.reportedFinalCallIds) state.reportedFinalCallIds.clear();
       if (state.reportedFinalCallOutputs) state.reportedFinalCallOutputs.clear();
       Object.assign(state, {
-        route: id, count: 0, latest: null, sessionCalls: [], sessionCostTotal: 0,
+        route: id, count: 0, scanGeneratorCount: -1, latest: null, postCompactFloor: null, sessionCalls: [], sessionCostTotal: 0,
         requestAt: 0, requestError: '', requestBusy: false, requestNext: 0,
         scanBusy: false, scanNext: 0, scanError: '', scan: null,
         reportedFinalCallIds: state.reportedFinalCallIds || new Set(),
@@ -4142,7 +4281,7 @@
   const timer = setInterval(tick, 500);
   /* @INSERT_ZH_TW_CONVERTER */
   /* @INSERT_SUITE_SETTINGS_MODULE */
-  globalThis.__AGContextMeter = {
+  globalThis.__AGContextMeter = window.__AGContextMeter = {
     version: typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.8.2',
     ensureAlive: () => {
       if (state.disposed) return false;
@@ -4248,6 +4387,68 @@
     findTopRightClusterForTest: () => findTopRightCluster(),
     syncWindowControlsOverlayForTest: () => syncWindowControlsOverlay(),
     computeWindowControlsWidthForTest: el => computeWindowControlsWidth(el),
+    invalidateAfterCompact: (cascadeId, compactInfo) => {
+      if (state.disposed || !compactInfo || typeof compactInfo !== 'object') return false;
+      const liveId = route();
+      if (liveId && liveId !== state.route) tick();
+      if (!state.route) return false;
+      const norm = v => String(v || '').trim().split('/').pop() || '';
+      if (cascadeId && norm(cascadeId) !== norm(state.route)) return false;
+      const compactCpIdx = typeof compactInfo.lastCheckpointStepIdx === 'number' ? compactInfo.lastCheckpointStepIdx : (state.latest?.lastCheckpointStepIdx ?? -1);
+      const curExactStep = typeof state.latest?.exactUsageStepIndex === 'number' ? state.latest.exactUsageStepIndex : (typeof state.latest?.metaMaxStepIndex === 'number' ? state.latest.metaMaxStepIndex : -1);
+      if (compactCpIdx >= 0 && curExactStep > compactCpIdx) return false;
+      const compactedUsed = Math.max(0, Math.round(Number(compactInfo.contextUsed ?? compactInfo.usedTokens ?? compactInfo.actual ?? 0) || 0));
+      if (!compactedUsed) return false;
+      const curActual = Number(state.latest?.actual ?? state.latest?.used ?? 0) || 0;
+      const regrown = Number(compactInfo.compressionAfter || 0) > 0 && compactedUsed > Number(compactInfo.compressionAfter) + 50000;
+      if (regrown) return false;
+      if (curActual > 0 && !state.latest?.compressionDetected && curActual <= compactedUsed + 5000) return false;
+      const effBudget = Math.round(Number(compactInfo.contextLimit ?? compactInfo.limitTokens ?? state.latest?.budget ?? 512000) || 512000);
+      const inTok = Math.max(0, Math.round(Number(compactInfo.inputTokens ?? 0) || 0));
+      const cRead = Math.max(0, Math.round(Number(compactInfo.cacheReadTokens ?? 0) || 0));
+      const outTok = Math.max(0, Math.round(Number(compactInfo.outputTokens ?? 0) || 0));
+      const totalIn = (inTok + cRead) || compactedUsed;
+      const postTps = Number(compactInfo.tokPerSec || 0) > 0 ? Number(Number(compactInfo.tokPerSec).toFixed(1)) : 0;
+      const nextLatest = {
+        ...(state.latest || {}),
+        used: compactedUsed, actual: compactedUsed, estimate: compactedUsed, budget: effBudget,
+        runtimeBudget: Number(compactInfo.runtimeBudget || state.latest?.runtimeBudget || 0) || null,
+        physicalMaxTokens: Number(compactInfo.physicalMaxTokens || state.latest?.physicalMaxTokens || 0) || null,
+        estimated: false, exceeded: false, network: false, error: '',
+        input: totalIn, cached: cRead, uncachedInput: inTok,
+        cacheHitRate: typeof compactInfo.cacheHitRate === 'number' ? Number(compactInfo.cacheHitRate.toFixed(1)) : (totalIn > 0 ? Number(((cRead / totalIn) * 100).toFixed(1)) : 100),
+        output: outTok,
+        speed: postTps > 0 ? {
+          tps: postTps, streamingTps: postTps, duration: Number(compactInfo.lastDurationSec || 0) || null,
+          ttft: Number(compactInfo.ttftSec || 0) || null, streamingSec: null, outputTokens: outTok, thinkingTokens: 0, responseTokens: outTok
+        } : null,
+        speedStepIndex: postTps > 0 ? Math.max(0, Number(compactInfo.stepCount || 1) - 1) : -1,
+        metaMaxStepIndex: -1, exactUsageStepIndex: compactCpIdx,
+        percent: effBudget > 0 ? (compactedUsed / effBudget) * 100 : null,
+        model: compactInfo.modelDisplayName || state.latest?.model || '', modelId: compactInfo.modelId || state.latest?.modelId || null,
+        status: 'reported', compressionDetected: true,
+        compressionBefore: Number(compactInfo.compressionBefore || curActual || 0) || 0,
+        compressionAfter: Number(compactInfo.compressionAfter || compactedUsed) || compactedUsed,
+        cacheDropDetected: false, cacheCliffRisk: compactedUsed >= 328000 ? 'critical' : (compactedUsed >= 240000 ? 'warn' : 'none'),
+        postCompactAtGeneratorCount: state.count, lastCheckpointStepIdx: compactCpIdx,
+        stepCount: Number(compactInfo.stepCount || state.latest?.stepCount || 0) || 0,
+        updatedAtMs: Number(compactInfo.updatedAtMs || Date.now())
+      };
+      state.postCompactFloor = { route: state.route, generatorCount: state.count, lastCheckpointStepIdx: nextLatest.lastCheckpointStepIdx, latest: nextLatest };
+      state.latest = nextLatest;
+      state.requestAt = Date.now();
+      render();
+      return true;
+    },
+    refresh: () => {
+      if (state.disposed) return false;
+      const liveId = route();
+      if (liveId && liveId !== state.route) tick();
+      if (!state.route) return false;
+      state.requestNext = 0;
+      state.scanNext = 0;
+      return Promise.allSettled([scan(state.generation, state.route, true), requestPoll(state.generation, state.route)]);
+    },
     snapshot: () => ({ route: state.route, count: state.count, latest: state.latest, scan: state.scan, requestError: state.requestError, scanError: state.scanError, scanBusy: state.scanBusy, layoutMode: state.layoutMode, sessionCalls: state.sessionCalls, sessionCostTotal: state.sessionCostTotal }),
     dispose() {
       state.disposed = true;

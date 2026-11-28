@@ -591,7 +591,7 @@
       subtitle: '自訂側邊欄模型額度、Codex 主題、字型與快速鍵。所有設定會即時同步至 Suite 設定檔。',
       secQuota: '側邊欄模型額度',
       quotaSidebarLbl: '側邊欄模型額度',
-      quotaSidebarDesc: '在「系統設定」上方顯示模型群組的 5h / 7d 剩餘額度；收合側邊欄時隱藏',
+      quotaSidebarDesc: '在「系統設定」上方顯示模型群組的 5h / 7d 剩餘額度；摺疊側邊欄時隱藏',
       quotaPoolFilterLbl: '顯示範圍',
       quotaPoolFilterDesc: '選擇自動跟隨目前模型，或固定只顯示單一模型池',
       poolAll: '自動跟隨目前模型',
@@ -615,7 +615,7 @@
       qOtherHidden: '隱藏',
       secSuite: '外觀與互動增強',
       topbarQuotaLbl: '頂欄配額膠囊 (G4 · C)',
-      topbarQuotaDesc: '在右下角狀態列顯示精簡配額膠囊，點選可展開各模型明細',
+      topbarQuotaDesc: '在右下角狀態列顯示精簡配額膠囊，點選可顯示各模型明細',
       codexThemeLbl: 'Codex 純白／炭黑主題',
       codexThemeDesc: '套用高對比純白與中性炭黑配色，隨 IDE 淺色／深色模式自動切換',
       deadlockHealerLbl: '避免設定視窗卡住',
@@ -3709,18 +3709,6 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
       escHtml(s.secSuite) +
       '</span></div>' +
       '<div class="ag-s-card">' +
-      '<div class="ag-s-row"><div class="ag-s-row-main">' +
-      '<div class="ag-s-row-info"><label class="ag-s-row-label" for="ag-s-sw-topbar-quota">' +
-      escHtml(s.topbarQuotaLbl) +
-      '</label><div class="ag-s-row-desc">' +
-      escHtml(s.topbarQuotaDesc) +
-      '</div></div>' +
-      '<input id="ag-s-sw-topbar-quota" type="checkbox" switch role="switch" class="ag-s-switch" data-bind-flag="showTopbarQuota" aria-label="' +
-      escHtml(s.topbarQuotaLbl) +
-      '" ' +
-      (currentShowTopbarQuota ? 'checked' : '') +
-      ' />' +
-      '</div></div>' +
       '<div class="ag-s-row"><div class="ag-s-row-main">' +
       '<div class="ag-s-row-info"><label class="ag-s-row-label" for="ag-s-sw-codex-theme">' +
       escHtml(s.codexThemeLbl) +

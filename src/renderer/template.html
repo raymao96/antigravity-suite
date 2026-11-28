@@ -287,16 +287,16 @@
           <span class="drawer-trigger-left">
             <span>底层统计与附件检查</span>
           </span>
-          <span id="drawer-arrow" class="drawer-arrow">▼ 点击展开明细</span>
+          <span id="drawer-arrow" class="drawer-arrow">▼ 展开明细</span>
         </button>
         <div id="drawer-body" class="drawer-body" style="display:none;">
           <p id="status">正在核对请求和附件…</p><p id="model"></p>
           <h4>最近一次模型请求</h4>
           <dl><dt>请求状态</dt><dd id="request-status">—</dd><dt>模型返回输入＋输出</dt><dd id="actual">—</dd><dt>本地估算（可能未计入附件）</dt><dd id="estimate">—</dd><dt>客户端预算上限</dt><dd id="budget">—</dd><dt>该次报错的服务端限制</dt><dd id="service-limit">—</dd><dt>相对客户端预算</dt><dd id="percent">—</dd></dl>
-          <h4>整个会话累计内容 · 本地估算</h4>
+          <h4>整个会话总量 · 本地估算</h4>
           <dl><dt>可读取文本 token 估算</dt><dd id="session-total">扫描中…</dd><dt>实际读取文字字符数</dt><dd id="characters">—</dd><dt>用户消息</dt><dd id="user">—</dd><dt>模型回复</dt><dd id="assistant">—</dd><dt>可见思考内容</dt><dd id="thinking">—</dd><dt>工具调用与工具输出</dt><dd id="tools">—</dd><dt>历史压缩摘要</dt><dd id="summaries">—</dd><dt>当前系统提示与工具定义</dt><dd id="system">—</dd><dt>上传／输出附件文本</dt><dd id="attachment-total">—</dd><dt>历史步骤完整性</dt><dd id="steps">—</dd></dl>
           <p id="coverage"></p><h4>附件逐项检查</h4><div id="files"></div><button id="refresh" type="button">重新扫描整段会话与附件</button>
-          <p id="note">会话累计包含当前可读取的全部历史记录（含已压缩内容），不等同于每次实际发给模型的长度，也不能直接用累计值除以 1M 判断剩余容量。附件原文与工具读取出的内容可能在记录中分别计入一次；尚未发送的草稿和待上传文件暂未计入，新上传文件会使下次请求明显增大。<br><br>本地数值仅按字数粗略推算，并非模型官方精确分词；图片、音视频、加密或不可读文件会单独标为「未知」而非按零计。只有模型服务端返回的统计才属于实际用量；所有扫描均在本机完成，不会向外部上传文件，也不会执行文件中的宏或公式。</p>
+          <p id="note">会话总量包含当前可读取的全部历史记录（含已压缩内容），不等同于每次实际发给模型的长度，也不能直接用总量除以 1M 判断剩余容量。附件原文与工具读取出的内容可能在记录中分别计入一次；尚未发送的草稿和待上传文件暂未计入，新上传文件会使下次请求明显增大。<br><br>本地数值仅按字数粗略推算，并非模型官方精确分词；图片、音视频、加密或不可读文件会单独标为「未知」而非按零计。只有模型服务端返回的统计才属于实际用量；所有扫描均在本机完成，不会向外部上传文件，也不会执行文件中的宏或公式。</p>
           <p id="updated"></p>
         </div>
       </div>
@@ -660,7 +660,7 @@
         <div id="cost-compact-summary">
           <!-- 1. 标题与范围标签 -->
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-            <span id="cost-card-title" style="font-size:12.5px;font-weight:600;color:var(--ag-text-primary)">💰 本期 API 参考金额</span>
+            <span id="cost-card-title" style="font-size:12.5px;font-weight:600;color:var(--ag-text-primary)">💰 每月 API 参考金额</span>
             <span id="cost-period-tag" class="key-pill pill-muted" style="font-size:11px">本月自然月</span>
           </div>
           <!-- 2. 来源与时间短行 -->
@@ -682,6 +682,17 @@
             </div>
             <button id="btn-cost-fill-sub" class="switch-pill-btn" type="button" style="padding:1px 6px;font-size:11px" title="设置当前账号订阅来源与实付金额">补充</button>
           </div>
+          <!-- 统计范围与覆盖率 -->
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+            <span style="font-size:11px;color:var(--ag-text-muted)">统计范围:</span>
+            <div style="display:flex;align-items:center;gap:4px">
+              <button id="cost-btn-scope-period" class="switch-pill-btn active" type="button" style="padding:1px 6px;font-size:11px">按月</button>
+              <select id="cost-month-select" aria-label="选择自然月" style="font-size:11px;max-width:110px"></select>
+              <button id="cost-btn-scope-all" class="switch-pill-btn" type="button" style="padding:1px 6px;font-size:11px">全部用量</button>
+              <span id="cost-coverage-pill" class="key-pill pill-muted" style="font-size:11px">100% 折算覆盖</span>
+            </div>
+          </div>
+
           <!-- 6. 展开详情入口 -->
           <div id="cost-expand-bar" style="display:flex;justify-content:flex-end">
             <button id="btn-cost-details-toggle" class="switch-pill-btn" type="button" style="padding:2px 10px;font-size:11px">展开详情 ▼</button>
@@ -690,46 +701,36 @@
 
         <!-- 详细选项与分析区（展开后完整呈现，默认收起） -->
         <div id="cost-details-pane" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--ag-border-subcard)">
-          <!-- 高级控制条：范围与覆盖率 -->
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
-            <span style="font-size:11px;color:var(--ag-text-muted)">统计范围:</span>
-            <div style="display:flex;align-items:center;gap:4px">
-              <button id="cost-btn-scope-period" class="switch-pill-btn active" type="button" style="padding:1px 6px;font-size:11px">本期</button>
-              <button id="cost-btn-scope-all" class="switch-pill-btn" type="button" style="padding:1px 6px;font-size:11px">全量历史</button>
-              <span id="cost-coverage-pill" class="key-pill pill-muted" style="font-size:11px">100% 折算覆盖</span>
-            </div>
-          </div>
-
           <!-- 估值模式快捷切换（中性“参考模型估算”） -->
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--ag-border-subcard)">
             <span style="font-size:11px;color:var(--ag-text-muted)">估值模式:</span>
             <div class="source-switch-bar">
-              <button id="cost-btn-mode-ref" class="switch-pill-btn active" type="button" style="padding:1px 6px;font-size:11px">参考模型估算</button>
+              <button id="cost-btn-mode-ref" class="switch-pill-btn" type="button" style="padding:1px 6px;font-size:11px">参考模型估算</button>
               <button id="cost-btn-mode-hybrid" class="switch-pill-btn" type="button" style="padding:1px 6px;font-size:11px">混合模式</button>
-              <button id="cost-btn-mode-identified" class="switch-pill-btn" type="button" style="padding:1px 6px;font-size:11px">仅已识别模型</button>
+              <button id="cost-btn-mode-identified" class="switch-pill-btn active" type="button" style="padding:1px 6px;font-size:11px">仅已识别模型</button>
             </div>
           </div>
 
           <!-- 用量与参考差额指标条（注明包含缓存读取） -->
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 8px;background:var(--ag-bg-subcard);border-radius:6px;margin-bottom:8px">
-            <span id="cost-usage-summary" style="font-size:11px;font-weight:600;color:var(--ag-text-primary)">累计处理 Token: -- (含 -- 缓存读取)</span>
+            <span id="cost-usage-summary" style="font-size:11px;font-weight:600;color:var(--ag-text-primary)">处理 Token 总数: -- (含 -- 缓存读取)</span>
             <span id="cost-diff-summary" style="font-size:11px;color:var(--ag-text-muted)">参考差额约 +$0.00 (API 折算 - 实际支出)</span>
           </div>
 
           <!-- 分类单价与公式明细卡片（输入、缓存读取、输出） -->
           <div id="ref-cost-breakdown-cards" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px">
             <div class="t-card" style="padding:6px">
-              <div style="font-size:11px;color:var(--ag-text-muted)">输入 Token ($0.75/M)</div>
+              <div style="font-size:11px;color:var(--ag-text-muted)"><span id="cost-input-label">输入 Token</span></div>
               <div id="ref-cost-input-val" style="font-size:12px;font-weight:600;color:var(--ag-text-primary)">$0.00</div>
               <div id="ref-cost-input-tok" style="font-size:11px;color:var(--ag-text-muted)">0 tok</div>
             </div>
             <div class="t-card" style="padding:6px">
-              <div style="font-size:11px;color:var(--ag-text-muted)">缓存读取 (约 $0.08/M 优惠)</div>
+              <div style="font-size:11px;color:var(--ag-text-muted)"><span id="cost-cache-label">缓存读取</span></div>
               <div id="ref-cost-cache-val" style="font-size:12px;font-weight:600;color:var(--ag-text-primary)">$0.00</div>
               <div id="ref-cost-cache-tok" style="font-size:11px;color:var(--ag-text-muted)">0 tok</div>
             </div>
             <div class="t-card" style="padding:6px">
-              <div style="font-size:11px;color:var(--ag-text-muted)">输出 Token ($3.75/M)</div>
+              <div style="font-size:11px;color:var(--ag-text-muted)"><span id="cost-output-label">输出 Token</span></div>
               <div id="ref-cost-output-val" style="font-size:12px;font-weight:600;color:var(--ag-text-primary)">$0.00</div>
               <div id="ref-cost-output-tok" style="font-size:11px;color:var(--ag-text-muted)">0 tok</div>
             </div>
@@ -764,7 +765,7 @@
       <div id="tokens-main-view">
         <div class="token-stat-cards" id="token-stat-cards">
           <div class="t-card">
-            <div class="t-card-lbl"><span>累计处理 Token</span><span style="color:var(--ag-text-muted)">总计</span></div>
+            <div class="t-card-lbl"><span>处理 Token 总数</span><span style="color:var(--ag-text-muted)">总计</span></div>
             <div style="font-size:11px;color:var(--ag-text-muted);margin:-2px 0 4px">含缓存读取</div>
             <div class="t-card-val" id="t-total-val">--</div>
             <div class="t-card-sub" id="t-total-sub">读取中...</div>
@@ -807,7 +808,7 @@
             <button class="heat-tab-btn" id="h-tab-weekly" role="tab" aria-selected="false" type="button" tabindex="-1">每周</button>
             <button class="heat-tab-btn" id="h-tab-monthly" role="tab" aria-selected="false" type="button" tabindex="-1">每月</button>
             <button class="heat-tab-btn" id="h-tab-yearly" role="tab" aria-selected="false" type="button" tabindex="-1">今年</button>
-            <button class="heat-tab-btn" id="h-tab-cum" role="tab" aria-selected="false" type="button" tabindex="-1">累计总量</button>
+            <button class="heat-tab-btn" id="h-tab-cum" role="tab" aria-selected="false" type="button" tabindex="-1">总量走势</button>
           </div>
         </div>
         <div class="heat-scroll-box" id="h-scroll-box">
@@ -845,7 +846,7 @@
           </div>
         </div>
         <div class="heat-cost-disclaimer">
-          说明：每日统计按基础费率估算（未单独拆分长上下文阶梯价），实际金额可能略高；若有逐次请求记录则优先按实计算。
+          说明：按已识别模型的逐次调用与内置费率估算；未识别模型及缺少调用记录的用量未计价，金额并非实际支出。
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:11px;color:var(--ag-text-muted);flex-wrap:wrap;gap:6px">
           <span>点击或悬浮格子查看当日详细 Token 构成</span>
@@ -973,7 +974,7 @@
               <div class="color-item" id="token-drawer-mirror-accent">
                 <span class="color-item-lbl">全局强调与顶部总数色</span>
                 <div class="color-item-ctrls">
-                  <button id="swatch-tokenTotal-tokens" class="color-swatch-btn" type="button" data-color-slot="tokenTotal" data-color-label="顶部总 Token 数" title="总累计颜色"></button>
+                  <button id="swatch-tokenTotal-tokens" class="color-swatch-btn" type="button" data-color-slot="tokenTotal" data-color-label="顶部总 Token 数" title="总量颜色"></button>
                   <button id="swatch-tokenAccent-tokens" class="color-swatch-btn" type="button" data-color-slot="tokenAccent" data-color-label="全局主题强调色" title="强调指标颜色"></button>
                   <button id="reset-all-colors-tokens" class="color-reset-btn" type="button">全部恢复跟随主题</button>
                 </div>

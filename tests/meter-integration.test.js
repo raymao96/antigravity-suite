@@ -390,3 +390,22 @@ test('单元测试：BaseWindow / WebContentsView 架构适配与 WebContents �
     assert.doesNotThrow(() => closedListener(), '窗口关闭时清理探测定时器绝不抛错');
   }
 });
+
+test('live host detects active watchdogs in other fallback state directories', () => {
+  const os = require('node:os');
+  const { findConflictingLiveSession } = require('../asar-engine');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-live-duplicate-'));
+  const current = path.join(root, 'current');
+  const other = path.join(root, 'other');
+  try {
+    fs.mkdirSync(current);
+    fs.mkdirSync(other);
+    fs.writeFileSync(path.join(other, '.live-session.json'), JSON.stringify({ pid: 12345 }));
+    const directories = [current, other];
+    assert.deepEqual(findConflictingLiveSession(current, { directories, isAlive: pid => pid === 12345 }), { pid: 12345, stateDir: other });
+    assert.equal(findConflictingLiveSession(current, { directories, isAlive: () => false }), null);
+    assert.equal(findConflictingLiveSession(other, { directories, isAlive: () => true }), null);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

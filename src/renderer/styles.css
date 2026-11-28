@@ -610,6 +610,7 @@
     }
 
     /* 用户自定义功能显示开关 */
+    :host([data-hide-context="true"]) #badge,
     :host([data-hide-tokens="true"]) #badge-tokens,
     :host([data-hide-tokens="true"]) #overflow-tokens-btn,
     :host([data-hide-cli="true"]) #badge-cli,

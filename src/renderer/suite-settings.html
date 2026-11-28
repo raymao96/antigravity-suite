@@ -114,16 +114,20 @@
           <div class="settings-card-desc">按需开启或隐藏顶栏入口与对话区挂件，点击立即生效。</div>
           <div class="settings-feature-grid">
             <label class="settings-feature-item">
+              <span class="settings-feature-name">顶部：上下文与输出速度</span>
+              <input id="set-feat-context" type="checkbox" class="settings-checkbox" checked />
+            </label>
+            <label class="settings-feature-item">
+              <span class="settings-feature-name">右下角：上下文胶囊</span>
+              <input id="set-feat-footer-context" type="checkbox" class="settings-checkbox" checked />
+            </label>
+            <label class="settings-feature-item">
               <span class="settings-feature-name">顶部：总用量统计</span>
               <input id="set-feat-tokens" type="checkbox" class="settings-checkbox" checked />
             </label>
             <label class="settings-feature-item">
               <span class="settings-feature-name">顶部：CLI 终端入口</span>
               <input id="set-feat-cli" type="checkbox" class="settings-checkbox" checked />
-            </label>
-            <label class="settings-feature-item">
-              <span class="settings-feature-name">顶部：模型配额胶囊</span>
-              <input id="set-feat-quota" type="checkbox" class="settings-checkbox" checked />
             </label>
             <label class="settings-feature-item">
               <span class="settings-feature-name">侧栏：模型额度卡</span>
@@ -347,6 +351,13 @@
                 <span class="settings-pref-desc">官方默认满 512K 才整理，对话过长后稍作停顿就容易卡顿数分钟。开启后，上下文满 240K 或发生缓存失效时，会在回复结束且输入框为空时自动发送 /compact 压缩历史</span>
               </div>
               <input id="set-auto-compact" type="checkbox" class="settings-checkbox" checked />
+            </label>
+            <label class="settings-pref-row settings-pref-check">
+              <div class="settings-pref-meta">
+                <span class="settings-pref-name">长消息与代码块折叠</span>
+                <span class="settings-pref-desc">超长代码块与历史长回复自动折叠（保留开头摘要，生成中与最新回复保持展开），支持随时一键展开或收起</span>
+              </div>
+              <input id="set-long-fold" type="checkbox" class="settings-checkbox" checked />
             </label>
           </div>
         </div>

@@ -708,14 +708,9 @@ test('5. Two-way sync between Suite Settings (#panel-settings) and ag-codex-over
     assert.equal(selPool.value, 'all');
     assert.equal(selStyle.value, 'segments');
 
-    // Toggle topbar quota inside native settings -> Suite Settings showTopbarQuota flag syncs
-    const meterHost = env.doc.getElementById('ag-context-meter');
-    const chkFeatQuota = env.shadowRoot.getElementById('set-feat-quota');
-    env.win.dispatchEvent(new env.win.CustomEvent('ag-suite-prefs-changed', {
-      detail: { featureFlags: { showTopbarQuota: false } }
-    }));
-    assert.equal(chkFeatQuota.checked, false);
-    assert.equal(meterHost.getAttribute('data-hide-quota'), 'true');
+    // 左下角额度卡保留开关，顶部重复入口不再提供开关
+    assert.ok(env.shadowRoot.getElementById('set-feat-sidebar-quota'));
+    assert.ok(!fs.readFileSync(path.join(__dirname, '..', 'src/renderer/suite-settings.html'), 'utf8').includes('id="set-feat-quota"'));
 
     codexApi.dispose();
     meterApi.dispose?.();

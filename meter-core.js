@@ -227,7 +227,7 @@
       }
     }
     // 仅在有明确协议依据的消息（exa.codeium_common_pb.QuotaInfo，普通 proto3 float + json omitempty）中，
-    // 若非不可用/已禁用且存在有效 resetTime、同时无其它冲突字段时，才将省略的 remainingFraction 按 0 耗尽处理；
+    // 若非無法使用/已禁用且存在有效 resetTime、同时无其它冲突字段时，才将省略的 remainingFraction 按 0 耗尽处理；
     // 对于 QuotaSummaryBucket（oneof remaining）或未指明契约的任意缺字段响应，证据不足一律视为未知。
     const canInferProto3ScalarZero = options.schemaKind === 'codeium_quota_info' || options.allowProto3ZeroDefault === true;
     const isExplicitlyDisabled = Boolean(options.unavailable || rawQuota.disabled === true);
@@ -384,7 +384,7 @@
     }
     const tagTitle = typeof config.tagTitle === 'string' ? config.tagTitle.trim() : '';
     const tagDesc = typeof config.tagDescription === 'string' ? config.tagDescription.trim() : '';
-    const isTagUnavailable = /^(unavailable|disabled|不可用|无权限|無權限)$/i.test(tagTitle) || /unavailable|disabled|不可用|无权限|無權限/i.test(tagTitle);
+    const isTagUnavailable = /^(unavailable|disabled|不可用|无法使用|無法使用|无权限|無權限)$/i.test(tagTitle) || /unavailable|disabled|不可用|无法使用|無法使用|无权限|無權限/i.test(tagTitle);
     const isDecorativeBadgeTag = isDecorativeBadgeTagTitle(tagTitle);
     const isExplicitNoticeTag = /^notice$/i.test(tagTitle);
     const isTagNotice = !isTagUnavailable && (Boolean(tagDesc) || isExplicitNoticeTag || (Boolean(tagTitle) && !isDecorativeBadgeTag));
@@ -618,7 +618,7 @@
       };
     }
 
-    // 6. 服务暂不可用 (Service Unavailable)
+    // 6. 服務暫時無法使用 (Service Unavailable)
     const unavailMatch = /(?:UNAVAILABLE|\b503\b|\b502\b|\b504\b|server overloaded|high demand|Bad Gateway|Service Unavailable)/i.test(error);
     if (unavailMatch) {
       return {
@@ -692,25 +692,31 @@
     const serviceLimit = classification.serviceLimit || null;
 
     const usage = lastRetry ? lastRetry.usage : m.usage;
-    const input = number(usage?.inputTokens), cached = number(usage?.cacheReadTokens);
+    let input = number(usage?.inputTokens ?? usage?.promptTokens);
+    const cached = number(usage?.cacheReadTokens ?? usage?.cachedTokens);
+    const cacheCreate = number(usage?.cacheCreationTokens);
     const thinking = number(usage?.thinkingOutputTokens), responseTokens = number(usage?.responseOutputTokens);
-    const rawOutput = number(usage?.outputTokens);
+    const rawOutput = number(usage?.outputTokens ?? usage?.completionTokens);
     const combinedOutput = (thinking !== null || responseTokens !== null) ? ((thinking || 0) + (responseTokens || 0)) : null;
     const output = (rawOutput !== null && rawOutput > 0)
       ? rawOutput
       : ((combinedOutput !== null && combinedOutput > 0) ? combinedOutput : (rawOutput ?? responseTokens));
-    const hasInput = (input || 0) + (cached || 0) > 0;
+    if (((input || 0) + (cached || 0) + (cacheCreate || 0) + (output || 0)) === 0 && usage?.totalTokens !== undefined) {
+      const tf = number(usage.totalTokens);
+      if (tf !== null && tf > 0) input = tf;
+    }
+    const hasInput = (input || 0) + (cached || 0) + (cacheCreate || 0) > 0;
 
     // 解耦维度：错误发生时不强制归零已有上下文用量
     const prevContext = options.previousValidContext || null;
-    const totalInputTokens = (input || 0) + (cached || 0);
+    const totalInputTokens = (input || 0) + (cached || 0) + (cacheCreate || 0);
     const actualCached = hasInput ? (cached || 0) : (prevContext?.cached || 0);
-    const uncachedInput = hasInput ? (input || 0) : (prevContext?.uncachedInput ?? null);
+    const uncachedInput = hasInput ? ((input || 0) + (cacheCreate || 0)) : (prevContext?.uncachedInput ?? null);
     const cacheHitRate = hasInput && totalInputTokens > 0
       ? Number(((actualCached / totalInputTokens) * 100).toFixed(1))
       : (prevContext?.cacheHitRate ?? null);
 
-    let actual = hasInput && !error ? (input || 0) + (cached || 0) + (output || 0) : null;
+    let actual = hasInput && !error ? totalInputTokens + (output || 0) : null;
     if (actual === null && prevContext && prevContext.actual != null && !exceeded) {
       actual = prevContext.actual;
     }
@@ -770,6 +776,7 @@
       estimated: actual === null,
       input: hasInput ? totalInputTokens : (prevContext?.input || null),
       cached: actualCached,
+      cacheCreation: hasInput ? (cacheCreate || 0) : (prevContext?.cacheCreation || 0),
       uncachedInput,
       cacheHitRate,
       output: output ?? (prevContext?.output ?? null),
@@ -1758,6 +1765,7 @@
     let pricedCacheTokens = 0;
     let pricedOutputTokens = 0;
     let pricedThinkingTokens = 0;
+    let pricedInputCost = 0, pricedCacheCost = 0, pricedOutputCost = 0;
     let unpricedTokens = Number(extraUnpricedTokens) || 0;
     let pricedRequestsCount = 0;
     let unpricedRequestsCount = Number(extraUnpricedCount) || 0;
@@ -1772,6 +1780,9 @@
       const calc = calculateRequestApiCost(req);
       if (calc.isPriced) {
         pricedCostUSD += calc.costUSD;
+        pricedInputCost += calc.inputTokens * calc.matchedTier.inputPerMillion / 1e6;
+        pricedCacheCost += calc.cacheTokens * calc.matchedTier.cacheReadPerMillion / 1e6;
+        pricedOutputCost += calc.outputTokens * calc.matchedTier.outputPerMillion / 1e6;
         pricedTokens += calc.totalTokens;
         pricedInputTokens += (calc.inputTokens || 0);
         pricedCacheTokens += (calc.cacheTokens || 0);
@@ -1835,6 +1846,7 @@
       unpricedRequestsCount,
       pricedTokens,
       unpricedTokens,
+      byCategoryCost: { input: pricedInputCost, cache: pricedCacheCost, output: pricedOutputCost },
       byCategory: {
         inputTokens: pricedInputTokens,
         cacheTokens: pricedCacheTokens,
@@ -3658,6 +3670,20 @@
       return { costUSD: 0, inputCost: 0, cacheCost: 0, outputCost: 0 };
     }
     const mode = options.mode || 'ref';
+    if (mode === 'identified') {
+      const priced = options.identifiedCosts?.[dateKey];
+      const pricedCount = Number(priced?.pricedRequestsCount || 0);
+      return {
+        costUSD: Number(priced?.pricedCostUSD || 0),
+        inputCost: Number(priced?.byCategoryCost?.input || 0),
+        cacheCost: Number(priced?.byCategoryCost?.cache || 0),
+        outputCost: Number(priced?.byCategoryCost?.output || 0),
+        pricedCount,
+        unpricedTokens: Math.max(Number(priced?.unpricedTokens || 0), Math.max(0, Number(dayRecord.total || 0) - Number(priced?.pricedTokens || 0))),
+        unpricedCount: Number(priced?.unpricedRequestsCount || 0),
+        missingPricing: !priced
+      };
+    }
     const pricingDate = options.pricingDate ? String(options.pricingDate).slice(0, 10) : '2026-11-08';
     const cacheKey = `${dateKey}:${modelKey}:${mode}:${pricingDate}:${dayRecord.input || 0}:${dayRecord.cache || 0}:${dayRecord.output || 0}:${dayRecord.total || 0}`;
     if (_dailyCostCache.has(cacheKey)) {
@@ -3700,6 +3726,7 @@
     let totalCostUSD = 0;
     let pastDays = 0;
     let activeDays = 0;
+    let pricedCount = 0, unpricedTokens = 0, unpricedCount = 0, missingPricing = false;
 
     for (const key of dateKeys) {
       const isFuture = key > todayStr;
@@ -3716,6 +3743,10 @@
 
         const cost = getDailyModelCost(rec, key, modelKey, options);
         totalCostUSD += cost.costUSD;
+        pricedCount += cost.pricedCount || 0;
+        unpricedTokens += cost.unpricedTokens || 0;
+        unpricedCount += cost.unpricedCount || 0;
+        missingPricing ||= Boolean(cost.missingPricing);
       }
     }
 
@@ -3728,6 +3759,7 @@
       inputTokens,
       cacheTokens,
       outputTokens,
+      pricedCount, unpricedTokens, unpricedCount, missingPricing,
       totalCostUSD: Number(totalCostUSD.toFixed(4)),
       pastDays,
       activeDays,

@@ -201,10 +201,10 @@ test('drawer toggle controls secondary technical details visibility', () => {
   assert.ok(body);
   btn.click();
   assert.equal(body.style.display, 'block');
-  assert.equal(arrow.textContent, '▲ 点击收起明细');
+  assert.equal(arrow.textContent, '▲ 收起明细');
   btn.click();
   assert.equal(body.style.display, 'none');
-  assert.equal(arrow.textContent, '▼ 点击展开明细');
+  assert.equal(arrow.textContent, '▼ 展开明细');
   h.sandbox.__AGContextMeter.dispose();
 });
 test('decoupled dual panels and hover switching between context and tokens', () => {
@@ -679,7 +679,7 @@ test('heatmap top-row anti-clipping padding and popover Chinese translations for
 
   // Value contains 'Tokens' and appended reference cost
   assert.match(heatPopVal.textContent, /Tokens/);
-  assert.match(heatPopVal.textContent, /≈ \$/);
+  assert.match(heatPopVal.textContent, /未计价/);
 
   // Detail section has 3 columns with Chinese translations directly beneath Prompt, Output, Cache
   assert.match(heatPopDet.innerHTML, /Prompt:[\s\S]*?<span class="pop-det-trans">提示词<\/span>/);
@@ -782,11 +782,14 @@ test('default current period API reference amount, independent subscription spen
   const titleEl = h.elements.get('cost-card-title');
   const periodTag = h.elements.get('cost-period-tag');
   const grandVal = h.elements.get('cost-grand-val');
-  assert.equal(titleEl.textContent, '💰 本期 API 参考金额');
+  assert.equal(titleEl.textContent, '💰 每月 API 参考金额');
   assert.equal(periodTag.textContent, '2026-11 (自然月)');
+  assert.equal(grandVal.textContent, '$0.03');
+  assert.equal(grandVal.title, '已识别模型价值：$0.03');
+  h.elements.get('cost-btn-mode-ref').click();
   assert.equal(grandVal.textContent, '约 $69.50');
   assert.equal(grandVal.title, '参考费率折算值：$69.50');
-  assert.match(h.elements.get('cost-grand-sub').textContent, /缓存 \$0\.08 \/ 输出/);
+  assert.match(h.elements.get('cost-grand-sub').textContent, /缓存 \$0\.075 \/ 输出/);
 
   // 2) 验证并列展示的订阅支出（严禁回本或节省词汇）
   const subSpendVal = h.elements.get('cost-sub-spend-val');
@@ -803,9 +806,9 @@ test('default current period API reference amount, independent subscription spen
   // 4) 切换回“参考模型折算”并切换至“全量历史”
   h.elements.get('cost-btn-mode-ref').click();
   h.elements.get('cost-btn-scope-all').click();
-  assert.equal(titleEl.textContent, '💰 全量 API 参考金额');
+  assert.equal(titleEl.textContent, '💰 全部用量 API 参考金额');
   assert.equal(grandVal.textContent, '约 $211.64');
-  assert.match(h.elements.get('cost-sub-compare-note').textContent, /全量累计不直接对比单月支出/);
+  assert.match(h.elements.get('cost-sub-compare-note').textContent, /全部用量不直接对比单月支出/);
 
   // 5) 测试套餐详情卡片内的就地自定义表单：选择学生认证优惠，勾选免额外实付
   h.elements.get('btn-plan-detail-toggle').click();
@@ -844,6 +847,41 @@ test('default current period API reference amount, independent subscription spen
   h.sandbox.__AGContextMeter.dispose();
 });
 
+test('model pricing follows selected month and source, and excludes unpriced usage', async () => {
+  const h = harness(); h.finishScan();
+  h.pending[0].resolve(response({ usage: { inputTokens: 10, outputTokens: 2 } }));
+  await h.flush();
+  const estimate = (cost, tokens, unknown = 0) => ({ pricedCostUSD: cost, pricedRequestsCount: 1, unpricedRequestsCount: unknown ? 1 : 0, unpricedTokens: unknown, coveragePercent: unknown ? 50 : 100, byCategory: { inputTokens: tokens, cacheTokens: 0, outputTokens: 0 }, byCategoryCost: { input: cost, cache: 0, output: 0 }, byModel: { model: { costUSD: cost, tokens } } });
+  const nov = { total: 110, input: 110, cache: 0, output: 0 };
+  const dec = { total: 200, input: 200, cache: 0, output: 0 };
+  h.sandbox.__AGContextMeter.applyTokenHistoryPayload({
+    updatedAt: '2026-12-01 12:00:00', currentPeriod: { key: '2026-12', label: '2026-12 (自然月)' },
+    dailyMap: { '2026-11-20': nov, '2026-12-01': dec },
+    dailyMapBySource: { all: { '2026-11-20': nov, '2026-12-01': dec }, desktop: { '2026-11-20': nov }, cli: { '2026-12-01': dec } },
+    costEstimateByMonth: {
+      '2026-11': { all: estimate(3, 100, 10), desktop: estimate(3, 100, 10), cli: estimate(0, 0) },
+      '2026-12': { all: estimate(5, 200), desktop: estimate(0, 0), cli: estimate(5, 200) }
+    }
+  });
+  h.elements.get('badge-tokens').click(); h.elements.get('tok-view-cost').click();
+  assert.equal(h.elements.get('cost-grand-val').textContent, '$5.00');
+  const select = h.elements.get('cost-month-select');
+  const template = fs.readFileSync(require('node:path').join(__dirname, '..', 'src/renderer/template.html'), 'utf8');
+  assert.ok(template.indexOf('id="cost-month-select"') < template.indexOf('id="cost-details-pane"'));
+  assert.equal(h.elements.get('cost-details-pane').style.display, 'none');
+  h.elements.get('cost-btn-scope-all').click();
+  assert.notEqual(select.disabled, true);
+  select.trigger('focus');
+  assert.equal(h.elements.get('cost-grand-val').textContent, '$5.00');
+  select.trigger('change', { target: { value: '2026-11' } });
+  assert.equal(h.elements.get('cost-grand-val').textContent, '$3.00');
+  assert.equal(h.elements.get('ref-cost-input-val').textContent, '$3.00');
+  assert.match(h.elements.get('cost-scope-desc').textContent, /2026-11/);
+  h.elements.get('src-tab-cli').click();
+  assert.equal(h.elements.get('cost-grand-val').textContent, '$0.00');
+  h.sandbox.__AGContextMeter.dispose();
+});
+
 test('integrated verification: legacy payload without referenceCost calculates dynamically, zero-flash prevention, and compact/detail expansion', async () => {
   const h = harness();
   h.finishScan();
@@ -878,7 +916,8 @@ test('integrated verification: legacy payload without referenceCost calculates d
   h.elements.get('tok-view-cost').click();
 
   const grandVal = h.elements.get('cost-grand-val');
-  assert.notEqual(grandVal.textContent, '$0.00');
+  assert.equal(grandVal.textContent, '暂无法估值');
+  h.elements.get('cost-btn-mode-ref').click();
   assert.equal(grandVal.textContent, '约 $0.01');
 
   // 分类 token 和金额验证
@@ -1430,6 +1469,7 @@ test('all-period reference cost and source switching reactivity on cards & popov
   const payload = {
     schemaVersion: '0.8.0',
     version: '0.8.0',
+    firstUseDate: '2026-11-09',
     summary: { grandTotalTokens: 500000, todayTokens: 100000, monthTokens: 300000, yearTokens: 500000, totalConversations: 5 },
     dailyMap: {
       '2026-11-09': { input: 80000, cache: 10000, output: 10000, total: 100000 },
@@ -1451,15 +1491,28 @@ test('all-period reference cost and source switching reactivity on cards & popov
     }
   };
 
+  payload.costEstimateByDay = {
+    all: { '2026-11-09': { pricedCostUSD: 2, pricedRequestsCount: 1, pricedTokens: 100000 }, '2026-11-10': { pricedCostUSD: 3, pricedRequestsCount: 1, pricedTokens: 100000 } },
+    desktop: { '2026-11-09': { pricedCostUSD: 0.5, pricedRequestsCount: 1, pricedTokens: 50000 }, '2026-11-10': { pricedCostUSD: 1, pricedRequestsCount: 1, pricedTokens: 50000 } },
+    cli: { '2026-11-09': { pricedCostUSD: 1.5, pricedRequestsCount: 1, pricedTokens: 50000 }, '2026-11-10': { pricedCostUSD: 2, pricedRequestsCount: 1, pricedTokens: 50000 } }
+  };
   api.applyTokenHistoryPayload(payload);
+  h.elements.get('h-tab-cum').click();
+  const canvas = h.elements.get('h-cum-canvas');
+  canvas.getContext = () => new Proxy({}, { get: (_, key) => key === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {} });
 
   const tTotalCost = h.elements.get('t-total-cost');
   assert.ok(tTotalCost, 'Total cost element exists');
-  assert.match(tTotalCost.textContent, /≈ \$/);
+  assert.match(tTotalCost.textContent, /≈ \$5\.00/);
   assert.match(tTotalCost.textContent, /日均/);
+  h.elements.get('h-tab-yearly').click();
+  assert.match(h.elements.get('h-sum-cost').textContent, /≈ \$5\.00/);
+  h.elements.get('h-tab-cum').click();
+  assert.match(h.elements.get('h-sum-cost').textContent, /≈ \$5\.00/);
 
   h.elements.get('src-tab-desktop').click();
-  assert.match(tTotalCost.textContent, /≈ \$/);
+  assert.match(tTotalCost.textContent, /≈ \$1\.50/);
+  assert.match(h.elements.get('h-sum-cost').textContent, /≈ \$1\.50/);
 
   api.dispose();
 });
@@ -1552,7 +1605,7 @@ test('chinese i18n drawer, GitHub links and check-update buttons stay hidden whi
   h.sandbox.__AGContextMeter.dispose();
 });
 
-test('topbar badge order places 5h/week quota after tok/s so first two open context panel and third opens 5h/week popover', async () => {
+test('topbar keeps context and settings controls without duplicate quota badge', async () => {
   const path = require('node:path');
   const enhancerSource = fs.readFileSync(path.join(__dirname, '..', 'ag-enhancer-overlay.js'), 'utf8');
 
@@ -1756,7 +1809,7 @@ test('topbar badge order places 5h/week quota after tok/s so first two open cont
   const badgeOrder = shadowRoot.children
     .map(c => c.id)
     .filter(id => ['badge', 'badge-speed', 'badge-quota', 'badge-tokens', 'badge-cli', 'badge-settings'].includes(id));
-  assert.deepEqual(badgeOrder, ['badge', 'badge-quota', 'badge-tokens', 'badge-cli', 'badge-settings']);
+  assert.deepEqual(badgeOrder, ['badge', 'badge-tokens', 'badge-cli', 'badge-settings']);
 
   const pContext = elementsById.get('panel');
   const pTokens = elementsById.get('panel-tokens');
@@ -1764,7 +1817,7 @@ test('topbar badge order places 5h/week quota after tok/s so first two open cont
   const pQuota = elementsById.get('ag-quota-popover');
   const bContext = elementsById.get('badge');
   const bSpeed = elementsById.get('badge-speed');
-  const bQuota = elementsById.get('badge-quota');
+  assert.equal(elementsById.get('badge-quota'), undefined);
   const bSettings = elementsById.get('badge-settings');
 
   // 1. 合并后的上下文/速度按钮点击展开上下文面板
@@ -1783,14 +1836,6 @@ test('topbar badge order places 5h/week quota after tok/s so first two open cont
   assert.equal(pTokens.hidden, true);
   assert.equal(pQuota.hidden, true);
 
-  // 3. 配额按钮点击展开配额浮层，并互斥关闭上下文面板与设置面板
-  bQuota.click();
-  assert.equal(pQuota.hidden, false);
-  assert.equal(pContext.hidden, true);
-  assert.equal(bContext.getAttribute('aria-expanded'), 'false');
-  assert.equal(bSpeed.getAttribute('aria-expanded'), 'false');
-  assert.equal(bQuota.getAttribute('aria-expanded'), 'true');
-
   // 4. 点击设置按钮打开设置面板并互斥关闭配额浮层
   bSettings.click();
   assert.equal(pSettings.hidden, false);
@@ -1802,7 +1847,6 @@ test('topbar badge order places 5h/week quota after tok/s so first two open cont
   assert.equal(pContext.hidden, false);
   assert.equal(pSettings.hidden, true);
   assert.equal(pQuota.hidden, true);
-  assert.equal(bQuota.getAttribute('aria-expanded'), 'false');
 
   sandbox.__AGEnhancer.dispose();
   sandbox.__AGContextMeter.dispose();

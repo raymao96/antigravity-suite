@@ -14,7 +14,7 @@ const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
-const { loadAsarEngine, getStateDir, getDevToolsPort, resolveActiveCdpTarget, inspectAntigravityHostProcess } = require('./asar-engine');
+const { loadAsarEngine, getStateDir, findConflictingLiveSession, getDevToolsPort, resolveActiveCdpTarget, inspectAntigravityHostProcess } = require('./asar-engine');
 const { install, findAsarPath, tryHotInject } = require('./install');
 const { restore } = require('./restore');
 const { resolvePython } = require('./meter-collector');
@@ -97,6 +97,8 @@ async function ensureLiveBridgeIfNeeded(options = {}) {
   if (!live.running || !live.pageFound) return;
   if (live.hasIpcBridge && !forceFreshBridge) return;
   const stateDir = getStateDir();
+  const conflict = findConflictingLiveSession(stateDir);
+  if (conflict) throw new Error(`偵測到另一個熱載入程序（PID ${conflict.pid}）；請使用可存取既有狀態目錄的權限重新執行，避免重複掛載。`);
   const statePath = path.join(stateDir, '.live-session.json');
   const legacyPath = path.join(__dirname, '.live-session.json');
   const liveSessionPath = fs.existsSync(statePath) ? statePath : legacyPath;
@@ -433,7 +435,7 @@ async function main() {
     }).trim();
     const dirty = runGit(['status', '--porcelain', '--untracked-files=no'], 3000);
     if (dirty) {
-      throw new Error('本機有未提交改動，已取消自動更新以避免覆蓋');
+      throw new Error('本機有未提交改動，已取消自動更新以免取代本機改動');
     }
     let remote = 'origin';
     let branch = 'main';

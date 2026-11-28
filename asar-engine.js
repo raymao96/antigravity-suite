@@ -193,6 +193,34 @@ function ensureWritableDir(dir) {
   }
 }
 
+// A fallback state directory must not start a second watchdog for the same desktop.
+function findConflictingLiveSession(stateDir, options = {}) {
+  if (!options.directories && (process.env.AG_METER_STATE_DIR || process.env.AG_CONTEXT_METER_STATE_DIR || process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test')) return null;
+  const home = os.homedir();
+  const base = process.platform === 'win32'
+    ? (process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'))
+    : process.platform === 'darwin'
+      ? path.join(home, 'Library', 'Application Support')
+      : (process.env.XDG_STATE_HOME || path.join(home, '.local', 'state'));
+  const directories = options.directories || [
+    path.join(base, 'AntigravityContextMeter'),
+    path.join(home, '.config', 'antigravity-context-meter'),
+    path.join(os.tmpdir(), 'antigravity-context-meter')
+  ];
+  const isAlive = options.isAlive || ((pid) => {
+    try { process.kill(pid, 0); return true; }
+    catch (err) { return err?.code === 'EPERM'; }
+  });
+  for (const dir of directories) {
+    if (path.resolve(dir) === path.resolve(stateDir)) continue;
+    try {
+      const info = JSON.parse(fs.readFileSync(path.join(dir, '.live-session.json'), 'utf8'));
+      if (Number.isInteger(info.pid) && info.pid > 0 && isAlive(info.pid)) return { pid: info.pid, stateDir: dir };
+    } catch {}
+  }
+  return null;
+}
+
 function getStateDir() {
   const envStateDir = process.env.AG_METER_STATE_DIR || process.env.AG_CONTEXT_METER_STATE_DIR;
   if (envStateDir) {
@@ -452,6 +480,7 @@ module.exports = {
   loadAsarEngine,
   builtinAsar,
   getStateDir,
+  findConflictingLiveSession,
   findAsarPath,
   discoverDevToolsPorts,
   getDevToolsPort,

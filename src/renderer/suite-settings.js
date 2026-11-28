@@ -201,12 +201,12 @@
     '热力图起始色（自动生成渐变）': 'Heatmap Start Color (Auto Gradient)',
     '热力图峰值色（自动生成渐变）': 'Heatmap Peak Color (Auto Gradient)',
     '全局强调与顶部总数色': 'Accent & Total Tokens',
-    '累计与强调指标色': 'Total & Accent Colors',
+    '总量与强调指标色': 'Total & Accent Colors',
     '圆环已用部分': 'Ring Used',
     '圆环轨道': 'Ring Track',
     '上下文用量文字': 'Context Text',
     '输出速度': 'Output Speed',
-    '累计 token 用量': 'Total Tokens',
+    'token 总用量': 'Total Tokens',
     '其他 token 指标': 'Token Accent',
     '注：高占用与超限告警色独立保留，不被常态颜色覆盖。': 'Note: High-usage and overflow alert colors remain independent.',
     '全部恢复跟随主题': 'Reset All to Theme',
@@ -273,7 +273,7 @@
     '首字延迟': 'TTFT',
     '本次输出': 'Tokens',
     '📋 底层技术参数与附件审计': '📋 Technical Details & Attachments',
-    '▼ 点击展开明细': '▼ Show Details',
+    '▼ 展开明细': '▼ Show Details',
     '▲ 收起明细': '▲ Hide Details',
     '重新扫描整段会话与附件': 'Rescan Session & Attachments',
     '本机已记录用量': 'Recorded Token Usage',
@@ -286,7 +286,7 @@
     '详情 ▼': 'Details ▼',
     '详情收回 ▲': 'Collapse ▲',
     '前往设置修改': 'Edit in Settings',
-    '累计处理 Token': 'Total Processed',
+    '处理 Token 总数': 'Total Processed',
     '含缓存读取': 'Incl. cache reads',
     '总计': 'Total',
     '今日使用': "Today's Usage",
@@ -301,7 +301,7 @@
     '每周': 'Weekly',
     '每月': 'Monthly',
     '今年': 'Yearly',
-    '累计总量': 'Cumulative',
+    '总量走势': 'Cumulative',
     '区间合计:': 'Range Total:',
     '预估费用:': 'Est. Cost:',
     '折合每天:': 'Daily Avg:',
@@ -378,6 +378,8 @@
     '例如：my-server 或 SSH 主机名': 'e.g. my-server or SSH host',
     '240K 自动压缩防卡顿': '240K Auto-Compact Anti-Stall',
     '官方默认满 512K 才整理，对话过长后稍作停顿就容易卡顿数分钟。开启后，上下文满 240K 或发生缓存失效时，会在回复结束且输入框为空时自动发送 /compact 压缩历史': 'Official default waits until 512K to organize context, risking multi-minute stalls after pauses. Auto-sends /compact after replies when context reaches 240K or cache drops',
+    '长消息与代码块折叠': 'Fold Long Messages & Code Blocks',
+    '超长代码块与历史长回复自动折叠（保留开头摘要，生成中与最新回复保持展开），支持随时一键展开或收起': 'Auto-fold long code blocks and older long replies (keeping leading preview; streaming and latest reply stay expanded) with one-click toggle',
     '重置配对口令': 'Reset Pairing Passcode',
     '重新生成配对口令，旧链接与已配对设备将失效': 'Regenerate pairing passcode (invalidates old links & paired devices)',
     '默认已开启免登录公网通道，点顶部「远程」图标即可用手机扫码连接。如需绑定自己的固定域名，可在下方展开配置。': 'Zero-login public tunnel is enabled by default — click the topbar Remote icon to scan QR and connect. Expand below to bind a custom fixed domain.',
@@ -473,9 +475,9 @@
     [/^· 今日 ([\s\S]+)$/, '· Today $1'],
     [/^(\$[\d.,]+)\s*\((\d+)天\)$/, '$1 ($2d)'],
     [/^(\d+)月$/, (_, m) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m) - 1] || `${m}M`],
-    [/^周累计 \(折合日均 (\$[\d.,]+)\)$/, 'Weekly Total (Avg $1/day)'],
-    [/^截至当日累计 \(折合日均 (\$[\d.,]+)\)$/, 'Cumulative Total (Avg $1/day)'],
-    [/^月累计 · 折合日均 (\$[\d.,]+) \(活跃 (\d+) 天\)$/, 'Monthly Total · Avg $1/day ($2 active days)'],
+    [/^每周总量 \(折合日均 (\$[\d.,]+)\)$/, 'Weekly Total (Avg $1/day)'],
+    [/^截至当日总量 \(折合日均 (\$[\d.,]+)\)$/, 'Cumulative Total (Avg $1/day)'],
+    [/^每月总量 · 折合日均 (\$[\d.,]+) \(活跃 (\d+) 天\)$/, 'Monthly Total · Avg $1/day ($2 active days)'],
     [/^v([^\s(]+)\s*\(([0-9a-f]+)\s*·\s*已是最新\)$/i, 'v$1 ($2 · Up to date)'],
     [/^v([^\s(]+)\s*·\s*已是最新$/i, 'v$1 · Up to date'],
     [/^🔔 有新更新 \(\+(\d+)\s*·\s*([0-9a-f]+)\)$/i, '🔔 +$1 update(s) ($2)'],
@@ -516,7 +518,7 @@
     '🧰 终端与网络': '🧰 終端機與網路',
     '📊 套餐与订阅': '📊 方案與訂閱',
     '语言与明暗外观': '語言與明暗外觀',
-    '面板深浅外观': '面板深淺外觀',
+    '面板深浅外观': '視窗明暗外觀',
     '跟随客户端': '跟隨用戶端',
     '桌面功能显示开关': '桌面功能顯示開關',
     '对话自动化与安全策略': '對話自動化與安全策略',
@@ -526,7 +528,7 @@
     '模式与档位名保留英文': '模式與等級名保留英文',
     '5 档色阶预设：': '5 級色階預設：',
     '恢复 5 档预设': '恢復 5 級預設',
-    '累计处理 Token': '累計處理 Token',
+    '处理 Token 总数': '處理 Token 總數',
     '总计': '總計',
     '今日使用': '今日使用',
     '今日': '今日',
@@ -557,6 +559,7 @@
     autoAccept: false,
     ghostSuggest: true,
     autoCompact: true,
+    longFold: true,
     quickBuiltinAutoSend: false,
     dockBadgeEnabled: true,
     dockBadgeStyle: 'capsule',
@@ -567,6 +570,8 @@
     englishLabels: false
   };
   const DEFAULT_SUITE_FEATURE_FLAGS = {
+    showTopbarContext: true,
+    showFooterContextCapsule: true,
     showTopbarTokens: true,
     showTopbarCli: true,
     showTopbarQuota: true,
@@ -1277,6 +1282,8 @@
     if (lsGhost === 'true' || lsGhost === 'false') suiteEnhancerPrefs.ghostSuggest = lsGhost !== 'false';
     const lsAutoCompact = localStorage?.getItem?.('ag_suite_auto_compact');
     if (lsAutoCompact === 'true' || lsAutoCompact === 'false') suiteEnhancerPrefs.autoCompact = lsAutoCompact !== 'false';
+    const lsLongFold = localStorage?.getItem?.('ag_suite_long_fold');
+    if (lsLongFold === 'true' || lsLongFold === 'false') suiteEnhancerPrefs.longFold = lsLongFold !== 'false';
     const lsQuickAutoSend = localStorage?.getItem?.('ag_suite_quick_builtin_autosend');
     if (lsQuickAutoSend === 'true' || lsQuickAutoSend === 'false') {
       suiteEnhancerPrefs.quickBuiltinAutoSend = lsQuickAutoSend === 'true';
@@ -1505,6 +1512,7 @@
       localStorage?.setItem?.('ag_suite_auto_accept', suiteEnhancerPrefs.autoAccept ? 'true' : 'false');
       localStorage?.setItem?.('ag_suite_ghost_suggest', suiteEnhancerPrefs.ghostSuggest ? 'true' : 'false');
       localStorage?.setItem?.('ag_suite_auto_compact', suiteEnhancerPrefs.autoCompact !== false ? 'true' : 'false');
+      localStorage?.setItem?.('ag_suite_long_fold', suiteEnhancerPrefs.longFold !== false ? 'true' : 'false');
       localStorage?.setItem?.('ag_suite_quick_builtin_autosend', suiteEnhancerPrefs.quickBuiltinAutoSend ? 'true' : 'false');
       localStorage?.setItem?.('ag_suite_dock_badge_enabled', suiteEnhancerPrefs.dockBadgeEnabled !== false ? 'true' : 'false');
       localStorage?.setItem?.('ag_suite_dock_badge_style', suiteEnhancerPrefs.dockBadgeStyle === 'badge' ? 'badge' : 'capsule');
@@ -1535,6 +1543,7 @@
             autoAccept: suiteEnhancerPrefs.autoAccept,
             ghostSuggest: suiteEnhancerPrefs.ghostSuggest,
             autoCompact: suiteEnhancerPrefs.autoCompact !== false,
+            longFold: suiteEnhancerPrefs.longFold !== false,
             quickBuiltinAutoSend: Boolean(suiteEnhancerPrefs.quickBuiltinAutoSend),
             dockBadgeEnabled: suiteEnhancerPrefs.dockBadgeEnabled !== false,
             dockBadgeStyle: suiteEnhancerPrefs.dockBadgeStyle === 'badge' ? 'badge' : 'capsule',
@@ -1885,6 +1894,7 @@
         else host.removeAttribute(attr);
       };
       toggleAttr('data-hide-tokens', suiteFeatureFlags.showTopbarTokens);
+      toggleAttr('data-hide-context', suiteFeatureFlags.showTopbarContext);
       toggleAttr('data-hide-cli', suiteFeatureFlags.showTopbarCli);
       toggleAttr('data-hide-quota', suiteFeatureFlags.showTopbarQuota);
       toggleAttr('data-hide-remote', suiteFeatureFlags.showTopbarRemote);
@@ -1892,6 +1902,10 @@
     if (suiteFeatureFlags.showTopbarTokens === false) {
       const pTok = el('panel-tokens');
       if (pTok && !pTok.hidden && typeof showPanel === 'function') showPanel('none');
+    }
+    if (suiteFeatureFlags.showTopbarContext === false) {
+      const panel = el('panel');
+      if (panel && !panel.hidden && typeof showPanel === 'function') showPanel('none');
     }
     try {
       const ge = globalThis.__AGEnhancer || window?.__AGEnhancer;
@@ -1902,9 +1916,10 @@
 
   function syncFeatureFlagControls() {
     const map = [
+      ['set-feat-context', 'showTopbarContext'],
+      ['set-feat-footer-context', 'showFooterContextCapsule'],
       ['set-feat-tokens', 'showTopbarTokens'],
       ['set-feat-cli', 'showTopbarCli'],
-      ['set-feat-quota', 'showTopbarQuota'],
       ['set-feat-remote', 'showTopbarRemote'],
       ['set-feat-quickbar', 'showQuickBar'],
       ['set-feat-chatnav', 'showChatNav']
@@ -2278,11 +2293,13 @@
     const chkAuto = el('set-auto-accept');
     const chkGhost = el('set-ghost-suggest');
     const chkCompact = el('set-auto-compact');
+    const chkLongFold = el('set-long-fold');
     const chkQuickBuiltinAutoSend = el('set-quick-builtin-autosend');
     const chkEngLbl = el('set-english-labels');
     if (chkAuto) chkAuto.checked = Boolean(suiteEnhancerPrefs.autoAccept);
     if (chkGhost) chkGhost.checked = Boolean(suiteEnhancerPrefs.ghostSuggest);
     if (chkCompact) chkCompact.checked = suiteEnhancerPrefs.autoCompact !== false;
+    if (chkLongFold) chkLongFold.checked = suiteEnhancerPrefs.longFold !== false;
     if (chkQuickBuiltinAutoSend) chkQuickBuiltinAutoSend.checked = Boolean(suiteEnhancerPrefs.quickBuiltinAutoSend);
     if (chkEngLbl) chkEngLbl.checked = Boolean(suiteEnhancerPrefs.englishLabels);
     try {
@@ -2621,6 +2638,9 @@
     }
     if (typeof uiPrefs.autoCompact === 'boolean') {
       suiteEnhancerPrefs.autoCompact = uiPrefs.autoCompact;
+    }
+    if (typeof uiPrefs.longFold === 'boolean') {
+      suiteEnhancerPrefs.longFold = uiPrefs.longFold;
     }
     if (typeof uiPrefs.quickBuiltinAutoSend === 'boolean') {
       suiteEnhancerPrefs.quickBuiltinAutoSend = uiPrefs.quickBuiltinAutoSend;
@@ -4389,6 +4409,12 @@
     void saveSuiteUiPrefs({ autoCompact: suiteEnhancerPrefs.autoCompact });
   });
 
+  el('set-long-fold')?.addEventListener('change', e => {
+    suiteEnhancerPrefs.longFold = Boolean(e?.target?.checked);
+    dispatchSuitePrefsChanged();
+    void saveSuiteUiPrefs({ longFold: suiteEnhancerPrefs.longFold });
+  });
+
   el('set-quick-builtin-autosend')?.addEventListener('change', e => {
     void setSuiteQuickBuiltinAutoSend(Boolean(e?.target?.checked));
   });
@@ -4600,9 +4626,10 @@
   });
 
   [
+    ['set-feat-context', 'showTopbarContext'],
+    ['set-feat-footer-context', 'showFooterContextCapsule'],
     ['set-feat-tokens', 'showTopbarTokens'],
     ['set-feat-cli', 'showTopbarCli'],
-    ['set-feat-quota', 'showTopbarQuota'],
     ['set-feat-remote', 'showTopbarRemote'],
     ['set-feat-quickbar', 'showQuickBar'],
     ['set-feat-chatnav', 'showChatNav']
