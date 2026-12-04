@@ -258,139 +258,151 @@ test('渲染层顶部 CLI 按钮解耦按压反馈与启动加载态，松开即
   assert.ok(!css.includes('#badge-cli[data-busy="true"]{\n      opacity:0.65;'), '不能仅将整个按钮变灰代替启动过程');
 });
 
-// ============================================================================
-// 9. 验证上下文解锁状态机与实际预算联动、只读检测无副作用
-// ============================================================================
-test('上下文解锁状态与真实请求预算 (983K) 联动，清除过期待重启标记且只读安全', () => {
-  const { analyzeBinary } = require('../meter-context-unlock');
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'unlock-audit-'));
+test('性能优化回归 1: live-host collectBrainStats 缓存复用与大日志头部截取标题读取', async () => {
+  const { collectBrainStats, extractTitleFromLocalTranscript } = require('../live-host');
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-brain-perf-'));
+  const origHomedir = os.homedir;
+  os.homedir = () => fakeHome;
   try {
-    const mockFile = path.join(tmpDir, 'mock_engine.exe');
-    // 构造原版模拟文件
-    const mockBuf = Buffer.alloc(1024, 0);
-    fs.writeFileSync(mockFile, mockBuf);
+    const convA = '11111111-2222-4333-8444-555555555555';
+    const logsDir = path.join(fakeHome, '.gemini', 'antigravity', 'brain', convA, '.system_generated', 'logs');
+    fs.mkdirSync(logsDir, { recursive: true });
+    const firstLine = JSON.stringify({ type: 'USER_INPUT', content: '<USER_REQUEST>测试会话标题优化回归</USER_REQUEST>' });
+    const padLine = JSON.stringify({ type: 'PLANNER_RESPONSE', content: 'A'.repeat(4096) });
+    const chunks = [firstLine];
+    for (let i = 0; i < 200; i++) chunks.push(padLine); // > 800KB 大日志，超过 512KB 阈值
+    fs.writeFileSync(path.join(logsDir, 'transcript.jsonl'), chunks.join('\n') + '\n', 'utf8');
 
-    // 只读检测不会打补丁或修改目标文件大小
-    const beforeStat = fs.statSync(mockFile);
-    analyzeBinary(mockFile, { backupDir: tmpDir });
-    const afterStat = fs.statSync(mockFile);
-    assert.equal(beforeStat.size, afterStat.size, '状态检测必须严格保持只读，不得修改文件');
-    assert.equal(beforeStat.mtimeMs, afterStat.mtimeMs, '状态检测不得更改文件修改时间戳');
+    const title = extractTitleFromLocalTranscript(convA, true);
+    assert.equal(title, '测试会话标题优化回归');
+
+    const firstStats = collectBrainStats({ force: true });
+    assert.equal(firstStats.ok, true);
+    assert.equal(firstStats.count, 1);
+
+    const convB = '22222222-3333-4444-8555-666666666666';
+    fs.mkdirSync(path.join(fakeHome, '.gemini', 'antigravity', 'brain', convB), { recursive: true });
+    fs.writeFileSync(path.join(fakeHome, '.gemini', 'antigravity', 'brain', convB, 'note.md'), 'sample note', 'utf8');
+
+    const cachedStats = collectBrainStats();
+    assert.equal(cachedStats.count, 1, '60 秒 TTL 内非 force 应直接复用缓存');
+
+    const forcedStats = collectBrainStats({ force: true });
+    assert.equal(forcedStats.count, 2, 'force: true 时必须立即刷新统计');
   } finally {
+    os.homedir = origHomedir;
+    collectBrainStats({ force: true });
+    fs.rmSync(fakeHome, { recursive: true, force: true });
+  }
+});
+
+test('性能优化回归 2: collect 非 force 轻量元数据未变时跳过全量 GetCascadeTrajectory 拉取', async () => {
+  const https = require('node:https');
+  const { execFileSync } = require('node:child_process');
+  const collector = require('../meter-collector');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-collect-probe-'));
+  const keyPath = path.join(tmpDir, 'key.pem');
+  const certPath = path.join(tmpDir, 'cert.pem');
+  execFileSync('openssl', [
+    'req', '-x509', '-newkey', 'rsa:2048', '-nodes',
+    '-keyout', keyPath, '-out', certPath,
+    '-days', '1', '-subj', '/CN=127.0.0.1'
+  ], { stdio: 'pipe' });
+
+  const steps = [
+    { type: 'CORTEX_STEP_TYPE_USER_INPUT', userInput: { items: [{ text: 'hello probe test' }] } },
+    { type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', plannerResponse: { response: 'world' }, metadata: { generatorModel: 'Gemini 4 Neon (High)' } }
+  ];
+  const metaRows = [
+    {
+      chatModel: {
+        modelDisplayName: 'Gemini 4 Neon (High)',
+        usage: { inputTokens: '1000', cacheReadTokens: '20000', outputTokens: '200' },
+        chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 512000 } }
+      }
+    },
+    {
+      chatModel: {
+        modelDisplayName: 'Gemini 4 Neon (High)',
+        usage: { inputTokens: '1200', cacheReadTokens: '30000', outputTokens: '300' },
+        chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 512000 } }
+      }
+    }
+  ];
+  let trajCalls = 0;
+  let metaProbeCalls = 0;
+
+  const srv = https.createServer(
+    { key: fs.readFileSync(keyPath), cert: fs.readFileSync(certPath) },
+    (req, res) => {
+      if (req.method === 'GET' && req.url === '/') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end('<html><script>window.__APP_CONFIG__ = {"csrfToken":"mock-probe-csrf"};</script></html>');
+        return;
+      }
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        let body = {};
+        try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch {}
+        if (req.url.endsWith('/GetCascadeTrajectory')) {
+          trajCalls += 1;
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            numTotalSteps: steps.length,
+            numTotalGeneratorMetadata: metaRows.length,
+            trajectory: { steps, generatorMetadata: metaRows }
+          }));
+          return;
+        }
+        if (req.url.endsWith('/GetCascadeTrajectoryGeneratorMetadata')) {
+          metaProbeCalls += 1;
+          const offset = Number(body.generatorMetadataOffset || 0);
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ generatorMetadata: metaRows.slice(offset) }));
+          return;
+        }
+        res.writeHead(404);
+        res.end('{}');
+      });
+    }
+  );
+  await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
+
+  try {
+    const origin = `https://127.0.0.1:${srv.address().port}`;
+    const convId = '33333333-4444-4555-8666-777777777777';
+
+    const r1 = await collector.collect(origin, convId, { force: true });
+    assert.equal(trajCalls, 1);
+    assert.equal(r1.generatorCount, 2);
+
+    // 超过短缓存窗口但未新增生成轮次：仅走轻量探针并复用缓存，绝不再调 GetCascadeTrajectory
+    const r2 = await collector.collect(origin, convId, { shortCacheTtlMs: 0 });
+    assert.equal(trajCalls, 1, '轻量探针确认未变动后应跳过全量 GetCascadeTrajectory');
+    assert.ok(metaProbeCalls >= 2);
+    assert.equal(r2.generatorCount, 2);
+
+    // 新增一轮生成元数据后，轻量探针捕获增量并立即触发全量重扫
+    metaRows.push({
+      chatModel: {
+        modelDisplayName: 'Gemini 4 Neon (High)',
+        usage: { inputTokens: '1500', cacheReadTokens: '40000', outputTokens: '400' },
+        chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 512000 } }
+      }
+    });
+    const r3 = await collector.collect(origin, convId, { shortCacheTtlMs: 0 });
+    assert.equal(trajCalls, 2, 'generatorCount 增长后必须立即触发全量重扫');
+    assert.equal(r3.generatorCount, 3);
+
+    // force: true 始终跳过探针复用
+    await collector.collect(origin, convId, { force: true });
+    assert.equal(trajCalls, 3);
+  } finally {
+    await new Promise((resolve) => srv.close(resolve));
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
-
-// ============================================================================
-// 10. 单元测试验证：主窗口关闭拦截判定与多路径边界（辅助窗口放行、多窗口关闭、后台运行设置尊重与退出放行）
-// ============================================================================
-test('单元测试：主窗口关闭拦截判定与多路径边界（辅助窗口放行、多窗口关闭、后台运行设置尊重与退出放行）', () => {
-  const { shouldInterceptWindowClose, setAppQuitting } = require('../meter-main');
-
-  const mainWin1 = { isVisible: () => true, isDestroyed: () => false };
-  const mainWin2 = { isVisible: () => true, isDestroyed: () => false };
-  const auxPopupWindow = { isVisible: () => true, isDestroyed: () => false };
-
-  try {
-    setAppQuitting(false);
-
-    // 路径 1: 唯一的已确认主会话窗口 + 允许后台运行 -> 拦截并隐藏保留会话
-    const shouldHide = shouldInterceptWindowClose(mainWin1, {
-      isBackgroundEnabled: () => true,
-      getHubWindows: () => [mainWin1]
-    });
-    assert.equal(shouldHide, true, '唯一的主会话窗口在后台常驻开启时必须拦截隐藏');
-
-    // 路径 2: 辅助/弹窗窗口（不在 getHubWindows 列表中） -> 绝不拦截，避免影响辅助窗口
-    const auxResult = shouldInterceptWindowClose(auxPopupWindow, {
-      isBackgroundEnabled: () => true,
-      getHubWindows: () => [mainWin1]
-    });
-    assert.equal(auxResult, false, '辅助窗口/弹窗不在主窗口列表中，必须放行正常关闭');
-
-    // 路径 3: 多主窗口存在时，关闭其中一个窗口 -> 放行关闭辅助多开窗口
-    const multiWinResult = shouldInterceptWindowClose(mainWin1, {
-      isBackgroundEnabled: () => true,
-      getHubWindows: () => [mainWin1, mainWin2]
-    });
-    assert.equal(multiWinResult, false, '存在其他可见主窗口时，放行关闭多开窗口');
-
-    // 路径 4: 宿主后台常驻设置明确关闭 -> 尊重宿主设置，放行关闭
-    const noBgResult = shouldInterceptWindowClose(mainWin1, {
-      isBackgroundEnabled: () => false,
-      getHubWindows: () => [mainWin1]
-    });
-    assert.equal(noBgResult, false, '宿主未开启后台常驻时，必须放行关闭退出');
-
-    // 路径 5: 获取窗口列表或读取设置失败/异常 -> 绝不默认隐藏，放行正常关闭
-    const errorResult1 = shouldInterceptWindowClose(mainWin1, {
-      isBackgroundEnabled: () => { throw new Error('settings read failed'); },
-      getHubWindows: () => [mainWin1]
-    });
-    assert.equal(errorResult1, false, '读取设置异常时绝不默认隐藏，必须安全放行');
-
-    const errorResult2 = shouldInterceptWindowClose(mainWin1, {
-      isBackgroundEnabled: () => true,
-      getHubWindows: () => { throw new Error('getHubWindows failed'); }
-    });
-    assert.equal(errorResult2, false, '获取窗口列表异常时绝不默认隐藏，必须安全放行');
-
-    // 路径 6: 应用退出中（before-quit / will-quit） -> 放行关闭彻底释放
-    setAppQuitting(true);
-    const quittingResult = shouldInterceptWindowClose(mainWin1, {
-      isBackgroundEnabled: () => true,
-      getHubWindows: () => [mainWin1]
-    });
-    assert.equal(quittingResult, false, '应用退出状态下严禁拦截，确保窗口正常销毁退出');
-  } finally {
-    setAppQuitting(false);
-  }
-});
-
-// ============================================================================
-// 11. 单元测试验证：BaseWindow / WebContentsView 架构适配与 WebContents 严格探测
-// ============================================================================
-test('单元测试：BaseWindow / WebContentsView 架构适配与 WebContents 严格探测（PR #6 整合）', async () => {
-  const { getWindowWebContents, installContextMeter } = require('../meter-main');
-
-  // 场景 1: 传统 BrowserWindow 具备直接 webContents
-  const fakeDirectWc = { isDestroyed: () => false, getURL: () => 'https://127.0.0.1:49999/' };
-  const mockBrowserWin = { webContents: fakeDirectWc, isDestroyed: () => false };
-  assert.equal(getWindowWebContents(mockBrowserWin), fakeDirectWc, '传统 BrowserWindow 必须直接返回 webContents');
-
-  // 场景 2: BaseWindow 具备 contentView.children，包含遮罩 curtainView 与主 hubWcv
-  const curtainWc = { isDestroyed: () => false, getURL: () => 'data:text/html,<!doctype html>...' };
-  const hubWc = { isDestroyed: () => false, getURL: () => 'https://127.0.0.1:51234/' };
-  const mockBaseWin = {
-    isDestroyed: () => false,
-    contentView: {
-      children: [
-        { webContents: curtainWc },
-        { webContents: hubWc }
-      ]
-    }
-  };
-  const resolvedWc = getWindowWebContents(mockBaseWin);
-  assert.equal(resolvedWc, hubWc, 'BaseWindow 必须精准匹配本地主服务 hubWcv，坚决排除 data: 协议的遮罩 curtainView');
-
-  // 场景 3: BaseWindow 创建初期尚未挂载 WebContentsView，installContextMeter 延迟安全探测与清理
-  let closedListener = null;
-  const mockPendingWin = {
-    isDestroyed: () => false,
-    contentView: { children: [] },
-    on() {},
-    once(event, fn) {
-      if (event === 'closed') closedListener = fn;
-    }
-  };
-  installContextMeter(mockPendingWin);
-
-  // 模拟窗口在挂载完成前被关闭
-  if (typeof closedListener === 'function') {
-    assert.doesNotThrow(() => closedListener(), '窗口关闭时清理探测定时器绝不抛错');
-  }
-});
-
 test('live host detects active watchdogs in other fallback state directories', () => {
   const os = require('node:os');
   const { findConflictingLiveSession } = require('../asar-engine');

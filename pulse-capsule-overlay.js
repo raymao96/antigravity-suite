@@ -3,7 +3,7 @@
  * 运行环境：客户端渲染进程 Main World / 浏览器扩展 MAIN World (同源 Connect-RPC + React Fiber 精准会话隔离)
  */
 (function () {
-    const CAPSULE_VERSION = '1.6.11';
+    const CAPSULE_VERSION = '1.6.12';
     if (window.__AGY_CTX_CAPSULE_ACTIVE__) {
         if (window.__AGY_CTX_CAPSULE_VERSION__ === CAPSULE_VERSION) return;
         try { window.__AGY_CTX_CAPSULE_DISPOSE__?.(); } catch {}
@@ -206,6 +206,88 @@
             return normalizeCapsuleLang(sysLang) || 'en';
         } catch (e) {
             return 'zh-TW';
+        }
+    }
+
+    function normalizeContextDisplayMode(raw) {
+        const clean = String(raw || '').trim().toLowerCase();
+        if (clean === 'footer' || clean === 'both') return clean;
+        return clean === 'topbar' ? 'topbar' : '';
+    }
+
+    function getContextDisplayMode() {
+        try {
+            const attrMode = normalizeContextDisplayMode(
+                typeof document !== 'undefined' ? document.documentElement?.getAttribute?.('data-ag-context-display-mode') : ''
+            );
+            if (attrMode) return attrMode;
+        } catch (e) {}
+        try {
+            const lsMode = normalizeContextDisplayMode(localStorage.getItem('ag_suite_context_display_mode'));
+            if (lsMode) return lsMode;
+        } catch (e) {}
+        try {
+            const cfgMode = normalizeContextDisplayMode(
+                typeof window !== 'undefined' ? window.__AGContextMeterSettings?.uiPreferences?.contextDisplayMode : ''
+            );
+            if (cfgMode) return cfgMode;
+        } catch (e) {}
+        return 'both';
+    }
+
+    async function triggerCapsuleCompactAction(ev, triggerBtn) {
+        const enhancer = typeof window !== 'undefined' ? window.__AGEnhancer : null;
+        if (enhancer && typeof enhancer.triggerCompact === 'function') {
+            try {
+                return await enhancer.triggerCompact(ev || null, triggerBtn || null);
+            } catch (e) {
+                if (!e || e.confirmedNotExecuted !== true) {
+                    return { ok: false, confirmedNotExecuted: false, reason: 'enhancer_unknown_outcome' };
+                }
+            }
+        } else if (enhancer && typeof enhancer.fillComposerText === 'function') {
+            try {
+                return await enhancer.fillComposerText('/compact', { slashCommand: 'compact' });
+            } catch (e) {
+                if (!e || e.confirmedNotExecuted !== true) {
+                    return { ok: false, confirmedNotExecuted: false, reason: 'enhancer_unknown_outcome' };
+                }
+            }
+        }
+        try {
+            const scope = triggerBtn?.closest?.('.surface-composer') || document;
+            const ed = scope.querySelector?.('textarea, [contenteditable="true"]');
+            if (!ed) return false;
+            const isTextarea = String(ed.tagName || '').toUpperCase() === 'TEXTAREA';
+            const readText = () => String(isTextarea ? (ed.value ?? '') : (ed.textContent ?? '')).trim();
+            const existingDraft = readText();
+            if (existingDraft && existingDraft !== '/compact') {
+                return { ok: false, confirmedNotExecuted: true, reason: 'draft_protected' };
+            }
+            ed.focus?.();
+            if (!existingDraft) {
+                if (isTextarea) {
+                    ed.value = '/compact';
+                } else {
+                    ed.textContent = '/compact';
+                }
+                try {
+                    ed.dispatchEvent?.(new Event('input', { bubbles: true }));
+                } catch {
+                    ed.dispatchEvent?.({ type: 'input', bubbles: true });
+                }
+            }
+            if (readText() !== '/compact') {
+                return { ok: false, confirmedNotExecuted: true, reason: 'draft_mismatch' };
+            }
+            const sendBtn = scope.querySelector?.('[data-testid="send-button"], .agy-send-button');
+            if (sendBtn && !sendBtn.disabled && sendBtn.getAttribute?.('aria-disabled') !== 'true') {
+                sendBtn.click?.();
+                return { ok: true, method: 'fallback_button' };
+            }
+            return { ok: true, method: 'fallback_fill' };
+        } catch (e) {
+            return false;
         }
     }
 
@@ -780,7 +862,8 @@
     function hasValidUsageFields(mu) {
         return Boolean(mu && typeof mu === 'object' && (
             mu.inputTokens !== undefined || mu.promptTokens !== undefined || mu.cacheReadTokens !== undefined || mu.cachedTokens !== undefined ||
-            mu.cacheCreationTokens !== undefined || mu.outputTokens !== undefined || mu.completionTokens !== undefined || mu.totalTokens !== undefined
+            mu.cacheCreationTokens !== undefined || mu.outputTokens !== undefined || mu.completionTokens !== undefined ||
+            mu.thinkingOutputTokens !== undefined || mu.responseOutputTokens !== undefined || mu.totalTokens !== undefined
         ));
     }
 
@@ -823,15 +906,35 @@
         const priorPlannerUsageSigs = new Set();
         const estEntries = [];
 
+        const isCheckpointStep = (st) => Boolean(st && typeof st === 'object' && ((st.checkpoint && typeof st.checkpoint === 'object') || /CHECKPOINT/i.test(String(st.type || ''))));
+        const isCompletedCheckpointStep = (st) => {
+            if (!isCheckpointStep(st)) return false;
+            if (st.checkpoint && st.checkpoint.modelSummarizationFailed === true) return false;
+            const rawStatus = String(st.status || st.metadata?.status || '').trim().toUpperCase();
+            if (rawStatus && /(?:^|_)(?:RUNNING|PENDING|GENERATING|IN_PROGRESS|STREAMING|QUEUED|ERROR|FAILED|CANCELED|CANCELLED|ABORTED)$/.test(rawStatus)) {
+                return false;
+            }
+            return true;
+        };
+
         if (Array.isArray(steps)) {
             for (let stepIdx = 0; stepIdx < steps.length; stepIdx++) {
                 const st = steps[stepIdx];
                 if (!st || typeof st !== 'object') continue;
                 const meta = st.metadata || st;
-                const mu = meta.modelUsage || st.modelUsage || (st.checkpoint && (st.checkpoint.modelUsage || st.checkpoint.usage)) || (meta.checkpoint && (meta.checkpoint.modelUsage || meta.checkpoint.usage)) || st.usage || null;
-                const stepModel = (mu && (mu.model || mu.modelId)) || meta.generatorModel || st.model || '';
-                const stepRuntimeBudget = toPositiveIntLimit(meta.chatStartMetadata?.contextWindowMetadata?.maxContextTokens ?? st.chatStartMetadata?.contextWindowMetadata?.maxContextTokens ?? mu?.maxContextTokens);
-                const stepPhysMax = toPositiveIntLimit(meta.modelInfo?.maxTokens ?? meta.model_info?.max_tokens);
+                const isAnyCheckpoint = isCheckpointStep(st);
+                const isCheckpoint = isCompletedCheckpointStep(st);
+                // 进行中或失败的 CHECKPOINT 不参与上下文基线或增量统计，严禁采纳其摘要器账单
+                if (isAnyCheckpoint && !isCheckpoint) continue;
+                // 真实 Language Server 的 CHECKPOINT.metadata.modelUsage 记录的是摘要器读取旧历史的账单，绝不能混作压缩后占用
+                const mu = isCheckpoint
+                    ? ((st.checkpoint && (st.checkpoint.modelUsage || st.checkpoint.usage)) || (meta.checkpoint && (meta.checkpoint.modelUsage || meta.checkpoint.usage)) || null)
+                    : (meta.modelUsage || st.modelUsage || st.usage || null);
+                const stepModel = isCheckpoint
+                    ? ((mu && (mu.model || mu.modelId)) || '')
+                    : ((mu && (mu.model || mu.modelId)) || meta.generatorModel || st.model || '');
+                const stepRuntimeBudget = isCheckpoint ? 0 : toPositiveIntLimit(meta.chatStartMetadata?.contextWindowMetadata?.maxContextTokens ?? st.chatStartMetadata?.contextWindowMetadata?.maxContextTokens ?? mu?.maxContextTokens);
+                const stepPhysMax = isCheckpoint ? 0 : toPositiveIntLimit(meta.modelInfo?.maxTokens ?? meta.model_info?.max_tokens);
                 if (stepRuntimeBudget > 0 && (!stepModel || !isShadowOrImageModel(stepModel))) {
                     stepObservedLimit = stepRuntimeBudget;
                     const smKey = normalizeModelKey(stepModel || activeModelId);
@@ -841,7 +944,6 @@
                 const stepTimeMs = parseResetTimeMs(meta.finishedGeneratingAt || meta.completedAt || meta.updatedAt || meta.createdAt || meta.created_at || st.finishedGeneratingAt || st.completedAt || st.updatedAt || st.createdAt || st.created_at);
                 if (stepTimeMs > latestStepTimeMs) latestStepTimeMs = stepTimeMs;
 
-                const isCheckpoint = Boolean(st.checkpoint && typeof st.checkpoint === 'object') || /CHECKPOINT/i.test(String(st.type || ''));
                 if (isCheckpoint) {
                     if (lastPlannerUsageSig) priorPlannerUsageSigs.add(lastPlannerUsageSig);
                     lastPlannerUsageSig = '';
@@ -912,7 +1014,9 @@
                             }
                         }
 
-                        if (snapshotTotal > 0) {
+                        const priorTotalForGuard = (baseTokens + estimatedDelta) || prevCacheInclusiveInput;
+                        const rejectCpUsage = isCheckpoint && priorTotalForGuard > 0 && snapshotTotal >= priorTotalForGuard;
+                        if (snapshotTotal > 0 && !rejectCpUsage) {
                             if (isCheckpoint || (prevCacheInclusiveInput > 0 && (prevCacheInclusiveInput - cacheInclusiveInput) > COMPRESSION_MIN_DROP)) {
                                 const priorTotal = (baseTokens + estimatedDelta) || prevCacheInclusiveInput;
                                 compressionDetected = true;
@@ -1653,6 +1757,60 @@
                     font-feature-settings: "tnum" 1;
                     transition: background-color 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
                 }
+                [data-agy-context-capsule="1"][data-agy-calm-hidden="true"] {
+                    display: none !important;
+                }
+                [data-agy-context-capsule="1"][data-agy-display-mode="topbar"] .agy-ctx-speed {
+                    display: none !important;
+                }
+                [data-agy-context-capsule="1"] .agy-ctx-alert-tag {
+                    display: none;
+                    align-items: center;
+                    font-weight: 600;
+                    letter-spacing: -0.01em;
+                }
+                [data-agy-context-capsule="1"][data-agy-display-mode="topbar"][data-agy-alert-state="warn"] .agy-ctx-alert-tag,
+                [data-agy-context-capsule="1"][data-agy-display-mode="topbar"][data-agy-alert-state="cliff"] .agy-ctx-alert-tag,
+                [data-agy-context-capsule="1"][data-agy-display-mode="topbar"][data-agy-alert-state="drop"] .agy-ctx-alert-tag {
+                    display: inline-flex;
+                }
+                [data-agy-compact-btn="1"] {
+                    appearance: none;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 3px;
+                    height: 24px;
+                    padding: 0 8px;
+                    margin-right: 4px;
+                    border-radius: 999px;
+                    font-size: 11px;
+                    font-weight: 600;
+                    line-height: 1;
+                    cursor: pointer;
+                    white-space: nowrap;
+                    flex-shrink: 0;
+                    color: var(--ag-effective-accent, #a78bfa);
+                    background: var(--ag-accent-bg, rgba(167, 139, 250, 0.14));
+                    border: 1px solid var(--ag-accent-border, rgba(167, 139, 250, 0.34));
+                    transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+                }
+                [data-agy-compact-btn="1"][data-ag-theme="light"] {
+                    color: var(--ag-effective-accent, #7c3aed);
+                }
+                [data-agy-compact-btn="1"]:hover {
+                    background: var(--ag-accent-bg-hover, rgba(167, 139, 250, 0.24));
+                    border-color: var(--ag-accent-border-hover, rgba(167, 139, 250, 0.56));
+                }
+                [data-agy-compact-btn="1"]:active:not(:disabled) {
+                    transform: scale(0.97);
+                }
+                [data-agy-compact-btn="1"]:focus-visible {
+                    outline: 2px solid var(--ag-effective-accent, #a78bfa);
+                    outline-offset: 2px;
+                }
+                [data-agy-compact-btn="1"][hidden] {
+                    display: none !important;
+                }
                 [data-agy-context-capsule="1"]:active:not(:disabled) {
                     transform: scale(0.975) translateY(0.5px);
                 }
@@ -1916,6 +2074,11 @@
             const extraLimitsCached = getRuntimeLimitInfo(cascadeId, shortCid, ctx, cached.baseOffset || 0);
             cached.usage = analyzeSteps(cached.steps, preferredModelId, preferredModelLabel, stepCount, extraLimitsCached);
             cached.usage.title = (effectiveSummary.annotations && effectiveSummary.annotations.title) || effectiveSummary.summary || '';
+            if (cached.usage.compressionDetected) {
+                try {
+                    window.__AGContextMeter?.invalidateAfterCompact?.(cascadeId, cached.usage);
+                } catch {}
+            }
             return cached.usage;
         }
 
@@ -1927,42 +2090,75 @@
         } else {
             fetchOffset = Math.max(0, (cached.baseOffset || 0) + steps.length - 5);
         }
-        const baseOffset = steps.length === 0 ? fetchOffset : (cached.baseOffset || 0);
-        const extraLimits = getRuntimeLimitInfo(cascadeId, shortCid, ctx, baseOffset);
+        let activeBaseOffset = steps.length === 0 ? fetchOffset : (cached.baseOffset || 0);
+        let extraLimits = getRuntimeLimitInfo(cascadeId, shortCid, ctx, activeBaseOffset);
 
-        // 通道 1：尝试调用同源 GetCascadeTrajectorySteps (依次尝试原 ID 与短 UUID，适配本地客户端及支持同源 RPC 的环境)
-        let resp = await callLsRpc('GetCascadeTrajectorySteps', {
-            cascadeId,
-            stepOffset: fetchOffset
-        });
-        if ((!resp || !Array.isArray(resp.steps) || resp.steps.length === 0) && shortCid && shortCid !== cascadeId) {
-            resp = await callLsRpc('GetCascadeTrajectorySteps', {
-                cascadeId: shortCid,
-                stepOffset: fetchOffset
+        // 通道 1：尝试调用同源 GetCascadeTrajectorySteps（有界翻页最多 5 页，避免单页 20 步截断漏掉末尾 CHECKPOINT）
+        let pageCursor = fetchOffset;
+        let channel1Hit = false;
+        let reachedTargetEnd = false;
+        let rpcCid = cascadeId;
+        for (let pageIdx = 0; pageIdx < 5; pageIdx++) {
+            let pageResp = await callLsRpc('GetCascadeTrajectorySteps', {
+                cascadeId: rpcCid,
+                stepOffset: pageCursor
             });
+            if (pageIdx === 0 && (!pageResp || !Array.isArray(pageResp.steps) || pageResp.steps.length === 0) && shortCid && shortCid !== cascadeId) {
+                const altResp = await callLsRpc('GetCascadeTrajectorySteps', {
+                    cascadeId: shortCid,
+                    stepOffset: pageCursor
+                });
+                if (altResp && Array.isArray(altResp.steps) && altResp.steps.length > 0) {
+                    pageResp = altResp;
+                    rpcCid = shortCid;
+                }
+            }
+            const pageSteps = Array.isArray(pageResp?.steps) ? pageResp.steps : null;
+            if (!pageSteps) break;
+            if (pageSteps.length === 0) {
+                if (channel1Hit) reachedTargetEnd = true;
+                break;
+            }
+            channel1Hit = true;
+            if (pageIdx === 0) {
+                if (steps.length === 0) {
+                    steps = pageSteps.slice();
+                } else {
+                    const keepCount = Math.max(0, fetchOffset - activeBaseOffset);
+                    steps = steps.slice(0, keepCount).concat(pageSteps);
+                }
+            } else {
+                steps = steps.concat(pageSteps);
+            }
+            pageCursor += pageSteps.length;
+            if (stepCount > 0 && (activeBaseOffset + steps.length) >= stepCount) {
+                reachedTargetEnd = true;
+                break;
+            }
+            if (pageSteps.length < 20) {
+                if (stepCount <= 0) reachedTargetEnd = true;
+                break;
+            }
         }
 
-        if (resp && Array.isArray(resp.steps) && resp.steps.length > 0) {
-            if (steps.length === 0) {
-                steps = resp.steps;
-            } else {
-                const keepCount = Math.max(0, fetchOffset - baseOffset);
-                steps = steps.slice(0, keepCount).concat(resp.steps);
-            }
-        } else {
-            // 通道 2：云端项目 (Remote Agent) 或网页端 —— 从 React Fiber 树或网络嗅探缓存中提取步骤
+        if (!channel1Hit) {
+            // 通道 2：云端项目 (Remote Agent) 或网页端 —— 从 React Fiber 树或网络嗅探缓存中提取步骤（全量索引从 0 起算，偏移归零）
             const fiberSteps = (ctx && Array.isArray(ctx.fiberSteps) && ctx.fiberSteps.length > 0) ? ctx.fiberSteps : null;
             const sniffed = sniffedStepsMap.get(cascadeId) || (shortCid ? sniffedStepsMap.get(shortCid) : null) || sniffedStepsMap.get('__latest_sniffed__') || null;
             if (fiberSteps && (!sniffed || fiberSteps.length >= sniffed.length)) {
                 steps = fiberSteps;
+                activeBaseOffset = 0;
+                extraLimits = getRuntimeLimitInfo(cascadeId, shortCid, ctx, 0);
             } else if (sniffed && sniffed.length > 0) {
                 steps = sniffed;
+                activeBaseOffset = 0;
+                extraLimits = getRuntimeLimitInfo(cascadeId, shortCid, ctx, 0);
             }
         }
 
         let usage = null;
         if (Array.isArray(steps) && steps.length > 0) {
-            usage = analyzeSteps(steps, preferredModelId, preferredModelLabel, Math.max(stepCount, steps.length), extraLimits);
+            usage = analyzeSteps(steps, preferredModelId, preferredModelLabel, Math.max(stepCount, activeBaseOffset + steps.length), extraLimits);
         }
 
         // 通道 3：若云端项目或网页端未在 RPC/Fiber 暴露原始 steps (或算出来 contextUsed 为 0)，启用 DOM 对话面板实时感知与流式测速兜底
@@ -2008,11 +2204,14 @@
             } catch {}
         }
 
+        const cachedStepCount = (channel1Hit && !reachedTargetEnd && stepCount > 0)
+            ? (activeBaseOffset + steps.length)
+            : Math.max(stepCount, usage.stepCount || 0);
         setBoundedMap(sessionCache, cascadeId, {
-            stepCount: Math.max(stepCount, usage.stepCount || 0),
+            stepCount: cachedStepCount,
             lastModifiedTime: lastMod,
             status,
-            baseOffset,
+            baseOffset: activeBaseOffset,
             steps,
             usage
         });
@@ -2248,7 +2447,7 @@
             compRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:1px 0;font-size:12px;font-weight:400;min-width:0;';
             const compLeft = document.createElement('span');
             compLeft.style.cssText = `color:${mutedColor};min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;`;
-            compLeft.textContent = capTr(lang, '已触发自动压缩', '已觸發自動壓縮', 'Auto-compressed');
+            compLeft.textContent = capTr(lang, '已完成对话压缩', '已完成對話壓縮', 'Context compacted');
             const compRight = document.createElement('span');
             compRight.style.cssText = `color:${fgColor};flex-shrink:0;white-space:nowrap;`;
             compRight.textContent = `${formatTokenValue(data.compressionBefore)} → ${formatTokenValue(data.compressionAfter)} (-${dropPct}%)`;
@@ -2449,10 +2648,41 @@
         cacheWrap.appendChild(cacheIcon);
         cacheWrap.appendChild(cacheVal);
 
+        const alertTagSpan = document.createElement('span');
+        alertTagSpan.className = 'agy-ctx-alert-tag';
+        alertTagSpan.textContent = '';
+
         capsuleBtn.appendChild(speedWrap);
+        capsuleBtn.appendChild(alertTagSpan);
         capsuleBtn.appendChild(tokensWrap);
         capsuleBtn.appendChild(occWrap);
         capsuleBtn.appendChild(cacheWrap);
+    }
+
+    function ensureCompactActionButton(footerEl, capsuleBtn, permBtn) {
+        let compactBtn = footerEl.querySelector('[data-agy-compact-btn="1"]');
+        if (!compactBtn) {
+            compactBtn = document.createElement('button');
+            compactBtn.type = 'button';
+            compactBtn.setAttribute('data-agy-compact-btn', '1');
+            compactBtn.setAttribute('translate', 'no');
+            compactBtn.className = 'notranslate select-none shrink-0 whitespace-nowrap';
+            compactBtn.hidden = true;
+            compactBtn.style.display = 'none';
+            compactBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                void triggerCapsuleCompactAction(e, compactBtn);
+            });
+        }
+        const parent = capsuleBtn.parentNode || footerEl;
+        if (parent) {
+            const refNode = (permBtn && permBtn.parentNode === parent) ? permBtn : capsuleBtn.nextSibling;
+            if (compactBtn.parentNode !== parent || compactBtn.previousSibling !== capsuleBtn) {
+                parent.insertBefore(compactBtn, refNode || null);
+            }
+        }
+        return compactBtn;
     }
 
     // 在单个 .agy-composer-footer 内创建或更新 3A 莫兰迪跑道胶囊
@@ -2507,26 +2737,80 @@
                 }
             }
         } else {
-            if (!capsuleBtn.querySelector('.agy-ctx-occ') || !capsuleBtn.querySelector('.agy-ctx-cache') || !capsuleBtn.querySelector('.agy-ctx-speed-num')) {
+            if (!capsuleBtn.querySelector('.agy-ctx-occ') || !capsuleBtn.querySelector('.agy-ctx-cache') || !capsuleBtn.querySelector('.agy-ctx-speed-num') || !capsuleBtn.querySelector('.agy-ctx-alert-tag')) {
                 if (typeof capsuleBtn.replaceChildren === 'function') capsuleBtn.replaceChildren();
                 else {
                     while (capsuleBtn.firstChild) capsuleBtn.removeChild(capsuleBtn.firstChild);
                 }
                 populateCapsuleButtonDom(capsuleBtn);
             }
-            if (permBtn && permBtn.parentNode && capsuleBtn.nextSibling !== permBtn) {
+            const curNext = capsuleBtn.nextSibling;
+            const isBeforePermOrCompact = permBtn && permBtn.parentNode && (
+                curNext === permBtn || (curNext?.getAttribute?.('data-agy-compact-btn') === '1' && curNext.nextSibling === permBtn)
+            );
+            if (permBtn && permBtn.parentNode && !isBeforePermOrCompact) {
                 permBtn.parentNode.insertBefore(capsuleBtn, permBtn);
             }
         }
 
         capsuleBtn.style.display = showFooterContextCapsule ? '' : 'none';
+        const compactBtn = ensureCompactActionButton(footerEl, capsuleBtn, permBtn);
         capsuleBtn.__ctxUsageData = usageData;
 
         const lang = getLangMode();
         const light = isLightMode(capsuleBtn);
         capsuleBtn.setAttribute('data-ag-theme', light ? 'light' : 'dark');
+        const warnTextColor = light ? '#b45309' : MORANDI_3A.yellow;
         const dangerTextColor = light ? '#dc2626' : MORANDI_3A.red;
         const alertState = resolveCacheAlertState(usageData);
+        const displayMode = getContextDisplayMode();
+        const isHighWaterPct = Number(usageData?.usagePercent || 0) >= 85;
+        const isAlertActive = Boolean(alertState.isCacheDrop || alertState.isCliff328k || alertState.isWarn240k || isHighWaterPct);
+        const alertKind = alertState.isCacheDrop
+            ? 'drop'
+            : (alertState.isCliff328k ? 'cliff' : (isAlertActive ? 'warn' : 'none'));
+        const calmHidden = displayMode === 'topbar' && !isAlertActive;
+
+        capsuleBtn.setAttribute('data-agy-display-mode', displayMode);
+        capsuleBtn.setAttribute('data-agy-alert-state', alertKind);
+        capsuleBtn.setAttribute('data-agy-calm-hidden', calmHidden ? 'true' : 'false');
+        if (calmHidden && activeTooltipTarget === capsuleBtn) {
+            hideTooltip();
+        }
+
+        const alertTagEl = capsuleBtn.querySelector('.agy-ctx-alert-tag');
+        if (alertTagEl) {
+            if (displayMode === 'topbar' && isAlertActive) {
+                alertTagEl.textContent = alertState.isCacheDrop
+                    ? capTr(lang, '⚠ 缓存失效', '⚠ 快取失效', '⚠ Cache Expired')
+                    : (alertState.isCliff328k
+                        ? capTr(lang, '⚠ 328K+ 易失速', '⚠ 328K+ 易失速', '⚠ 328K+ Stall Risk')
+                        : capTr(lang, '◐ 高水位', '◐ 高水位', '◐ High Context'));
+                alertTagEl.style.color = (alertState.isCacheDrop || alertState.isCliff328k || isHighWaterPct)
+                    ? dangerTextColor
+                    : warnTextColor;
+            } else {
+                alertTagEl.textContent = '';
+                alertTagEl.style.color = '';
+            }
+        }
+
+        if (compactBtn) {
+            compactBtn.setAttribute('data-ag-theme', light ? 'light' : 'dark');
+            compactBtn.setAttribute('data-alert-kind', alertKind);
+            if (isAlertActive) {
+                compactBtn.hidden = false;
+                compactBtn.style.display = 'inline-flex';
+                const compactLabel = capTr(lang, '⚡ 一键压缩', '⚡ 一鍵壓縮', '⚡ /compact');
+                if (compactBtn.textContent !== compactLabel) compactBtn.textContent = compactLabel;
+                compactBtn.title = alertState.isCacheDrop
+                    ? capTr(lang, '上下文缓存已失效，点击立即执行 /compact 压缩前文', '上下文快取已失效，點選立即執行 /compact 壓縮前文', 'Context cache expired — click to run /compact immediately')
+                    : capTr(lang, '当前上下文已超 240K 高水位，点击执行 /compact 压缩防失速', '目前上下文已超 240K 高水位，點選執行 /compact 壓縮防失速', 'Context is above 240K — click to run /compact and prevent cache-expiry slowdowns');
+            } else {
+                compactBtn.hidden = true;
+                compactBtn.style.display = 'none';
+            }
+        }
         const color = getEffectiveCapsuleColor(usageData, capsuleBtn);
         const remainPct = Math.max(0, Math.min(100, 100 - usageData.usagePercent));
         const fillWidth = Math.max(2.2, (12.4 * remainPct) / 100).toFixed(1);
@@ -2994,6 +3278,8 @@
             resolveModelDisplayName,
             renderFooterCapsule,
             computeCapsuleTier,
+            getContextDisplayMode,
+            triggerCompactAction: triggerCapsuleCompactAction,
             ingestAvailableModels: ingestAvailableModelsPayload,
             ingestUserStatusModelConfigs,
             ingestGeneratorMetadata: ingestGeneratorMetadataRows,
@@ -3021,6 +3307,7 @@
             try { if (typeof domObserver !== "undefined") domObserver.disconnect(); } catch {}
             try {
                 document.querySelectorAll("[data-agy-context-capsule=\"1\"]").forEach(el => el.remove());
+                document.querySelectorAll("[data-agy-compact-btn=\"1\"]").forEach(el => el.remove());
                 document.getElementById("__agy_ctx_capsule_tooltip__")?.remove();
                 document.getElementById(CAPSULE_STYLE_ID)?.remove();
             } catch {}

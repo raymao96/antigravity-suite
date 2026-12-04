@@ -46,7 +46,6 @@ struct OverlayCommand: Decodable, Sendable {
     var style: String?
     var colorTier: Bool?
     var locale: String?
-    var promptAccessibility: Bool?
 
     func toOverlayState() -> OverlayState {
         let cleanStyle = (style ?? "capsule").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -413,12 +412,39 @@ private struct DockTargetGeometry {
 }
 
 @MainActor
+private final class OverlayTransport {
+    private let socketFd: Int32
+
+    init(socketFd: Int32 = -1) {
+        self.socketFd = socketFd
+    }
+
+    func sendStatusLine(_ jsonLine: String) {
+        if socketFd >= 0 {
+            let bytes = Array(jsonLine.utf8)
+            var sent = 0
+            while sent < bytes.count {
+                let n = bytes.withUnsafeBytes { rawBuf in
+                    Darwin.write(socketFd, rawBuf.baseAddress!.advanced(by: sent), bytes.count - sent)
+                }
+                if n <= 0 { break }
+                sent += n
+            }
+        } else {
+            fputs(jsonLine, stdout)
+            fflush(stdout)
+        }
+    }
+}
+
+@MainActor
 final class OverlayController {
     static let shared = OverlayController()
 
     private let pad: CGFloat = 16.0
     private let window: NSWindow
     private let overlayView: DockOverlayView
+    private var transport = OverlayTransport()
 
     private var state = OverlayState()
     private var cachedDockPid: pid_t = 0
@@ -454,17 +480,12 @@ final class OverlayController {
         window = win
     }
 
-    func start() {
+    func start(socketFd: Int32 = -1) {
+        transport = OverlayTransport(socketFd: socketFd)
         tick(forceInitialReport: true)
     }
 
     func applyCommand(_ cmd: OverlayCommand) {
-        if cmd.promptAccessibility == true {
-            let opts = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-            _ = AXIsProcessTrustedWithOptions(opts)
-            tick(forceInitialReport: true)
-            return
-        }
         let next = cmd.toOverlayState()
         let changed = (next != state)
         state = next
@@ -571,9 +592,8 @@ final class OverlayController {
         lastDockFound = dockFound
         lastReportedIconSide = roundedSide
 
-        let payload = "{\"type\":\"status\",\"pid\":\(getpid()),\"axTrusted\":\(axTrusted ? "true" : "false"),\"dockFound\":\(dockFound ? "true" : "false"),\"iconSide\":\(Int(roundedSide))}\n"
-        fputs(payload, stdout)
-        fflush(stdout)
+        let payload = "{\"type\":\"status\",\"axTrusted\":\(axTrusted ? "true" : "false"),\"dockFound\":\(dockFound ? "true" : "false"),\"iconSide\":\(Int(roundedSide))}\n"
+        transport.sendStatusLine(payload)
     }
 
     private func resolveDockElement() -> AXUIElement? {
@@ -768,43 +788,99 @@ final class OverlayController {
     }
 }
 
-private func attachControlSocket(_ path: String) -> Bool {
-    var address = sockaddr_un()
-    let bytes = Array(path.utf8CString)
-    guard bytes.count <= MemoryLayout.size(ofValue: address.sun_path) else { return false }
-    address.sun_family = sa_family_t(AF_UNIX)
-    address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
-    withUnsafeMutableBytes(of: &address.sun_path) { destination in
-        bytes.withUnsafeBytes { destination.copyBytes(from: $0) }
-    }
+private func connectUnixSocket(at socketPath: String) -> Int32? {
     let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
-    guard fd >= 0 else { return false }
-    defer { Darwin.close(fd) }
-    let connected = withUnsafePointer(to: &address) { pointer in
-        pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-            Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+    guard fd >= 0 else { return nil }
+    var addr = sockaddr_un()
+    addr.sun_family = sa_family_t(AF_UNIX)
+    let pathUtf8 = Array(socketPath.utf8)
+    let maxPathBytes = MemoryLayout.size(ofValue: addr.sun_path) - 1
+    guard pathUtf8.count > 0, pathUtf8.count <= maxPathBytes else {
+        Darwin.close(fd)
+        return nil
+    }
+    withUnsafeMutablePointer(to: &addr.sun_path) { ptr in
+        ptr.withMemoryRebound(to: CChar.self, capacity: maxPathBytes + 1) { dst in
+            for i in 0..<pathUtf8.count {
+                dst[i] = CChar(bitPattern: pathUtf8[i])
+            }
+            dst[pathUtf8.count] = 0
         }
     }
-    guard connected == 0 else { return false }
-    return dup2(fd, STDIN_FILENO) >= 0 && dup2(fd, STDOUT_FILENO) >= 0
+    addr.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+    let res = withUnsafePointer(to: &addr) { ptr in
+        ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
+            Darwin.connect(fd, sa, socklen_t(MemoryLayout<sockaddr_un>.size))
+        }
+    }
+    if res != 0 {
+        Darwin.close(fd)
+        return nil
+    }
+    return fd
+}
+
+private func parseCliMode(arguments: [String]) -> (promptAxOnly: Bool, socketPath: String?) {
+    var promptAxOnly = false
+    var socketPath: String? = nil
+    var idx = 1
+    while idx < arguments.count {
+        let arg = arguments[idx]
+        if arg == "--prompt-ax" {
+            promptAxOnly = true
+        } else if arg == "--socket", idx + 1 < arguments.count {
+            socketPath = arguments[idx + 1]
+            idx += 1
+        }
+        idx += 1
+    }
+    return (promptAxOnly, socketPath)
+}
+
+@MainActor
+private func terminateMainLoopSafely() {
+    MainActor.assumeIsolated {
+        NSApp.terminate(nil)
+        if let wake = NSEvent.otherEvent(
+            with: .applicationDefined,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            subtype: 0,
+            data1: 0,
+            data2: 0
+        ) {
+            NSApp.postEvent(wake, atStart: true)
+        }
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+        Darwin.exit(0)
+    }
 }
 
 @MainActor
 private func runOverlayMain() {
+    let mode = parseCliMode(arguments: CommandLine.arguments)
+    if mode.promptAxOnly {
+        let opts = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(opts)
+        Darwin.exit(0)
+    }
+
+    var activeSocketFd: Int32 = -1
+    if let sockPath = mode.socketPath {
+        guard let connectedFd = connectUnixSocket(at: sockPath) else {
+            fputs("dock-overlay socket connect failed\n", stderr)
+            Darwin.exit(1)
+        }
+        activeSocketFd = connectedFd
+    }
+
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
 
-    let args = CommandLine.arguments
-    if args.contains("--request-accessibility") {
-        let opts = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(opts)
-        return
-    }
-    if let index = args.firstIndex(of: "--socket") {
-        guard args.indices.contains(index + 1), attachControlSocket(args[index + 1]) else {
-            Darwin.exit(1)
-        }
-    }
     signal(SIGTERM, SIG_IGN)
     signal(SIGINT, SIG_IGN)
     signal(SIGPIPE, SIG_IGN)
@@ -825,16 +901,17 @@ private func runOverlayMain() {
     }
     sigint.resume()
 
-    OverlayController.shared.start()
+    OverlayController.shared.start(socketFd: activeSocketFd)
 
+    let readerSocketFd = activeSocketFd
     DispatchQueue.global(qos: .utility).async {
         let decoder = JSONDecoder()
-        while let rawLine = readLine(strippingNewline: true) {
+        let processLine = { (rawLine: String) in
             let trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed.isEmpty { continue }
+            if trimmed.isEmpty { return }
             guard let data = trimmed.data(using: .utf8),
                   let cmd = try? decoder.decode(OverlayCommand.self, from: data) else {
-                continue
+                return
             }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
@@ -842,26 +919,38 @@ private func runOverlayMain() {
                 }
             }
         }
-        // stdin EOF: 在主线程立即退出并唤醒 AppKit 事件循环
-        DispatchQueue.main.async {
-            MainActor.assumeIsolated {
-                NSApp.terminate(nil)
-                if let wake = NSEvent.otherEvent(
-                    with: .applicationDefined,
-                    location: .zero,
-                    modifierFlags: [],
-                    timestamp: 0,
-                    windowNumber: 0,
-                    context: nil,
-                    subtype: 0,
-                    data1: 0,
-                    data2: 0
-                ) {
-                    NSApp.postEvent(wake, atStart: true)
+
+        if readerSocketFd >= 0 {
+            var lineBuf = Data()
+            var readChunk = [UInt8](repeating: 0, count: 4096)
+            while true {
+                let n = Darwin.read(readerSocketFd, &readChunk, readChunk.count)
+                if n > 0 {
+                    lineBuf.append(contentsOf: readChunk[0..<n])
+                    while let nlIdx = lineBuf.firstIndex(of: 0x0A) {
+                        let lineData = lineBuf[..<nlIdx]
+                        lineBuf.removeSubrange(...nlIdx)
+                        if let lineStr = String(data: lineData, encoding: .utf8) {
+                            processLine(lineStr)
+                        }
+                    }
+                } else if n < 0 && errno == EINTR {
+                    continue
+                } else {
+                    break
                 }
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                Darwin.exit(0)
+            Darwin.close(readerSocketFd)
+        } else {
+            while let rawLine = readLine(strippingNewline: true) {
+                processLine(rawLine)
+            }
+        }
+
+        // stdin/socket EOF: 在主线程立即退出并唤醒 AppKit 事件循环
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                terminateMainLoopSafely()
             }
         }
     }

@@ -2,61 +2,105 @@
 
 [简体中文](../README.md) · **English** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md)
 
-> **100% zero-patch enhancement & remote control suite for Google Antigravity desktop (macOS) — never alters the official app bundle or Apple code signatures, safe across official updates, and instant to toggle.**
+> **Make Google Antigravity on macOS smoother to use: instant Simplified Chinese UI, Dock alerts when away, ultra-fast mobile remote with native question/permission cards, and anti-freeze compaction.**
+> **Loads purely in memory at runtime — never alters the official app bundle or Apple code signatures, safe across official updates, and instant to turn off.**
 
 <p align="center">
   <img src="../assets/mac-preview.png" alt="Antigravity Suite macOS desktop preview" width="100%">
 </p>
+<p align="center"><sub>Desktop overview: localized UI, quick conversation switching, top quota telemetry, composer shortcuts, and floating navigator</sub></p>
 
-## Core Highlights
-
-1. **🇨🇳 Instant Chinese (Simplified / Traditional Taiwan) & English UI Toggle (Zero-Token Local Translation)**
-   - Switch between Simplified Chinese, Traditional Chinese (Taiwan / `繁體中文（台灣）`), and original English right inside **`⚙️` → `🌐 Language & Appearance`**, without restarting (with zero-token cached translation for Thinking blocks & titles).
-   - *Note*: Built-in UI supports Simplified Chinese, Traditional Chinese (Taiwan), and English, while custom quick prompts can be written in any language.
-2. **🔔 macOS Dock Unread & Status Alerts (Badge + Frosted Capsule)**
-   - **Check progress without switching windows**: Mirrors sidebar unread counts across windows (deduplicated) onto the Dock icon with **blue/red corner counters** and a **frosted status capsule (`Working` / `Unread` / `Approve` / `High Risk` or `3 new · 2 pending`)**, or switch to **Badge Only** under **`⚙️` → `🌐 Language & Appearance`**.
-   - **Smooth follow & auto-clear**: Optically centered and follows Dock hover magnification seamlessly; returning to the window clears normal blue unread counts while keeping red approval badges until handled. Click **Grant Access** once for macOS Accessibility permission (requires Xcode Command Line Tools) and **Test Alert** to preview.
-
-   <p align="center">
-     <img src="../assets/dock-preview.jpg" alt="macOS Dock unread badge and frosted status capsule preview" width="84%">
-   </p>
-
-3. **📱 Ultra-Fast Mobile & Desktop Remote Control (Much Faster Than Official)**
-   - **Direct local speed & flexible channels**: Scan the QR code under **`📱 Remote`** and add to iOS/Android Home Screen for a full-screen PWA app (desktop browsers get an adaptive wide layout). Automatically picks the fastest route across **LAN** (same Wi-Fi), **Tailscale** (auto HTTPS without browser warnings), local network auto-discovery, and a **default no-login Cloudflare Quick Tunnel (custom domains supported)** — toggle any channel in **`⚙️` → `📱 Remote`**.
-   - **Full mobile/desktop workspace**: Browse project-grouped history, create projects within `$HOME`, inspect diffs/artifacts, upload images/files, manage queued messages (send now / edit / cancel), review approval cards, sync the quick-prompts bar (**`⚡Send / ✎Insert`**), auto-fold long messages & code blocks (synced with desktop) with a left-edge message rail for tap/scrub jumping, receive background **Web Push alerts & PWA unread icon badges**, and send safely via `Cmd/Ctrl + Enter` (with Safari IME protection).
-
-   <p align="center">
-     <img src="../assets/mobile-preview.jpg" alt="Mobile PWA remote control preview" width="82%">
-   </p>
-
-4. **⚡ Composer Shortcuts & Prompt Optimization (`⚙️` → `⚡ Chat & Efficiency`)**
-   - **14 built-in recommended prompts** + **10 one-click popular templates**, plus custom prompts supporting **`Insert`** (stage in composer to add logs) vs **`⚡Send`** (submit immediately with `↵`), protected by draft guard and **`⌘/Ctrl + click`** inversion.
-   - One-click **`✨ Optimize` / `↩ Undo`** using fast lightweight models and context-aware **`Tab / →`** next-step suggestions.
-5. **🧰 Quick Desktop Utilities**
-   - **`⌘1`–`⌘9`** (hold `⌘` for badges), **`⌘⇧[` / `⌘⇧]`**, and **`⌃Tab`** to switch chats instantly; floating message navigator bar; **long message & code block folding** (auto-folds long code blocks and older replies with leading preview while keeping streaming/latest replies expanded, synced with mobile and toggled in **`⚙️` → `⚡ Chat & Efficiency`**); inline **`Edit` + `⌘S`** editing inside preview panes; **right-click context menu** on chat file/folder links to copy decoded paths, folder paths, `path:line` anchors, or reveal in Finder.
-   - **`>_ CLI`** one-click Antigravity CLI (`agy`) launcher supporting popular macOS terminals (plus optional proxy settings for CLI & update checks under **`⚙️` → `🧰 Terminal & Network`**). Compatible with Antigravity **`2.32.x–2.34.0`** and common Node version managers.
-6. **📊 Context Window, 240K Auto-Compact & Dual Quota Capsules**
-   - Top-bar ring meter, token breakdown, 52-week heatmap, API cost comparison, and **Gemini 4 / Claude** 5-hour + weekly quota capsules (`G4` / `C`). Configure plan tiers and billing currency in **`⚙️` → `📊 Plan & Subscription`**.
-   - Real-time prompt cache warning catches 328K drops, while default-enabled **240K Auto-Compact** triggers `/compact` automatically when idle to avoid multi-minute stalls near 512K (toggle in **`⚙️` → `⚡ Chat & Efficiency`**).
-7. **🛡️ Dangerous Command Red-Frame Interception**
-   - Highlights destructive commands (`rm -rf`, `git reset --hard`, `git clean -f`, `git push`, `sudo`, `kill -9`, `DROP/DELETE`, `op item`) with red warning frames and requires manual approval even when Safe Auto-Accept is on.
-8. **🔄 Auto Update Check & One-Click Hot Upgrade**
-   - Checks GitHub automatically; when an update is ready, **`⚙️`** shows a red dot so you can click **Update Now** to apply immediately without restarting Antigravity (`git clone` installs only).
+Quick links: [Core Highlights](#core-highlights) · [1-Minute Install](#1-minute-install-macos) · [Daily Commands & Uninstall](#daily-commands--uninstall) · [Security Principles](#security-principles) · [Advanced & Developer Notes](#advanced--developer-notes)
 
 ---
 
-## 🚀 Zero-Patch Installation (macOS)
+## Core Highlights
 
-Requires **macOS**, **Google Antigravity** (`2.32.x–2.34.0`), and **Node.js `22.4.0+`**.
+### 1. 🇨🇳 Instant Chinese / English UI Toggle (Zero-Token Local Translation)
+
+- Automatically translates menus, dialogs, errors, Thinking blocks, and sidebar chat titles using local cache — **zero model tokens consumed**.
+- Keeps expanded Thinking blocks open during new messages and preserves any chat titles you renamed manually.
+- Switch back anytime via **`⚙️` → `🌐 Language & Appearance` → `English`**, taking effect immediately without restarting.
+
+### 2. 🔔 macOS Dock Unread & Status Alerts
+
+> **Check AI progress while browsing or messaging elsewhere — one glance at the Dock icon shows everything.**
+
+<p align="center">
+  <img src="../assets/dock-preview.jpg" alt="macOS Dock unread badge and frosted status capsule preview" width="86%">
+</p>
+
+| Status | Top Badge | Bottom Capsule | At a Glance |
+| :--- | :--- | :--- | :--- |
+| Generating with no new unread | — | 🔵 `Working` | Running in background |
+| Completed replies waiting | 🔵 Blue counter | 🔵 `Unread` | Synced with sidebar counts (multi-window deduplicated) |
+| Action or prompt needs input | 🔴 Red counter | 🔴 `Approve` | Waiting for your decision |
+| High-risk command flagged | 🔴 Red alert | 🚨 `High Risk` | Highest priority until handled |
+
+- **Auto-clear unread, never miss approvals**: Returning to Antigravity clears blue unread badges while keeping red approval badges until resolved (or switch to **Badge Only** in **`⚙️` → `🌐 Language & Appearance`**).
+- **Standalone signed helper (`macOS 13.0+`)**: Uses a dedicated signed helper (`AntigravityDockOverlay.app`) so Accessibility permission persists across updates and restarts. Click **Grant Access** in **`⚙️` → `🌐 Language & Appearance`**, enable **`AntigravityDockOverlay`** (or `Antigravity`) under System Settings → Accessibility, and preview anytime with **Test Alert**.
+
+### 3. 📱 Ultra-Fast Mobile & Desktop Remote Control (Much Faster Than Official)
+
+> **Monitor progress, reply, and tap question/permission cards from anywhere — instant over local Wi-Fi, automatic encrypted fallback away from home.**
+
+<p align="center">
+  <img src="../assets/mobile-preview.jpg" alt="Mobile PWA remote control preview" width="88%">
+</p>
+
+- **Scan and go, feels like a native app**: Scan the QR code under **`📱 Remote`** and add to your iOS/Android Home Screen for full-screen use, swipe between chats, one-tap copy for replies and code blocks, send images/files, and receive Web Push alerts with Home Screen badges (with optional content privacy hiding).
+- **Zero-lag multi-chat switching**: Direct millisecond connection on local Wi-Fi and fast encrypted routing outside; switch smoothly across long conversations without interrupting active desktop tasks.
+- **Tap real question & permission cards on mobile**: Answer single-select, multi-select, custom write-in questions, and permission prompts directly from your phone — standard prompts start collapsed as a compact bar so you can read the transcript first (preserving drafts across collapse/expand), while high-risk approvals expand by default with a manual collapse toggle — **even when your desktop window is open on a different conversation**.
+- **Complete workspace & conversation control**: Browse and reorder grouped projects (manual sort preserves full order, while standard browse auto-collapses empty projects to the bottom; projects inactive for 48 hours auto-collapse by default except active/running/waiting or manually expanded ones), create or edit multi-folder workspaces, and persist the last active remote conversation across restarts without snapping back to desktop focus; a unified **Remote Settings** entry in the bottom-right of the left sidebar consolidates System/Light/Dark appearance alongside 5 tabs (Appearance & Input, Display, Chat & Sidebar, Desktop Sync, Notifications & Channels) for configuring composer quick-chip visibility/rules and synced prompt libraries, input placeholder rules, send-key behavior, reading font density, per-device display overrides, and synced desktop automation (`autoCompact` / `autoAccept`); mobile uses a compact topbar (context & merged **Quota / Usage** drawer under the channel pill with source filtering, input/cache/output breakdown, and daily/weekly/monthly usage trends, plus swipe-safe scrolling), while iPad/tablet and desktop support independent left/right sidebar pinning (**Docked / Drawer** toggle with automatic anti-squeeze fallback); use each chat row's `⋯` menu (or long-press on mobile) to rename, pin/unpin, mark unread/read, copy conversation ID, archive with confirmation and restore from the archived view, or permanently delete after high-risk confirmation; includes project-filtered cross-project full-text search (`Cmd/Ctrl + K`), `/` slash-command & `@` context-mention autocomplete, **selection Quote follow-up** on assistant replies (attaching a per-conversation quote bar above the composer), **BTW Side Question** panel (or `/btw`), and **Subagents & Background Tasks countdown** drawer; preview files/code/pages, switch models & reasoning depth, and send/edit/cancel queued messages (adaptive multi-column desktop/tablet view; `Enter` for newline, `Cmd/Ctrl + Enter` to send, customizable in Settings).
+
+### 4. ⚡ Composer Shortcuts & Prompt Optimization
+
+<p align="center">
+  <img src="../assets/composer-preview.png" alt="Composer shortcuts, optimization and next-step suggestions" width="96%">
+</p>
+
+- **Ready-to-use templates**: Includes 14 built-in commands + 10 popular templates, customizable in **`⚙️` → `⚡ Chat & Efficiency`**.
+- **Insert vs ⚡Send**: **`Insert`** places text in the composer so you can attach logs; **`⚡Send`** submits right away (draft protection automatically prevents accidental sends when text is present; **`⌘/Ctrl + click`** inverts).
+- **One-click polish & next-step suggestions**: Click **Optimize** (`↩ Undo` supported) to clarify rough prompts, or press **`Tab` / `→`** (`↑/↓` to cycle) to accept context-aware follow-up suggestions.
+
+### 5. 📊 Anti-Freeze Compaction, Quota Telemetry & High-Risk Guard
+
+<p align="center">
+  <img src="../assets/quota-preview.png" alt="Top context ring, quota capsules and bottom status bar" width="84%">
+</p>
+
+- **Compact early before chats freeze**: Warns ahead of long-context slowdowns with a one-click **`⚡ /compact`** action and default idle auto-compaction (toggle anytime in **`⚙️` → `⚡ Chat & Efficiency`**).
+- **Quotas & telemetry at a glance**: Shows context usage, **Gemini 4 / Claude** 5-hour and weekly quota reset timers, live output speed, and estimated API cost by default — or switch to a minimal layout in **`⚙️` → `🌐 Language & Appearance`** (configure plans in **`⚙️` → `📊 Plan & Subscription`**).
+- **Strict safety boundaries**: Destructive commands are highlighted with red warning frames and blocked until you confirm; **even with Safe Auto-Accept enabled, high-risk commands, interactive question cards, and permission prompts are never clicked automatically**.
+
+### 6. 🧰 Handy Desktop Tools & One-Click Upgrade
+
+<p align="center">
+  <img src="../assets/shortcuts-preview.png" alt="Cmd+1..9 instant switcher and floating navigator" width="58%">
+</p>
+
+| Tool | Shortcut / Location | What It Saves You |
+| :--- | :--- | :--- |
+| **Instant chat switch** | `⌘1`–`⌘9` / `⌘⇧[` / `⌘⇧]` / `⌃Tab` | Hold `⌘` for badges and jump across your top 9 chats |
+| **Auto folding** | **`⚙️` → `⚡ Chat & Efficiency`** | Enables **long message & code block folding** for older replies (latest stays open), synced with mobile |
+| **Floating message navigator** | Right edge of chat | Jump to top, bottom, or previous/next turn in one click |
+| **Inline document editing** | Preview sidebar `Edit` + `⌘S` | Edit Markdown specs or source files directly and refresh cleanly |
+| **File link right-click context menu** | Right-click file/folder links in chat | Preview decoded local paths, copy full path, folder path, or `path:line`, or reveal directly in Finder |
+| **Unified settings & themes** | Top-right **`⚙️`** | Centralized controls with 5 built-in themes synced to mobile |
+
+- **Zero-restart updates**: When GitHub has a new release, **`⚙️`** lights up a red dot — click **Update Now** (or run `ag-context-meter update`) to apply live (`git clone` installs only).
+
+---
+
+## 1-Minute Install (macOS)
+
+Compatible with **macOS** + **Google Antigravity (`2.32.x–2.36+`)** and **Node.js `22.4.0+`**.
 
 ```bash
 git clone https://github.com/iamvicliu/antigravity-suite.git ~/.local/share/antigravity-suite
 cd ~/.local/share/antigravity-suite
 ./scripts/setup-macos-cdp.sh
 ```
-
-> Optional flags: `--no-auto` skips installing the auto-launcher (`ag-context-meter install-launcher` creates an app launcher in `~/Applications`); `--no-remote` disables remote control.
-> **Windows / Linux**: Launch Antigravity with `--remote-debugging-port=9222`, then run `node cli.js live` from the cloned repo (`node cli.js status` to check).
 
 Add `~/.local/bin` to your shell `PATH` if needed and verify:
 
@@ -66,46 +110,73 @@ source ~/.zshrc
 ag-context-meter status
 ```
 
-> **First-time note (`v2.33.0+`)**: Recent Antigravity versions disable the debugging port by default. If `📱 Remote` and `⚙️` do not appear right away, **press `⌘Q` to quit and reopen Antigravity once** (or run `ag-context-meter restart`).
+> If `📱 Remote` and `⚙️` do not appear right away, **press `⌘Q` to quit and reopen Antigravity once** (or run `ag-context-meter restart`).
 
 ---
 
-## 🛠️ Daily Commands & Uninstall
+## Daily Commands & Uninstall
+
+> **Quick note**: `stop` unloads enhancements **only for the current session**; `auto-off` stops automatic loading on future launches.
 
 | Command | Purpose |
 | :--- | :--- |
-| `ag-context-meter status` | Verify active modules, auto-launch status, and untouched official app signature |
-| `ag-context-meter remote` | Print QR code, pairing URLs, tunnel status & connected devices |
-| `ag-context-meter live` | Hot-load into the running Antigravity window (`--no-remote` to turn off remote) |
-| `ag-context-meter restart` | Safely relaunch Antigravity (`v2.33.0+`) with enhancements attached |
-| `ag-context-meter update` | Pull latest updates and apply immediately without restarting |
-| `ag-context-meter stop` | Temporarily unload enhancements for the current session |
-| `ag-context-meter auto-off` / `auto-on` | Disable or re-enable automatic loading when Antigravity opens |
-| `ag-context-meter install-launcher` | Create an optional standalone launcher app in `~/Applications` |
+| `ag-context-meter status` | Check active components and verify the official app is untouched |
+| `ag-context-meter remote` | Show pairing URLs, QR code, and tunnel status in terminal |
+| `ag-context-meter update` | Pull latest updates and hot-reload without restarting |
+| `ag-context-meter stop` | Temporarily unload enhancements for this session |
+| `ag-context-meter auto-off` / `auto-on` | Disable or re-enable automatic loading on launch |
+| `ag-context-meter restart` | Safely relaunch Antigravity with enhancements attached |
 
-**Complete uninstall**: run `ag-context-meter auto-off`, then remove:
-- `~/Library/LaunchAgents/com.$(id -un).ag-live-helper.plist`
-- `~/Applications/Antigravity 增强启动器.app`
-- `~/.local/bin/ag-context-meter`
-- `~/.local/share/antigravity-suite` (and legacy `~/.local/share/antigravity-context-viewer` if present)
-- *Optional*: clear local caches & settings with `rm -rf ~/Library/Application\ Support/AntigravityContextMeter ~/.config/antigravity-context-meter`
-
----
-
-## 🔒 Security Principles
-
-- **Untouched official app**: Legacy bundle-patching commands are gated off; enhancements mount strictly in memory without altering official binaries or Apple signatures.
-- **Channel controls & 48-char random passcode**: Disabled channels refuse connections, every remote request checks a 48-char passcode (rotatable anytime in **`⚙️` → `📱 Remote`**), browser tabs isolate state independently, and custom tunnel tokens stay strictly local.
-- **Path boundaries**: Remote browsing and inline file editing are strictly confined to `$HOME` and registered workspaces, blocking system folders and credential stores (`.ssh`, `.gnupg`, `1Password`, `Antigravity.app`).
-
----
-
-## 🧪 Testing & Credits
+**Complete uninstall (2 steps, official app stays intact)**:
 
 ```bash
-npm run test:suite
+# Step 1: Disable auto-loading and remove suite files
+ag-context-meter auto-off
+rm -f ~/Library/LaunchAgents/com.$(id -un).ag-live-helper.plist
+rm -rf ~/Applications/"Antigravity 增强启动器.app" ~/.local/bin/ag-context-meter ~/.local/share/antigravity-suite ~/.local/share/antigravity-context-viewer
 ```
+*(The launcher name `Antigravity 增强启动器.app` is preserved verbatim so deletion works cleanly if created.)*
+
+```bash
+# Step 2 (Optional): Clear local caches, preferences, and AntigravityDockOverlay.app
+rm -rf ~/Library/Application\ Support/AntigravityContextMeter ~/.config/antigravity-context-meter
+```
+
+---
+
+## Security Principles
+
+- **Untouched official app**: All legacy bundle-patching and binary-patching code has been completely removed; enhancements mount strictly in memory without altering official binaries or Apple signatures, guarded by automated compliance tests.
+- **Channel controls & rotating passcode**: Every remote request validates a 48-character random passcode (rotatable anytime in **`⚙️` → `📱 Remote`**); disabled channels refuse connections, browser tabs isolate state independently, and custom tunnel tokens stay strictly local.
+- **Local data & `$HOME` boundary**: Caches stay on your Mac; remote file browsing and editing are strictly confined to `$HOME` and registered workspaces, blocking system directories and sensitive folders (`.ssh`, `.gnupg`, `1Password`, `Antigravity.app`).
+
+---
+
+## Advanced & Developer Notes
+
+<details>
+<summary>⚙️ Optional installer flags, full CLI commands, and developer utilities</summary>
+
+- **Installer flags**: `./scripts/setup-macos-cdp.sh --no-auto` (skip LaunchAgent; use `ag-context-meter install-launcher` for a standalone `~/Applications` launcher); `--no-remote` (disable remote server).
+- **Additional CLI commands**: `live [--no-remote]`, `open` / `launch [--force]`, `check`, `status --json`, `remote --tunnel on|off --reset-token --json`, `install-launcher`, `upstreams`.
+- **Developer utilities**: **`>_ CLI`** launcher (`agy`) with optional proxy settings in **`⚙️` → `🧰 Terminal & Network`**.
+- **Windows / Linux**: Launch Antigravity with `--remote-debugging-port=9222`, then run `node cli.js live` to attach (`node cli.js dispose` to unload).
+
+</details>
+
+<details>
+<summary>🔧 Technical details, high-risk rules & Cloudflare custom domains</summary>
+
+- **Compaction & quota mechanics**: Context ring calibrates to the `512K` compaction budget, while composer alerts highlight at `240K / 328K` or cache drops with idle `/compact` support.
+- **Remote rendering & tunnels**: Supports safe GFM Markdown (`#L109` anchors, `Preview / Source / Refresh`), clickable `<agent-embed>` artifact links that open in the isolated HTML/SVG sandbox drawer (with theme sync and host-proxied Tailwind inlining for mobile networks), 3-tier `Orchestrator` model picker (`Extra High` reasoning), right-edge message rail, bottom auto-collapse for empty projects (excluding archived conversations), and multi-folder project management. For self-hosted Cloudflare tunnels or reverse-proxied external custom domains, enable tokenless External Hosted mode (requires no built-in `cloudflared` or tunnel token) or map **Public Hostname** to `http://127.0.0.1:18765` (if QR lands on `*.cloudflareaccess.com` or `/#/NoAuth`, switch back to the no-login Quick Tunnel).
+- **High-risk interception list**: Flags `rm -rf`, `git reset --hard`, `git clean -f`, `git push`, `sudo`, `kill -9`, `DROP/DELETE`, and `op item`.
+- **External lock wait-queue & auto-resume (optional)**: Disabled by default until configured; when `lockWaitQueue` (or `AG_LOCK_WAITQ_ENABLED=1`, `AG_LOCKS_DIR`, `AG_WAITQ_DIR`) is set, the remote host watches `.lock` releases, enforces global FIFO and idle-session gates, auto-resumes queued conversations, and surfaces a topbar Queue drawer with push alerts.
+- **Tests**: Run `npm run test:suite` to verify all unit, UI, privacy, and Google compliance gates.
+
+</details>
+
+### Credits & License
 
 Thanks to core contributors **[@hubo1989](https://github.com/hubo1989)** (QR pairing, 4-channel remote gating, Cloudflare tunnel integration, settings unification & `v2.32+` compatibility) and **[@Shens](https://github.com/Shens)** (remote UX & performance, multi-project lossless history, queued messages, interactive approvals, macOS daemon & Node manager compatibility).
 
-For detailed troubleshooting and upstream acknowledgements, see **[简体中文 README](../README.md)**. Released under the [MIT License](../LICENSE).
+For upstream acknowledgements and troubleshooting details, see **[Simplified Chinese README](../README.md)**. Released under the [MIT License](../LICENSE).

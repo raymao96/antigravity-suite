@@ -10,19 +10,19 @@ const { fileURLToPath } = require('url');
 const { connect } = require('./local-api');
 const {
   collect,
+  collectTurnStats,
   collectTokenHistoryAsync,
   getTokenHistoryResponse,
   recordModelCalls,
+  recordModelCallsAsync,
   getPluginSettings,
   savePluginSettings,
   launchCliSession,
   detectAvailableTerminals,
   pickTerminalExecutableDialog,
-  scanUserInstalledFonts,
-  getContextUnlockStatus,
-  applyContextUnlock,
-  restoreContextUnlock
+  scanUserInstalledFonts
 } = require('./meter-collector');
+const { searchTranscripts } = require('./meter-search');
 const { getStateDir, isSuiteDisabled, findConflictingLiveSession } = require('./asar-engine');
 const { safeReadJsonSync, safeWriteJsonSync } = require('./meter-storage');
 const { startMobileRemoteServer, buildRemoteInfo, saveRemoteTunnelConfig, validateTailscaleCustomHost } = require('./mobile-remote');
@@ -41,13 +41,6 @@ const ALLOWED_ROUTES = [
   '/list-terminals',
   '/pick-terminal-path',
   '/list-fonts',
-  '/context-unlock-status',
-  '/context-unlock-apply',
-  '/context-unlock-restore',
-  '/enhance-status',
-  '/enhance-apply',
-  '/enhance-restore',
-  '/restart-language-servers',
   '/modules-status',
   '/toggle-module',
   '/test-proxy',
@@ -68,7 +61,9 @@ const ALLOWED_ROUTES = [
   '/dock-state',
   '/dock-badge-status',
   '/dock-badge-test',
-  '/dock-badge-open-ax'
+  '/dock-badge-open-ax',
+  '/search-transcripts',
+  '/turn-stats'
 ];
 
 function readSuitePackageVersion() {
@@ -448,23 +443,48 @@ function extractTitleFromLocalTranscript(id, allowEnglish = false) {
   const logPath = fs.existsSync(compactLogPath) ? compactLogPath : (fs.existsSync(fullLogPath) ? fullLogPath : null);
   if (!logPath) return null;
   try {
-    const content = fs.readFileSync(logPath, 'utf8');
-    const lines = content.split(/\r?\n/);
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      let entry;
-      try { entry = JSON.parse(line); } catch { continue; }
-      if (entry && entry.type === 'USER_INPUT' && typeof entry.content === 'string') {
-        const m = entry.content.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/i);
-        const raw = (m ? m[1] : entry.content);
-        const cleaned = cleanTextForTitle(raw);
-        if (!cleaned) return null;
-        const zhMatches = cleaned.match(/[\u4e00-\u9fff]/g) || [];
-        if (zhMatches.length >= 2 || allowEnglish) {
-          return cleaned.slice(0, 18).replace(/[，。！？：；、,.!?:;\-—·\s]+$/g, '').trim();
-        }
-        return null;
+    const stat = fs.statSync(logPath);
+    if (!stat.size) return null;
+    const HEAD_BYTES = 65536;
+    const MAX_FULL_FALLBACK_BYTES = 512 * 1024;
+    let content = '';
+    if (stat.size <= HEAD_BYTES) {
+      content = fs.readFileSync(logPath, 'utf8');
+    } else {
+      const fd = fs.openSync(logPath, 'r');
+      try {
+        const buf = Buffer.allocUnsafe(HEAD_BYTES);
+        const bytesRead = fs.readSync(fd, buf, 0, HEAD_BYTES, 0);
+        content = buf.toString('utf8', 0, bytesRead);
+      } finally {
+        fs.closeSync(fd);
       }
+    }
+    const findTitle = (text) => {
+      const lines = text.split(/\r?\n/);
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        let entry;
+        try { entry = JSON.parse(line); } catch { continue; }
+        if (entry && entry.type === 'USER_INPUT' && typeof entry.content === 'string') {
+          const m = entry.content.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/i);
+          const raw = (m ? m[1] : entry.content);
+          const cleaned = cleanTextForTitle(raw);
+          if (!cleaned) return null;
+          const zhMatches = cleaned.match(/[\u4e00-\u9fff]/g) || [];
+          if (zhMatches.length >= 2 || allowEnglish) {
+            return cleaned.slice(0, 18).replace(/[，。！？：；、,.!?:;\-—·\s]+$/g, '').trim();
+          }
+          return null;
+        }
+      }
+      return undefined;
+    };
+    const hit = findTitle(content);
+    if (hit !== undefined) return hit;
+    if (stat.size > HEAD_BYTES && stat.size <= MAX_FULL_FALLBACK_BYTES) {
+      const fullHit = findTitle(fs.readFileSync(logPath, 'utf8'));
+      return fullHit === undefined ? null : fullHit;
     }
   } catch {}
   return null;
@@ -492,10 +512,20 @@ function calcDirSizeBytes(dirPath) {
   return total;
 }
 
-function collectBrainStats() {
+const BRAIN_STATS_CACHE_TTL_MS = 60000;
+let brainStatsCache = { at: 0, value: null };
+
+function collectBrainStats(options = {}) {
+  const force = options?.force === true;
+  const now = Date.now();
+  if (!force && brainStatsCache.value && (now - brainStatsCache.at) < BRAIN_STATS_CACHE_TTL_MS) {
+    return brainStatsCache.value;
+  }
   const brainDir = path.join(os.homedir(), '.gemini', 'antigravity', 'brain');
   if (!fs.existsSync(brainDir)) {
-    return { ok: true, totalBytes: 0, totalMB: 0, count: 0, topSessions: [] };
+    const emptyRes = { ok: true, totalBytes: 0, totalMB: 0, count: 0, topSessions: [] };
+    brainStatsCache = { at: now, value: emptyRes };
+    return emptyRes;
   }
   let entries = [];
   try {
@@ -525,13 +555,15 @@ function collectBrainStats() {
     });
   }
   sessions.sort((a, b) => b.bytes - a.bytes);
-  return {
+  const res = {
     ok: true,
     totalBytes,
     totalMB: Number((totalBytes / (1024 * 1024)).toFixed(1)),
     count: sessions.length,
     topSessions: sessions.slice(0, 5)
   };
+  brainStatsCache = { at: Date.now(), value: res };
+  return res;
 }
 
 function validateDockStatePayload(payload) {
@@ -648,6 +680,16 @@ async function startEmbeddedLiveBridge(options = {}) {
   };
 
   const secret = crypto.randomBytes(32).toString('hex');
+  const safeEqualSecret = (a, b) => {
+    const sa = typeof a === 'string' ? a : '';
+    const sb = typeof b === 'string' ? b : '';
+    if (!sa || !sb || sa.length !== sb.length) return false;
+    try {
+      return crypto.timingSafeEqual(Buffer.from(sa, 'utf8'), Buffer.from(sb, 'utf8'));
+    } catch {
+      return false;
+    }
+  };
   const mobileRemoteDisabled = Boolean(
     options.skipMobileRemote ||
     process.env.AG_DISABLE_MOBILE_REMOTE === '1' ||
@@ -699,7 +741,7 @@ async function startEmbeddedLiveBridge(options = {}) {
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type,X-AG-Context-Token');
       res.writeHead(204); res.end(); return;
     }
-    if (req.method !== 'POST' || !ALLOWED_ROUTES.includes(req.url) || req.headers['x-ag-context-token'] !== secret) { res.writeHead(403); res.end(); return; }
+    if (req.method !== 'POST' || !ALLOWED_ROUTES.includes(req.url) || !safeEqualSecret(req.headers['x-ag-context-token'], secret)) { res.writeHead(403); res.end(); return; }
     const chunks = [];
     let bodyLength = 0;
     let exceeded = false;
@@ -721,21 +763,27 @@ async function startEmbeddedLiveBridge(options = {}) {
         const body = Buffer.concat(chunks).toString('utf8');
         const request = JSON.parse(body || '{}');
         if (req.url === '/record-calls') {
-          const calls = Array.isArray(request.calls) ? request.calls : [];
-          if (calls.length > MAX_RECORD_CALLS) {
-            res.writeHead(400, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ ok: false, error: `单次入账记录数超出上限（最多 ${MAX_RECORD_CALLS} 条）` }));
-            return;
-          }
-          const resCall = recordModelCalls(calls);
-          if (resCall && typeof resCall === 'object' && resCall.ok === false) {
+          try {
+            const calls = Array.isArray(request.calls) ? request.calls : [];
+            if (calls.length > MAX_RECORD_CALLS) {
+              res.writeHead(400, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ ok: false, error: `单次入账记录数超出上限（最多 ${MAX_RECORD_CALLS} 条）` }));
+              return;
+            }
+            const resCall = await recordModelCallsAsync(calls);
+            if (resCall && typeof resCall === 'object' && resCall.ok === false) {
+              res.writeHead(500, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ ok: false, changed: false, error: resCall.error || '入账落盘失败' }));
+              return;
+            }
+            const changed = (resCall && typeof resCall === 'object') ? !!resCall.changed : !!resCall;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ ok: true, changed }));
+          } catch (recErr) {
+            console.error('[live-host] /record-calls error:', recErr);
             res.writeHead(500, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ ok: false, changed: false, error: resCall.error || '入账落盘失败' }));
-            return;
+            res.end(JSON.stringify({ ok: false, changed: false, error: '入帳處理失敗，請稍後再試' }));
           }
-          const changed = (resCall && typeof resCall === 'object') ? !!resCall.changed : !!resCall;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify({ ok: true, changed }));
           return;
         }
         if (req.url === '/get-settings') {
@@ -777,49 +825,6 @@ async function startEmbeddedLiveBridge(options = {}) {
           const fonts = scanUserInstalledFonts({ force: Boolean(request?.force) });
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify({ ok: true, fonts }));
-          return;
-        }
-        if (req.url === '/context-unlock-status') {
-          const result = await getContextUnlockStatus(undefined, request || {});
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify({ ok: true, data: result }));
-          return;
-        }
-        if (req.url === '/context-unlock-apply') {
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify({ ok: false, error: '已禁用二进制解锁（保护官方签名与账号合规）' }));
-          return;
-        }
-        if (req.url === '/context-unlock-restore') {
-          const result = restoreContextUnlock();
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify(result));
-          return;
-        }
-        if (req.url === '/enhance-status') {
-          const { getEnhanceStatus } = require('./meter-enhance');
-          const result = getEnhanceStatus(request || {});
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify({ ok: true, data: result }));
-          return;
-        }
-        if (req.url === '/enhance-apply') {
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify({ ok: false, error: '已禁用二进制内核补丁（保护 macOS 官方签名与账号安全，中文标题已由免改包桥接接管）' }));
-          return;
-        }
-        if (req.url === '/enhance-restore') {
-          const { restoreAllEnhance } = require('./meter-enhance');
-          const result = restoreAllEnhance(request || {});
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify(result));
-          return;
-        }
-        if (req.url === '/restart-language-servers') {
-          const { restartLanguageServers } = require('./meter-enhance');
-          const result = restartLanguageServers();
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify(result));
           return;
         }
         if (req.url === '/modules-status') {
@@ -1011,7 +1016,7 @@ async function startEmbeddedLiveBridge(options = {}) {
           return;
         }
         if (req.url === '/brain-stats') {
-          const stats = collectBrainStats();
+          const stats = collectBrainStats({ force: request?.force === true });
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify(stats));
           return;
@@ -1152,6 +1157,7 @@ async function startEmbeddedLiveBridge(options = {}) {
             : (remoteHandle?.getTunnelStatus?.() || null);
           const info = buildRemoteInfo({
             resetToken: request?.resetToken === true,
+            lite: request?.lite === true,
             tunnelStatus
           });
           res.setHeader('Content-Type', 'application/json');
@@ -1302,13 +1308,88 @@ async function startEmbeddedLiveBridge(options = {}) {
           res.end(JSON.stringify(result));
           return;
         }
+        if (req.url === '/search-transcripts') {
+          if (!request || typeof request !== 'object' || Array.isArray(request)) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: false, error: '请求体必须为 JSON 对象' }));
+            return;
+          }
+          const query = typeof request.query === 'string' ? request.query : '';
+          const scope = typeof request.scope === 'string' ? request.scope : 'all';
+          const projectId = typeof request.projectId === 'string' ? request.projectId.trim() : '';
+          const limit = Number.isFinite(Number(request.limit)) ? Number(request.limit) : 25;
+          const conversationId = typeof request.conversationId === 'string' ? request.conversationId.trim() : '';
+          const titleMap = getCustomConversationTitles();
+          const projectMap = {};
+          try {
+            const catFile = path.join(getStateDir(), 'session-catalog-v1.json');
+            if (fs.existsSync(catFile)) {
+              const catData = JSON.parse(fs.readFileSync(catFile, 'utf8'));
+              if (Array.isArray(catData?.conversations)) {
+                for (const c of catData.conversations) {
+                  if (c && c.id) {
+                    projectMap[c.id] = {
+                      projectId: String(c.projectId || ''),
+                      projectName: String(c.projectName || ''),
+                      archived: Boolean(c.archived)
+                    };
+                    if (c.title && !titleMap[c.id]) titleMap[c.id] = c.title;
+                  }
+                }
+              }
+            }
+          } catch {}
+          const result = await searchTranscripts(query, {
+            scope,
+            limit,
+            conversationId,
+            projectId,
+            projectMap,
+            titleMap
+          });
+          if (result && result.busy) {
+            res.writeHead(429, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(result));
+            return;
+          }
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify(result));
+          return;
+        }
+        if (req.url === '/turn-stats') {
+          if (!request || typeof request !== 'object' || Array.isArray(request)) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: false, error: '请求体必须为 JSON 对象' }));
+            return;
+          }
+          let scanOrigin = resolveOrigin();
+          if (!scanOrigin) {
+            const a = await connect();
+            scanOrigin = a.origin;
+            currentOrigin = scanOrigin;
+          }
+          const result = await collectTurnStats(scanOrigin, String(request.id || '').trim(), {
+            knownRevision: typeof request.knownRevision === 'string' ? request.knownRevision : '',
+            force: request.force === true
+          });
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify(result));
+          return;
+        }
+        if (!request || typeof request !== 'object' || Array.isArray(request)) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: '请求体必须为 JSON 对象' }));
+          return;
+        }
         let scanOrigin = resolveOrigin();
         if (!scanOrigin) {
           const a = await connect();
           scanOrigin = a.origin;
           currentOrigin = scanOrigin;
         }
-        const data = await collect(scanOrigin, request.id, { force: request.force === true });
+        const collectOpts = { force: request.force === true };
+        if (request.bypassShortCache === true) collectOpts.shortCacheTtlMs = 0;
+        const data = await collect(scanOrigin, request.id, collectOpts);
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify({ ok: true, data }));
       }
@@ -1422,8 +1503,14 @@ if (require.main === module) {
       stampPath: stamp,
       embedded: false
     });
+    let checkTimer = null;
+    let stopped = false;
     const shutdownAll = async (code = 0, opts = {}) => {
-      clearInterval(check);
+      stopped = true;
+      if (checkTimer) {
+        clearTimeout(checkTimer);
+        checkTimer = null;
+      }
       try {
         await Promise.race([
           Promise.resolve(bridge.stop(opts)),
@@ -1435,9 +1522,15 @@ if (require.main === module) {
     process.on('SIGTERM', () => shutdownAll(0));
     process.on('SIGINT', () => shutdownAll(0));
     let misses = 0;
+    let stableTicks = 0;
     let checking = false;
-    const check = setInterval(async () => {
-      if (checking) return;
+    const scheduleNextCheck = () => {
+      if (stopped) return;
+      const delayMs = stableTicks >= 3 ? 12000 : 3000;
+      checkTimer = setTimeout(runCheckTick, delayMs);
+    };
+    const runCheckTick = async () => {
+      if (stopped || checking) return;
       checking = true;
       try {
         if (isSuiteDisabled()) {
@@ -1445,7 +1538,7 @@ if (require.main === module) {
           return;
         }
         if (isLiveSessionTakenOver(stamp, process.pid, bridge.token)) {
-          shutdownAll(0, { preserveStamp: true });
+          await shutdownAll(0, { preserveStamp: true });
           return;
         }
         const a = await connect();
@@ -1460,19 +1553,30 @@ if (require.main === module) {
           api = a;
           bridge.setOrigin(a.origin, a.origins);
         }
-        if (!isSuiteDisabled()) await tryHotInject({ onlyMissing: true });
+        if (!isSuiteDisabled()) {
+          const injectedOk = await tryHotInject({ onlyMissing: true });
+          if (!origChanged && !listChanged && injectedOk) {
+            stableTicks += 1;
+          } else {
+            stableTicks = 0;
+          }
+        }
       } catch {
+        stableTicks = 0;
         if (isLiveSessionTakenOver(stamp, process.pid, bridge.token)) {
-          shutdownAll(0, { preserveStamp: true });
+          await shutdownAll(0, { preserveStamp: true });
           return;
         }
         if (++misses >= 40) {
-          shutdownAll(0);
+          await shutdownAll(0);
+          return;
         }
       } finally {
         checking = false;
+        scheduleNextCheck();
       }
-    }, 3000);
+    };
+    scheduleNextCheck();
   })().catch(e => { console.error(e.message); process.exitCode = 1; });
 }
 
@@ -1480,5 +1584,7 @@ module.exports = {
   startEmbeddedLiveBridge,
   resolveSafeExternalUrl,
   resolveSafeEditablePath,
-  resolveSafeLocalPath
+  resolveSafeLocalPath,
+  collectBrainStats,
+  extractTitleFromLocalTranscript
 };

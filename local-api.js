@@ -10,6 +10,19 @@ const zlib = require('zlib');
 const { resolveActiveCdpTarget } = require('./asar-engine');
 
 const LOOPBACK_ORIGIN_RE = /^https?:\/\/127\.0\.0\.1:(\d+)$/;
+const loopbackHttpAgent = new http.Agent({
+  keepAlive: true,
+  maxSockets: 16,
+  maxFreeSockets: 8,
+  keepAliveMsecs: 15000
+});
+const loopbackHttpsAgent = new https.Agent({
+  keepAlive: true,
+  maxSockets: 16,
+  maxFreeSockets: 8,
+  keepAliveMsecs: 15000,
+  rejectUnauthorized: false
+});
 
 function normalizeLoopbackOrigin(rawOrigin) {
   if (!rawOrigin || typeof rawOrigin !== 'string') return null;
@@ -24,6 +37,14 @@ function normalizeLoopbackOrigin(rawOrigin) {
   } catch {
     return null;
   }
+}
+
+function resolveConnectEndpoint(baseOrigin, method) {
+  const cleanOrigin = String(baseOrigin || '').replace(/\/+$/, '');
+  const cleanMethod = String(method || '').replace(/^\/+/, '');
+  return cleanMethod.includes('/')
+    ? `${cleanOrigin}/${cleanMethod}`
+    : `${cleanOrigin}/exa.language_server_pb.LanguageServerService/${cleanMethod}`;
 }
 
 function request(url, body, token, timeoutMs = 20000) {
@@ -44,11 +65,19 @@ function request(url, body, token, timeoutMs = 20000) {
       resolve(val);
     };
     try {
-      req = (url.startsWith('https:') ? https : http).request(url, {
+      const isHttps = url.startsWith('https:');
+      req = (isHttps ? https : http).request(url, {
         rejectUnauthorized: false,
-        agent: false,
+        agent: isHttps ? loopbackHttpsAgent : loopbackHttpAgent,
         method: body ? 'POST' : 'GET',
-        headers: body ? { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1', 'x-codeium-csrf-token': token } : {}
+        headers: body
+          ? {
+              'Content-Type': 'application/json',
+              'Connect-Protocol-Version': '1',
+              'x-codeium-csrf-token': token,
+              'x-antigravity-csrf-token': token
+            }
+          : {}
       }, response => {
         resRef = response;
         const chunks = [];
@@ -109,7 +138,7 @@ function requestConnectStreamFirstFrame(baseOrigin, method, body, token, timeout
     const timer = setTimeout(() => finish(null), Math.max(200, Number(timeoutMs) || 1500));
     if (typeof timer.unref === 'function') timer.unref();
     try {
-      const targetUrl = `${String(baseOrigin || '').replace(/\/+$/, '')}/${resolveRpcServicePath(method)}`;
+      const targetUrl = resolveConnectEndpoint(baseOrigin, method);
       const payloadBuf = Buffer.from(JSON.stringify(body || {}), 'utf8');
       const frame = Buffer.alloc(5 + payloadBuf.length);
       frame[0] = 0;
@@ -123,7 +152,8 @@ function requestConnectStreamFirstFrame(baseOrigin, method, body, token, timeout
         headers: {
           'Content-Type': 'application/connect+json',
           'Connect-Protocol-Version': '1',
-          'x-codeium-csrf-token': String(token || '')
+          'x-codeium-csrf-token': String(token || ''),
+          'x-antigravity-csrf-token': String(token || '')
         }
       }, (res) => {
         resRef = res;
@@ -744,7 +774,7 @@ async function connectOrigin(rawOrigin, page = null, origins = null, extraMeta =
     ...(mergedMeta.port ? { port: mergedMeta.port } : {}),
     ...(Array.isArray(mergedMeta.pages) ? { pages: mergedMeta.pages } : {}),
     call: async (method, body) => {
-      const endpoint = `${origin}/${resolveRpcServicePath(method)}`;
+      const endpoint = resolveConnectEndpoint(origin, method);
       try {
         return JSON.parse(await request(endpoint, body, activeToken));
       } catch (err) {
@@ -785,7 +815,7 @@ function discoverFromHubDaemonFiles(options = {}) {
       },
       page: null,
       call: async (method, body) => {
-        const endpoint = `${item.origin}/${resolveRpcServicePath(method)}`;
+        const endpoint = resolveConnectEndpoint(item.origin, method);
         try {
           return JSON.parse(await request(endpoint, body, activeToken));
         } catch (err) {
@@ -886,6 +916,7 @@ async function connect(options = {}) {
 module.exports = {
   connect,
   connectOrigin,
+  resolveConnectEndpoint,
   probeAntigravityOrigin,
   resolveOriginCsrfToken,
   resolveAuthBootstrapForOrigin,

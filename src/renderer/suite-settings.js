@@ -25,6 +25,18 @@
     '📊 套餐与订阅': '📊 Plan & Subscription',
     '基准换算币种：': 'Reference Currency:',
     '语言与明暗外观': 'Language & Appearance',
+    '上下文与指标精简显示': 'Context & Metric Display',
+    '恢复上下文显示与指标默认设置': 'Restore default context display & metric settings',
+    '默认同时保留右上角进度环、顶栏推理速度、输入框底部脉冲胶囊与 API 参考估算费用；需要极简界面时，可随时切换仅顶栏显示或按需隐藏。': 'Shows the topbar context ring, inline streaming speed, composer capsule, and API reference cost estimates by default; switch to Topbar-only mode or toggle items off anytime for a minimal UI.',
+    '上下文显示位置': 'Context Display Position',
+    '切至「右上角顶栏」时底部胶囊平时自动收起，仅在满 240K 或缓存失效时浮现预警与一键 /compact 入口': 'When set to Topbar, the bottom capsule stays tucked away until context hits 240K+ or cache expires, surfacing a compact alert and one-click /compact',
+    '右上角顶栏': 'Topbar Only',
+    '输入框底部胶囊': 'Composer Capsule',
+    '同时显示（默认）': 'Show Both (Default)',
+    '顶栏常驻显示流式生成速度 (tok/s)': 'Always Show Streaming Speed in Topbar (tok/s)',
+    '关闭时隐藏顶栏内联 tok/s 徽章，点击上下文圆环仍可在详情面板查看完整输出速度与首字延迟': 'Hides the inline tok/s badge in the topbar; full speed and TTFT metrics remain available inside the context detail panel',
+    '详情面板显示 API 参考估算费用 ($)': 'Show API Reference Cost Estimates in Panels ($)',
+    '在桌面端与手机远程详情面板中显示按公开 API 单价折算的参考金额（非订阅实付），关闭可隐藏全部估算金额': 'Displays public API price-equivalent reference costs (not actual subscription charges) in desktop and mobile remote detail panels; toggle off to hide all estimates',
     '桌面功能显示开关': 'Desktop Feature Toggles',
     '对话自动化与安全策略': 'Chat Automation & Safety',
     '自定义强调色与顶栏分项配色': 'Custom Accent & Topbar Colors',
@@ -210,6 +222,12 @@
     '注：高占用与超限告警色独立保留，不被常态颜色覆盖。': 'Note: High-usage and overflow alert colors remain independent.',
     '全部恢复跟随主题': 'Reset All to Theme',
     '当前套餐：读取中…': 'Current Plan: Loading…',
+    '历史对话全文搜索': 'Full-Text Conversation Search',
+    '在软件搜索框下方同步检索历史正文、代码与命令，点击直达对应轮次（支持 ⌘/Ctrl+Shift+F 独立唤起）': 'Search past chat text, code blocks, and commands below the search box, or press ⌘/Ctrl+Shift+F to open the search modal',
+    '消息原地编辑重发': 'Inline Message Edit & Resend',
+    '在已发消息下方显示编辑按钮；修改后重发会撤回此条之后的全部对话记录并重新生成（默认保留本地代码改动）': 'Show an edit button below sent messages; resending reverts this turn and all later messages before regenerating (keeps local file edits by default)',
+    '每轮回复底部用量条': 'Per-Turn Usage Footer',
+    '在每条已完成回复下方显示一行精简统计（模型、缓存命中率、Token 与可选参考费用），悬停可看明细': 'Show a compact summary below each completed reply (model, cache hit rate, tokens, and optional ref cost). Hover for details.',
     '额度池同步中…': 'Syncing quota pools…',
     '按当前套餐配额执行': 'Follows active plan quota',
     'Ultra 套餐子档：': 'Ultra Sub-tier:',
@@ -564,7 +582,16 @@
     '本月': '本月',
     '年度使用': '年度使用',
     '本年': '本年',
-    '无限': '無限'
+    '无限': '無限',
+    '默认同时保留右上角进度环、顶栏推理速度、输入框底部脉冲胶囊与 API 参考估算费用；需要极简界面时，可随时切换仅顶栏显示或按需隐藏。': '預設顯示右上角進度環、頂部列的推理速度、輸入框底部的脈衝膠囊與 API 參考金額。可隨時切換為僅在頂部列顯示，或依需要隱藏個別項目。',
+    '关闭时隐藏顶栏内联 tok/s 徽章，点击上下文圆环仍可在详情面板查看完整输出速度与首字延迟': '關閉後，頂部列會隱藏 tok/s 徽章。仍可點選上下文圓環，在明細視窗檢視完整輸出速度與首字延遲。',
+    '详情面板显示 API 参考估算费用 ($)': '在明細視窗顯示 API 參考金額 ($)',
+    '在桌面端与手机远程详情面板中显示按公开 API 单价折算的参考金额（非订阅实付），关闭可隐藏全部估算金额': '在桌面版與手機遠端的明細視窗顯示依公開 API 單價估算的參考金額（非訂閱實付金額），關閉後會隱藏所有估算金額。',
+    '在软件搜索框下方同步检索历史正文、代码与命令，点击直达对应轮次（支持 ⌘/Ctrl+Shift+F 独立唤起）': '在軟體搜尋框下方同步搜尋過往正文、程式碼與指令，點選直達對應輪次（支援 ⌘/Ctrl+Shift+F 獨立喚起）',
+    '在已发消息下方显示编辑按钮；修改后重发会撤回此条之后的全部对话记录并重新生成（默认保留本地代码改动）': '在已傳送的訊息下方顯示編輯按鈕。修改後重新傳送會撤回這則訊息之後的所有對話紀錄並重新生成回覆。預設保留本機的程式碼變更。',
+    '在每条已完成回复下方显示一行精简统计（模型、缓存命中率、Token 与可选参考费用），悬停可看明细': '在每則已完成的回覆下方顯示一行精簡統計（模型、快取命中率、Token 與選用的 API 參考金額），將游標移到用量條即可檢視明細。',
+    '（已配置 Token；留空保留原值，或点「仅绑定外部域名」免 Token）': '（已設定 Token；留空保留原值，或點選「僅綁定外部網域」免 Token）',
+    '免登录临时隧道无需注册即可使用，但域名为一次性地址（电脑热更新、重启或休眠断网后会作废换新）。如需永久固定网址，可在下方绑定固定域名：若本机已有外部托管隧道（如系统 cloudflared / tunnel-ctl）反代本服务，仅填域名、留空 Token 即可启用。': '免登入臨時通道無需註冊即可使用，但網域為一次性位址（電腦熱更新、重新啟動或休眠斷網後會作廢換新）。如需永久固定網址，可在下方綁定固定網域：若本機已有外部代管通道（如系統 cloudflared / tunnel-ctl）反代本服務，僅填網域、留空 Token 即可啟用。'
   };
 
   const SUITE_SUPPORTED_LOCALES = [
@@ -583,12 +610,24 @@
     terminals: [],
     platform: (typeof navigator !== 'undefined' && /win/i.test(navigator.platform || navigator.userAgent || '')) ? 'win32' : 'darwin'
   };
+  function normalizeContextDisplayMode(raw) {
+    const clean = String(raw || '').trim().toLowerCase();
+    if (clean === 'topbar' || clean === 'footer') return clean;
+    return 'both';
+  }
+
   let suiteEnhancerPrefs = {
     autoAccept: false,
     ghostSuggest: true,
     autoCompact: true,
     longFold: true,
+    transcriptSearch: true,
+    inlineMessageEdit: true,
+    turnFooterStats: false,
     quickBuiltinAutoSend: false,
+    contextDisplayMode: 'both',
+    showTopbarSpeed: true,
+    showApiReferenceCost: true,
     dockBadgeEnabled: true,
     dockBadgeStyle: 'capsule',
     dockBadgeColorTier: true,
@@ -1267,7 +1306,7 @@
     showQuotaPill: true,
     showChannelMeta: true,
     showSidebar: true,
-    showThinking: true,
+    showThinking: false,
     showQuickChips: true,
     showComposerTools: true,
     showApprovals: true
@@ -1384,7 +1423,11 @@
   function suiteTr(zh, en) {
     const entry = findSupportedLocaleEntry(suiteEnhancerPrefs.locale);
     if (entry.hansCode === 'en') return en;
-    if (entry.code === 'zh-TW') return convertSuiteToZhTW(zh);
+    if (entry.code === 'zh-TW') {
+      return Object.prototype.hasOwnProperty.call(SUITE_ZH_TW_UI_DICT, zh)
+        ? SUITE_ZH_TW_UI_DICT[zh]
+        : convertSuiteToZhTW(zh);
+    }
     return zh;
   }
 
@@ -1439,9 +1482,27 @@
     if (lsAutoCompact === 'true' || lsAutoCompact === 'false') suiteEnhancerPrefs.autoCompact = lsAutoCompact !== 'false';
     const lsLongFold = localStorage?.getItem?.('ag_suite_long_fold');
     if (lsLongFold === 'true' || lsLongFold === 'false') suiteEnhancerPrefs.longFold = lsLongFold !== 'false';
+    const lsTranscriptSearch = localStorage?.getItem?.('ag_suite_transcript_search');
+    if (lsTranscriptSearch === 'true' || lsTranscriptSearch === 'false') suiteEnhancerPrefs.transcriptSearch = lsTranscriptSearch !== 'false';
+    const lsInlineEdit = localStorage?.getItem?.('ag_suite_inline_message_edit');
+    if (lsInlineEdit === 'true' || lsInlineEdit === 'false') suiteEnhancerPrefs.inlineMessageEdit = lsInlineEdit !== 'false';
+    const lsTurnFooter = localStorage?.getItem?.('ag_suite_turn_footer_stats');
+    if (lsTurnFooter === 'true' || lsTurnFooter === 'false') suiteEnhancerPrefs.turnFooterStats = lsTurnFooter === 'true';
     const lsQuickAutoSend = localStorage?.getItem?.('ag_suite_quick_builtin_autosend');
     if (lsQuickAutoSend === 'true' || lsQuickAutoSend === 'false') {
       suiteEnhancerPrefs.quickBuiltinAutoSend = lsQuickAutoSend === 'true';
+    }
+    const lsCtxPos = localStorage?.getItem?.('ag_suite_context_display_mode');
+    if (lsCtxPos) {
+      suiteEnhancerPrefs.contextDisplayMode = normalizeContextDisplayMode(lsCtxPos);
+    }
+    const lsShowSpeed = localStorage?.getItem?.('ag_suite_show_topbar_speed');
+    if (lsShowSpeed === 'true' || lsShowSpeed === 'false') {
+      suiteEnhancerPrefs.showTopbarSpeed = lsShowSpeed === 'true';
+    }
+    const lsShowRefCost = localStorage?.getItem?.('ag_suite_show_api_ref_cost');
+    if (lsShowRefCost === 'true' || lsShowRefCost === 'false') {
+      suiteEnhancerPrefs.showApiReferenceCost = lsShowRefCost === 'true';
     }
     const lsDockEnabled = localStorage?.getItem?.('ag_suite_dock_badge_enabled');
     if (lsDockEnabled === 'true' || lsDockEnabled === 'false') {
@@ -1652,10 +1713,12 @@
     const activeLocale = suiteEnhancerPrefs.locale || 'zh-TW';
     const hansLangVal = curEntry.hansCode === 'en' ? 'en' : (curEntry.hansCode === 'zh-TW' ? 'zh-TW' : 'zh');
     const capsuleLangVal = curEntry.capsuleLang === 'en' ? 'en' : (curEntry.capsuleLang === 'zh-TW' ? 'zh-TW' : 'zh');
+    const activeCtxPos = normalizeContextDisplayMode(suiteEnhancerPrefs.contextDisplayMode);
     try {
       if (typeof document !== 'undefined' && document.documentElement?.setAttribute) {
         document.documentElement.setAttribute('data-ag-suite-locale', activeLocale);
         document.documentElement.setAttribute('data-ag-hans-lang', hansLangVal);
+        document.documentElement.setAttribute('data-ag-context-display-mode', activeCtxPos);
       }
     } catch {}
     try {
@@ -1668,7 +1731,13 @@
       localStorage?.setItem?.('ag_suite_ghost_suggest', suiteEnhancerPrefs.ghostSuggest ? 'true' : 'false');
       localStorage?.setItem?.('ag_suite_auto_compact', suiteEnhancerPrefs.autoCompact !== false ? 'true' : 'false');
       localStorage?.setItem?.('ag_suite_long_fold', suiteEnhancerPrefs.longFold !== false ? 'true' : 'false');
+      localStorage?.setItem?.('ag_suite_transcript_search', suiteEnhancerPrefs.transcriptSearch !== false ? 'true' : 'false');
+      localStorage?.setItem?.('ag_suite_inline_message_edit', suiteEnhancerPrefs.inlineMessageEdit !== false ? 'true' : 'false');
+      localStorage?.setItem?.('ag_suite_turn_footer_stats', suiteEnhancerPrefs.turnFooterStats ? 'true' : 'false');
       localStorage?.setItem?.('ag_suite_quick_builtin_autosend', suiteEnhancerPrefs.quickBuiltinAutoSend ? 'true' : 'false');
+      localStorage?.setItem?.('ag_suite_context_display_mode', activeCtxPos);
+      localStorage?.setItem?.('ag_suite_show_topbar_speed', suiteEnhancerPrefs.showTopbarSpeed ? 'true' : 'false');
+      localStorage?.setItem?.('ag_suite_show_api_ref_cost', suiteEnhancerPrefs.showApiReferenceCost ? 'true' : 'false');
       localStorage?.setItem?.('ag_suite_dock_badge_enabled', suiteEnhancerPrefs.dockBadgeEnabled !== false ? 'true' : 'false');
       localStorage?.setItem?.('ag_suite_dock_badge_style', suiteEnhancerPrefs.dockBadgeStyle === 'badge' ? 'badge' : 'capsule');
       localStorage?.setItem?.('ag_suite_dock_badge_color_tier', suiteEnhancerPrefs.dockBadgeColorTier !== false ? 'true' : 'false');
@@ -1699,7 +1768,13 @@
             ghostSuggest: suiteEnhancerPrefs.ghostSuggest,
             autoCompact: suiteEnhancerPrefs.autoCompact !== false,
             longFold: suiteEnhancerPrefs.longFold !== false,
+            transcriptSearch: suiteEnhancerPrefs.transcriptSearch !== false,
+            inlineMessageEdit: suiteEnhancerPrefs.inlineMessageEdit !== false,
+            turnFooterStats: Boolean(suiteEnhancerPrefs.turnFooterStats),
             quickBuiltinAutoSend: Boolean(suiteEnhancerPrefs.quickBuiltinAutoSend),
+            contextDisplayMode: activeCtxPos,
+            showTopbarSpeed: Boolean(suiteEnhancerPrefs.showTopbarSpeed),
+            showApiReferenceCost: Boolean(suiteEnhancerPrefs.showApiReferenceCost),
             dockBadgeEnabled: suiteEnhancerPrefs.dockBadgeEnabled !== false,
             dockBadgeStyle: suiteEnhancerPrefs.dockBadgeStyle === 'badge' ? 'badge' : 'capsule',
             dockBadgeColorTier: suiteEnhancerPrefs.dockBadgeColorTier !== false,
@@ -1802,9 +1877,10 @@
       if (node.nodeType === 3) {
         if (isProtectedSuiteLocaleSubtree(node)) return;
         const cur = node.nodeValue !== undefined ? node.nodeValue : node.textContent;
+        const prevRec = suiteTextOriginals.get(node);
+        if (prevRec && prevRec.translated === cur) return;
         const next = translateSuiteString(cur, dict, patternsList, transformFn);
         if (next && next !== cur) {
-          const prevRec = suiteTextOriginals.get(node);
           const orig = prevRec ? prevRec.orig : cur;
           suiteTextOriginals.set(node, { orig, translated: next });
           if (node.nodeValue !== undefined) node.nodeValue = next;
@@ -1817,21 +1893,24 @@
         const tag = String(node.tagName || '').toUpperCase();
         if ((!node.childNodes || node.childNodes.length === 0) && tag !== 'INPUT' && tag !== 'TEXTAREA' && node.textContent) {
           const curLeaf = node.textContent;
-          const nextLeaf = translateSuiteString(curLeaf, dict, patternsList, transformFn);
-          if (nextLeaf && nextLeaf !== curLeaf) {
-            const prevLeaf = suiteLeafOriginals.get(node);
-            suiteLeafOriginals.set(node, { orig: prevLeaf ? prevLeaf.orig : curLeaf, translated: nextLeaf });
-            node.textContent = nextLeaf;
+          const prevLeaf = suiteLeafOriginals.get(node);
+          if (!(prevLeaf && prevLeaf.translated === curLeaf)) {
+            const nextLeaf = translateSuiteString(curLeaf, dict, patternsList, transformFn);
+            if (nextLeaf && nextLeaf !== curLeaf) {
+              suiteLeafOriginals.set(node, { orig: prevLeaf ? prevLeaf.orig : curLeaf, translated: nextLeaf });
+              node.textContent = nextLeaf;
+            }
           }
         }
         for (const attrName of ['title', 'placeholder', 'aria-label']) {
           const attrVal = node.getAttribute?.(attrName);
           if (!attrVal) continue;
+          const prevAttr = suiteAttrOriginals.get(node)?.get(attrName);
+          if (prevAttr && prevAttr.translated === attrVal) continue;
           const nextAttr = translateSuiteString(attrVal, dict, patternsList, transformFn);
           if (nextAttr && nextAttr !== attrVal) {
             let map = suiteAttrOriginals.get(node);
             if (!map) suiteAttrOriginals.set(node, (map = new Map()));
-            const prevAttr = map.get(attrName);
             map.set(attrName, { orig: prevAttr ? prevAttr.orig : attrVal, translated: nextAttr });
             node.setAttribute(attrName, nextAttr);
           }
@@ -2042,17 +2121,74 @@
     }
   }
 
+  function syncContextDisplayControls() {
+    const mode = normalizeContextDisplayMode(suiteEnhancerPrefs.contextDisplayMode);
+    const btnTop = el('set-ctx-pos-topbar');
+    const btnFoot = el('set-ctx-pos-footer');
+    const btnBoth = el('set-ctx-pos-both');
+    setPillActive(btnTop, mode === 'topbar');
+    setPillActive(btnFoot, mode === 'footer');
+    setPillActive(btnBoth, mode === 'both');
+    if (btnTop) btnTop.setAttribute('aria-pressed', String(mode === 'topbar'));
+    if (btnFoot) btnFoot.setAttribute('aria-pressed', String(mode === 'footer'));
+    if (btnBoth) btnBoth.setAttribute('aria-pressed', String(mode === 'both'));
+    const chkSpeed = el('set-show-topbar-speed');
+    if (chkSpeed) chkSpeed.checked = Boolean(suiteEnhancerPrefs.showTopbarSpeed);
+    const chkCost = el('set-show-api-ref-cost');
+    if (chkCost) chkCost.checked = Boolean(suiteEnhancerPrefs.showApiReferenceCost);
+  }
+
+  function getContextDisplayPrefs() {
+    return {
+      contextDisplayMode: normalizeContextDisplayMode(suiteEnhancerPrefs.contextDisplayMode),
+      showTopbarSpeed: Boolean(suiteEnhancerPrefs.showTopbarSpeed),
+      showApiReferenceCost: Boolean(suiteEnhancerPrefs.showApiReferenceCost)
+    };
+  }
+
+  async function setContextDisplayPrefs(partialPrefs = {}, opts = {}) {
+    const savePayload = {};
+    if (partialPrefs && typeof partialPrefs === 'object') {
+      if (partialPrefs.contextDisplayMode !== undefined) {
+        suiteEnhancerPrefs.contextDisplayMode = normalizeContextDisplayMode(partialPrefs.contextDisplayMode);
+        savePayload.contextDisplayMode = suiteEnhancerPrefs.contextDisplayMode;
+      }
+      if (typeof partialPrefs.showTopbarSpeed === 'boolean') {
+        suiteEnhancerPrefs.showTopbarSpeed = partialPrefs.showTopbarSpeed;
+        savePayload.showTopbarSpeed = suiteEnhancerPrefs.showTopbarSpeed;
+      }
+      if (typeof partialPrefs.showApiReferenceCost === 'boolean') {
+        suiteEnhancerPrefs.showApiReferenceCost = partialPrefs.showApiReferenceCost;
+        savePayload.showApiReferenceCost = suiteEnhancerPrefs.showApiReferenceCost;
+      }
+    }
+    syncContextDisplayControls();
+    applySuiteFeatureFlags();
+    dispatchSuitePrefsChanged();
+    if (opts.syncHost !== false && Object.keys(savePayload).length > 0) {
+      await saveSuiteUiPrefs(savePayload);
+    }
+    return getContextDisplayPrefs();
+  }
+
   function applySuiteFeatureFlags() {
+    const activeCtxPos = normalizeContextDisplayMode(suiteEnhancerPrefs.contextDisplayMode);
     if (host?.setAttribute && host?.removeAttribute) {
       const toggleAttr = (attr, visible) => {
         if (visible === false) host.setAttribute(attr, 'true');
         else host.removeAttribute(attr);
       };
+      toggleAttr('data-hide-context-ring', activeCtxPos !== 'footer');
+      toggleAttr('data-hide-inline-speed', Boolean(suiteEnhancerPrefs.showTopbarSpeed));
+      toggleAttr('data-hide-api-cost', Boolean(suiteEnhancerPrefs.showApiReferenceCost));
       toggleAttr('data-hide-tokens', suiteFeatureFlags.showTopbarTokens);
       toggleAttr('data-hide-context', suiteFeatureFlags.showTopbarContext);
       toggleAttr('data-hide-cli', suiteFeatureFlags.showTopbarCli);
       toggleAttr('data-hide-quota', suiteFeatureFlags.showTopbarQuota);
       toggleAttr('data-hide-remote', suiteFeatureFlags.showTopbarRemote);
+    }
+    if (!suiteEnhancerPrefs.showApiReferenceCost && typeof activeTokenView !== 'undefined' && activeTokenView === 'cost' && typeof switchTokenView === 'function') {
+      switchTokenView('tokens');
     }
     if (suiteFeatureFlags.showTopbarTokens === false) {
       const pTok = el('panel-tokens');
@@ -2097,6 +2233,7 @@
         }
       }
     }
+    syncContextDisplayControls();
     syncFeatureFlagControls();
     applySuiteFeatureFlags();
     dispatchSuitePrefsChanged();
@@ -2368,9 +2505,11 @@
     }
 
     if (st.axTrusted === false) {
+      const targetName = st.launchMode === 'app-bundle' ? 'AntigravityDockOverlay' : 'Antigravity（或 AntigravityDockOverlay）';
+      const targetEn = st.launchMode === 'app-bundle' ? 'AntigravityDockOverlay' : 'Antigravity (or AntigravityDockOverlay)';
       setDockBadgeStatusNote(
-        '需要开启「辅助功能」权限才能在 Dock 图标上显示提醒，请点击右上角「前往开启权限」并勾选放行',
-        'Accessibility permission is required to show alerts on the Dock icon. Click "Grant Access" above to enable it.',
+        `需要开启「辅助功能」权限才能在 Dock 图标上显示提醒，请点击右上角「前往开启权限」并在列表中勾选 ${targetName}`,
+        `Accessibility permission is required to show alerts on the Dock icon. Click "Grant Access" above and enable ${targetEn}.`,
         'warn',
         false
       );
@@ -2489,12 +2628,18 @@
     const chkGhost = el('set-ghost-suggest');
     const chkCompact = el('set-auto-compact');
     const chkLongFold = el('set-long-fold');
+    const chkTranscriptSearch = el('set-transcript-search');
+    const chkInlineEdit = el('set-inline-message-edit');
+    const chkTurnFooter = el('set-turn-footer-stats');
     const chkQuickBuiltinAutoSend = el('set-quick-builtin-autosend');
     const chkEngLbl = el('set-english-labels');
     if (chkAuto) chkAuto.checked = Boolean(suiteEnhancerPrefs.autoAccept);
     if (chkGhost) chkGhost.checked = Boolean(suiteEnhancerPrefs.ghostSuggest);
     if (chkCompact) chkCompact.checked = suiteEnhancerPrefs.autoCompact !== false;
     if (chkLongFold) chkLongFold.checked = suiteEnhancerPrefs.longFold !== false;
+    if (chkTranscriptSearch) chkTranscriptSearch.checked = suiteEnhancerPrefs.transcriptSearch !== false;
+    if (chkInlineEdit) chkInlineEdit.checked = suiteEnhancerPrefs.inlineMessageEdit !== false;
+    if (chkTurnFooter) chkTurnFooter.checked = Boolean(suiteEnhancerPrefs.turnFooterStats);
     if (chkQuickBuiltinAutoSend) chkQuickBuiltinAutoSend.checked = Boolean(suiteEnhancerPrefs.quickBuiltinAutoSend);
     if (chkEngLbl) chkEngLbl.checked = Boolean(suiteEnhancerPrefs.englishLabels);
     try {
@@ -2502,6 +2647,7 @@
         document.querySelectorAll('[data-agy-hans-ui]')?.forEach?.(node => node.remove?.());
       }
     } catch {}
+    syncContextDisplayControls();
     syncFeatureFlagControls();
     applySuiteFeatureFlags();
     syncLanguageDropdownOptions();
@@ -2837,8 +2983,26 @@
     if (typeof uiPrefs.longFold === 'boolean') {
       suiteEnhancerPrefs.longFold = uiPrefs.longFold;
     }
+    if (typeof uiPrefs.transcriptSearch === 'boolean') {
+      suiteEnhancerPrefs.transcriptSearch = uiPrefs.transcriptSearch;
+    }
+    if (typeof uiPrefs.inlineMessageEdit === 'boolean') {
+      suiteEnhancerPrefs.inlineMessageEdit = uiPrefs.inlineMessageEdit;
+    }
+    if (typeof uiPrefs.turnFooterStats === 'boolean') {
+      suiteEnhancerPrefs.turnFooterStats = uiPrefs.turnFooterStats;
+    }
     if (typeof uiPrefs.quickBuiltinAutoSend === 'boolean') {
       suiteEnhancerPrefs.quickBuiltinAutoSend = uiPrefs.quickBuiltinAutoSend;
+    }
+    if (typeof uiPrefs.contextDisplayMode === 'string' && uiPrefs.contextDisplayMode.trim()) {
+      suiteEnhancerPrefs.contextDisplayMode = normalizeContextDisplayMode(uiPrefs.contextDisplayMode);
+    }
+    if (typeof uiPrefs.showTopbarSpeed === 'boolean') {
+      suiteEnhancerPrefs.showTopbarSpeed = uiPrefs.showTopbarSpeed;
+    }
+    if (typeof uiPrefs.showApiReferenceCost === 'boolean') {
+      suiteEnhancerPrefs.showApiReferenceCost = uiPrefs.showApiReferenceCost;
     }
     if (typeof uiPrefs.dockBadgeEnabled === 'boolean') {
       suiteEnhancerPrefs.dockBadgeEnabled = uiPrefs.dockBadgeEnabled;
@@ -3552,7 +3716,7 @@
 
     const switchingTunnelMode = Boolean(
       remoteSettingsState.busy &&
-      (remoteSettingsState.pendingAction === 'quick' || remoteSettingsState.pendingAction === 'named')
+      (remoteSettingsState.pendingAction === 'quick' || remoteSettingsState.pendingAction === 'named' || remoteSettingsState.pendingAction === 'external')
     );
     if (switchingTunnelMode) {
       channels = channels.map(ch => (ch.key === 'tunnel'
@@ -3609,7 +3773,7 @@
       c && c.key === 'tailscale' && c.available
       && (c.httpsUrl || (c.entryBaseUrl && String(c.entryBaseUrl).startsWith('https://')) || String(c.url || '').startsWith('https://'))
     );
-    const activeChannel = availableList.find(c => c.key === 'tunnel' && c.available && c.mode === 'named')
+    const activeChannel = availableList.find(c => c.key === 'tunnel' && c.available && (c.mode === 'named' || c.mode === 'external'))
       || availableList.find(c => isTsHttpsCh(c))
       || availableList.find(c => c.key === 'lan')
       || availableList.find(c => c.key === 'tailscale')
@@ -3622,7 +3786,7 @@
     const busyAny = Boolean(remoteSettingsState.loading || remoteSettingsState.busy);
     const switchingTunnelMode = Boolean(
       remoteSettingsState.busy &&
-      (remoteSettingsState.pendingAction === 'quick' || remoteSettingsState.pendingAction === 'named')
+      (remoteSettingsState.pendingAction === 'quick' || remoteSettingsState.pendingAction === 'named' || remoteSettingsState.pendingAction === 'external')
     );
 
     const channelsHtml = `<div class="ag-rp-channels">${channels.map(ch => {
@@ -3631,9 +3795,14 @@
         const isStarting = switchingTunnelMode || ch.state === 'starting';
         const isRunning = !switchingTunnelMode && ch.state === 'running' && ch.available;
         const checked = !switchingTunnelMode && Boolean(ch.enabled || isRunning || ch.state === 'starting');
+        const isExternalMode = ch.mode === 'external';
         const isNamedMode = ch.mode === 'named';
-        const modeHint = isNamedMode ? suiteTr('固定域名', 'Fixed Domain') : suiteTr('免登录零配置', 'Quick (Zero-Config)');
-        const cfgBtnLabel = isNamedMode ? suiteTr('固定域名 ▾', 'Fixed Domain ▾') : suiteTr('免登录零配置 ▾', 'Zero-Config ▾');
+        const modeHint = isExternalMode
+          ? suiteTr('外部托管', 'External')
+          : (isNamedMode ? suiteTr('固定域名', 'Fixed Domain') : suiteTr('免登录零配置', 'Quick (Zero-Config)'));
+        const cfgBtnLabel = isExternalMode
+          ? suiteTr('外部托管 ▾', 'External ▾')
+          : (isNamedMode ? suiteTr('固定域名 ▾', 'Fixed Domain ▾') : suiteTr('免登录零配置 ▾', 'Zero-Config ▾'));
         const statusHint = switchingTunnelMode
           ? (remoteSettingsState.pendingAction === 'quick'
               ? suiteTr('正在切换临时隧道…', 'Switching to quick tunnel…')
@@ -3642,9 +3811,11 @@
             ? (ch.displayHost || suiteTr('正在分配公网隧道…', 'Provisioning Tunnel…'))
             : (isRunning
                 ? (ch.displayHost || modeHint)
-                : (ch.binaryAvailable === false
-                    ? suiteTr('尚未安装公网通道组件（cloudflared），复制下方命令安装即可启用', 'Public tunnel component (cloudflared) not installed — copy the command below to install')
-                    : suiteTr('免登录零配置 · 点击启用', 'Zero-Config · Click to enable')));
+                : (isExternalMode
+                    ? suiteTr('外部托管固定域名 · 点击启用', 'External Managed Domain · Click to enable')
+                    : (ch.binaryAvailable === false
+                        ? suiteTr('尚未安装公网通道组件（cloudflared），复制下方命令安装即可启用', 'Public tunnel component (cloudflared) not installed — copy the command below to install')
+                        : suiteTr('免登录零配置 · 点击启用', 'Zero-Config · Click to enable'))));
         return `
           <div id="ag-rp-tunnel-toggle" class="ag-rp-channel ag-rp-check" role="checkbox" tabindex="0" aria-checked="${checked ? 'true' : 'false'}" data-ch="tunnel" data-active="${activeKey === 'tunnel' ? 'true' : 'false'}" data-disabled="${busyAny ? 'true' : 'false'}">
             <span class="ag-rp-ch-check">
@@ -3717,8 +3888,8 @@
     const tunnelTokenDraft = remoteSettingsState.draftToken || '';
     const hasSavedToken = Boolean(tunnelCh?.hasTunnelToken || tunnelCh?.hasToken || data?.hasTunnelToken);
     const tokenConfiguredHint = hasSavedToken
-      ? suiteTr('（已配置 Token，留空保留原值）', '(Token saved — leave blank to keep)')
-      : suiteTr('（从 Cloudflare Zero Trust → Tunnels 获取）', '(From Cloudflare Zero Trust → Tunnels)');
+      ? suiteTr('（已配置 Token；留空保留原值，或点「仅绑定外部域名」免 Token）', '(Token saved — leave blank to keep, or use External Managed)')
+      : suiteTr('（选填：本机已有外部托管隧道时留空即可；否则从 Cloudflare Zero Trust → Tunnels 获取）', '(Optional: leave blank for external managed tunnel; or paste from Cloudflare Zero Trust → Tunnels)');
 
     const formHtml = remoteSettingsState.tunnelConfigOpen ? `
       <div id="ag-rp-tunnel-form" class="ag-rp-tunnel-form">
@@ -3726,7 +3897,7 @@
           <span>${escapeSuiteHtml(suiteTr('Cloudflare 固定域名（可选高级配置）', 'Cloudflare Fixed Domain (Optional)'))}</span>
           <a id="ag-rp-cf-get-token" href="https://one.dash.cloudflare.com/?to=/:account/networks/tunnels" target="_blank" rel="noopener noreferrer" style="color:var(--ag-link,var(--ag-custom-token-accent,var(--ag-token-accent-default,#a78bfa)));text-decoration:none;font-weight:500;">${escapeSuiteHtml(suiteTr('前往 Cloudflare 获取 Token →', 'Get Token on Cloudflare →'))}</a>
         </div>
-        <div class="ag-rp-tunnel-sub">${escapeSuiteHtml(suiteTr('免登录临时隧道无需注册即可使用，但域名为一次性地址（电脑热更新、重启或休眠断网后会作废换新）。如需永久固定网址，请在下方绑定自己的 Cloudflare 固定域名。', 'Quick Tunnel works without login, but its URL is one-time and expires after live reload, restart, or sleep. Bind your own Cloudflare fixed domain below for a permanent URL.'))}</div>
+        <div class="ag-rp-tunnel-sub">${escapeSuiteHtml(suiteTr('免登录临时隧道无需注册即可使用，但域名为一次性地址（电脑热更新、重启或休眠断网后会作废换新）。如需永久固定网址，可在下方绑定固定域名：若本机已有外部托管隧道（如系统 cloudflared / tunnel-ctl）反代本服务，仅填域名、留空 Token 即可启用。', 'Quick Tunnel works without login, but its URL is one-time and expires after live reload, restart, or sleep. Bind your fixed domain below: if this machine already proxies the port via an external cloudflared tunnel, enter only the domain and leave Token blank.'))}</div>
         <label style="display:flex;flex-direction:column;gap:4px;">
           <span>${escapeSuiteHtml(suiteTr('自定义域名（例: ag.example.com）', 'Custom Hostname (e.g. ag.example.com)'))}</span>
           <input id="ag-rp-cf-host" class="ag-rp-input" type="text" placeholder="ag.example.com" value="${escapeSuiteHtml(tunnelHostDraft)}" />
@@ -3736,7 +3907,8 @@
           <input id="ag-rp-cf-token" class="ag-rp-input" type="password" placeholder="eyJ..." value="${escapeSuiteHtml(tunnelTokenDraft)}" />
         </label>
         <div class="ag-rp-form-actions">
-          <button id="ag-rp-cf-save" class="ag-rp-btn primary" type="button" ${busyAny ? 'disabled' : ''}>${remoteSettingsState.pendingAction === 'named' && remoteSettingsState.busy ? '<span class="ag-rp-spin"></span>' : ''}${escapeSuiteHtml(suiteTr('保存并启用', 'Save & Enable'))}</button>
+          <button id="ag-rp-cf-save" class="ag-rp-btn primary" type="button" ${busyAny ? 'disabled' : ''}>${(remoteSettingsState.pendingAction === 'named' || remoteSettingsState.pendingAction === 'external') && remoteSettingsState.busy ? '<span class="ag-rp-spin"></span>' : ''}${escapeSuiteHtml(suiteTr('保存并启用', 'Save & Enable'))}</button>
+          ${hasSavedToken ? `<button id="ag-rp-cf-external" class="ag-rp-btn" type="button" ${busyAny ? 'disabled' : ''}>${remoteSettingsState.pendingAction === 'external' && remoteSettingsState.busy ? '<span class="ag-rp-spin"></span>' : ''}${escapeSuiteHtml(suiteTr('仅绑定外部域名（免 Token）', 'External Managed (No Token)'))}</button>` : ''}
           <button id="ag-rp-cf-quick" class="ag-rp-btn" type="button" ${busyAny ? 'disabled' : ''}>${remoteSettingsState.pendingAction === 'quick' && remoteSettingsState.busy ? '<span class="ag-rp-spin"></span>' : ''}${escapeSuiteHtml(suiteTr('改用免登录临时隧道', 'Use Quick Tunnel'))}</button>
           <button id="ag-rp-cf-cancel" class="ag-rp-btn" type="button">${escapeSuiteHtml(suiteTr('取消', 'Cancel'))}</button>
         </div>
@@ -3744,7 +3916,7 @@
     ` : '';
 
     const installGuide = resolveCloudflaredInstallGuideForSettings(data);
-    const missingCloudflared = tunnelCh?.binaryAvailable === false;
+    const missingCloudflared = tunnelCh?.mode !== 'external' && tunnelCh?.binaryAvailable === false;
     const copiedInstallRecent = (Date.now() - remoteSettingsState.installCopiedAt) < 2000;
     const platformTabsHtml = [
       ['darwin', 'macOS'],
@@ -3795,6 +3967,7 @@
     const showQuickTunnelHint = Boolean(
       tunnelCh
       && tunnelCh.mode !== 'named'
+      && tunnelCh.mode !== 'external'
       && (tunnelCh.enabled || tunnelCh.state === 'running' || tunnelCh.state === 'starting')
     );
     const quickTunnelHintHtml = showQuickTunnelHint
@@ -3923,8 +4096,23 @@
         renderRemoteSettingsChannels();
         return;
       }
-      if (!token && !hasSavedToken) {
-        remoteSettingsState.error = suiteTr('首次配置固定域名请粘贴 Cloudflare Tunnel Token', 'Paste Cloudflare Tunnel Token for fixed domain');
+      const useExternal = !token && (!hasSavedToken || tunnelCh?.mode === 'external');
+      void configureRemoteSettings({
+        enabled: true,
+        enabledChannels: { tunnel: true },
+        tunnelMode: useExternal ? 'external' : 'named',
+        tunnelHostname: hostname,
+        ...(token ? { tunnelToken: token } : {})
+      });
+    });
+
+    root.querySelector('#ag-rp-cf-external')?.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const hostname = String(hostInput?.value ?? remoteSettingsState.draftHost ?? '').trim();
+      remoteSettingsState.draftHost = hostname;
+      remoteSettingsState.draftToken = '';
+      if (!hostname) {
+        remoteSettingsState.error = suiteTr('请先填写自定义域名（如 ag.example.com）', 'Please enter a custom hostname');
         remoteSettingsState.tunnelConfigOpen = true;
         renderRemoteSettingsChannels();
         return;
@@ -3932,9 +4120,9 @@
       void configureRemoteSettings({
         enabled: true,
         enabledChannels: { tunnel: true },
-        tunnelMode: 'named',
+        tunnelMode: 'external',
         tunnelHostname: hostname,
-        ...(token ? { tunnelToken: token } : {})
+        tunnelToken: ''
       });
     });
 
@@ -4025,7 +4213,9 @@
     remoteSettingsState.busy = true;
     remoteSettingsState.pendingAction = payload.tunnelMode === 'quick'
       ? 'quick'
-      : (payload.tunnelMode === 'named' ? 'named' : (payload.remoteDisplay ? 'display' : 'toggle'));
+      : (payload.tunnelMode === 'external'
+          ? 'external'
+          : (payload.tunnelMode === 'named' ? 'named' : (payload.remoteDisplay ? 'display' : 'toggle')));
     remoteSettingsState.error = '';
     renderRemoteSettingsChannels();
     try {
@@ -4037,7 +4227,7 @@
         const chs = Array.isArray(res.data.channels) ? res.data.channels : [];
         const tch = chs.find(c => c.key === 'tunnel');
         const hasErr = Boolean(tch?.error || tch?.state === 'error');
-        if (payload.tunnelMode === 'named' || payload.tunnelMode === 'quick') {
+        if (payload.tunnelMode === 'named' || payload.tunnelMode === 'external' || payload.tunnelMode === 'quick') {
           if (!hasErr) {
             remoteSettingsState.tunnelConfigOpen = false;
             remoteSettingsState.draftHost = null;
@@ -4057,7 +4247,7 @@
           rawErr || '保存手机远程设置失败，请检查网络或配置后重试',
           (rawErr && !hasCjk) ? rawErr : 'Failed to save remote channel settings; check configuration and retry'
         );
-        if (payload.tunnelMode === 'named' || payload.tunnelMode === 'quick') {
+        if (payload.tunnelMode === 'named' || payload.tunnelMode === 'external' || payload.tunnelMode === 'quick') {
           remoteSettingsState.tunnelConfigOpen = true;
         }
         if (payload.tailscaleCustomHost !== undefined) {
@@ -4066,7 +4256,7 @@
       }
     } catch {
       remoteSettingsState.error = suiteTr('保存手机远程设置失败，请稍后点击「刷新状态」重试', 'Failed to save remote settings; refresh and try again later');
-      if (payload.tunnelMode === 'named' || payload.tunnelMode === 'quick') {
+      if (payload.tunnelMode === 'named' || payload.tunnelMode === 'external' || payload.tunnelMode === 'quick') {
         remoteSettingsState.tunnelConfigOpen = true;
       }
       if (payload.tailscaleCustomHost !== undefined) {
@@ -4611,6 +4801,24 @@
     void saveSuiteUiPrefs({ longFold: suiteEnhancerPrefs.longFold });
   });
 
+  el('set-transcript-search')?.addEventListener('change', e => {
+    suiteEnhancerPrefs.transcriptSearch = Boolean(e?.target?.checked);
+    dispatchSuitePrefsChanged();
+    void saveSuiteUiPrefs({ transcriptSearch: suiteEnhancerPrefs.transcriptSearch });
+  });
+
+  el('set-inline-message-edit')?.addEventListener('change', e => {
+    suiteEnhancerPrefs.inlineMessageEdit = Boolean(e?.target?.checked);
+    dispatchSuitePrefsChanged();
+    void saveSuiteUiPrefs({ inlineMessageEdit: suiteEnhancerPrefs.inlineMessageEdit });
+  });
+
+  el('set-turn-footer-stats')?.addEventListener('change', e => {
+    suiteEnhancerPrefs.turnFooterStats = Boolean(e?.target?.checked);
+    dispatchSuitePrefsChanged();
+    void saveSuiteUiPrefs({ turnFooterStats: suiteEnhancerPrefs.turnFooterStats });
+  });
+
   el('set-quick-builtin-autosend')?.addEventListener('change', e => {
     void setSuiteQuickBuiltinAutoSend(Boolean(e?.target?.checked));
   });
@@ -4791,8 +4999,8 @@
       const res = await invokeHostBridge('/dock-badge-open-ax', {}, 'dockBadgeOpenAx');
       if (res && res.ok) {
         setDockBadgeStatusNote(
-          '已打开「系统设置 → 隐私与安全性 → 辅助功能」，请在列表中为「Antigravity Suite Dock 提醒」开启权限，几秒后自动生效',
-          'Opened System Settings → Privacy & Security → Accessibility. Enable permission for Antigravity Suite Dock 提醒; it takes effect in a few seconds.',
+          '已打开「系统设置 → 隐私与安全性 → 辅助功能」，请在列表中勾选 AntigravityDockOverlay（或 Antigravity），几秒后自动生效',
+          'Opened System Settings → Privacy & Security → Accessibility. Enable AntigravityDockOverlay (or Antigravity); it takes effect in a few seconds.',
           'warn',
           false
         );
@@ -4873,6 +5081,28 @@
 
   el('btn-reset-feature-toggles')?.addEventListener('click', () => {
     void setSuiteFeatureFlags({ ...DEFAULT_SUITE_FEATURE_FLAGS });
+  });
+
+  ['topbar', 'footer', 'both'].forEach(mode => {
+    el(`set-ctx-pos-${mode}`)?.addEventListener('click', () => {
+      void setContextDisplayPrefs({ contextDisplayMode: mode });
+    });
+  });
+
+  el('set-show-topbar-speed')?.addEventListener('change', e => {
+    void setContextDisplayPrefs({ showTopbarSpeed: Boolean(e?.target?.checked) });
+  });
+
+  el('set-show-api-ref-cost')?.addEventListener('change', e => {
+    void setContextDisplayPrefs({ showApiReferenceCost: Boolean(e?.target?.checked) });
+  });
+
+  el('btn-reset-context-display')?.addEventListener('click', () => {
+    void setContextDisplayPrefs({
+      contextDisplayMode: 'both',
+      showTopbarSpeed: true,
+      showApiReferenceCost: true
+    });
   });
 
   el('btn-toggle-heat-advanced')?.addEventListener('click', () => {

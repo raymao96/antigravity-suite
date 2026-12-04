@@ -1,30 +1,56 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
+const net = require('net');
 const path = require('path');
 const crypto = require('crypto');
-const net = require('net');
-const os = require('os');
-const { execFile } = require('child_process');
-const { findAsarPath, getStateDir } = require('./asar-engine');
+const { execFile, spawn } = require('child_process');
+const { getStateDir } = require('./asar-engine');
 
 const DEFAULT_TTL_MS = 15000;
 const DEFAULT_TEST_PREVIEW_MS = 5000;
 const MAX_UNREAD_TOTAL = 999;
 const MAX_APPROVAL_TOTAL = 99;
-const DOCK_HELPER_ID = 'com.antigravity.suite.dock-overlay';
-const DOCK_HELPER_NAME = 'Antigravity Suite Dock 提醒';
-const DOCK_HELPER_EXECUTABLE = 'ag-dock-overlay';
-const DOCK_HELPER_ICON_FILE = 'Antigravity.icns';
+const CACHE_BINARY_PREFIX = 'ag-dock-overlay-';
+const APP_BUNDLE_DIRNAME = 'AntigravityDockOverlay.app';
+const APP_EXECUTABLE_NAME = 'AntigravityDockOverlay';
+const APP_BUNDLE_IDENTIFIER = 'com.antigravity.context-meter.dock-overlay';
 
-function readAntigravityIcon() {
-  try {
-    const resources = path.dirname(findAsarPath());
-    const icon = fs.readFileSync(path.join(resources, 'icon.icns'));
-    return icon.length ? icon : null;
-  } catch {
-    return null;
-  }
+function buildOverlayInfoPlist() {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>zh_TW</string>
+  <key>CFBundleDisplayName</key>
+  <string>Antigravity Dock 提醒</string>
+  <key>CFBundleExecutable</key>
+  <string>${APP_EXECUTABLE_NAME}</string>
+  <key>CFBundleIdentifier</key>
+  <string>${APP_BUNDLE_IDENTIFIER}</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleName</key>
+  <string>${APP_EXECUTABLE_NAME}</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>1.0.0</string>
+  <key>CFBundleVersion</key>
+  <string>1</string>
+  <key>LSBackgroundOnly</key>
+  <false/>
+  <key>LSMinimumSystemVersion</key>
+  <string>13.0</string>
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+</dict>
+</plist>
+`;
 }
 
 function isDockOverlaySupportedPlatform(platform = process.platform) {
@@ -165,6 +191,8 @@ function createMacosDockBadgeManager(options = {}) {
     : DEFAULT_TTL_MS;
   const disableSpawn = options.disableSpawn === true;
   const hasCustomExecFile = typeof options.execFile === 'function';
+  const hasCustomSpawn = typeof options.spawn === 'function';
+  const spawnFn = hasCustomSpawn ? options.spawn : spawn;
   const execFileFn = hasCustomExecFile ? options.execFile : execFile;
 
   const initialUiPrefs = options.uiPreferences !== undefined ? options.uiPreferences : loadInitialUiPrefsSafe();
@@ -183,6 +211,7 @@ function createMacosDockBadgeManager(options = {}) {
   let compileError = '';
   let compileErrorDetail = '';
   let compiledBinPath = '';
+  let compiledAppPath = '';
   let compiledHash = '';
   let compilePromise = null;
 
@@ -198,67 +227,131 @@ function createMacosDockBadgeManager(options = {}) {
     compileErrorDetail = String(detail || '').trim().slice(0, 400);
   }
 
-  const helperAppPath = path.join(binDir, `${DOCK_HELPER_NAME}.app`);
-  const binaryRelativePath = path.join('Contents', 'MacOS', DOCK_HELPER_EXECUTABLE);
-  let helperSocket = null;
-  let helperPid = null;
-  let helperLaunchPromise = null;
-  let cancelHelperLaunch = null;
+  let helperChild = null;
   let helperStoppingPromise = null;
+  let helperStdoutBuf = '';
+  let helperStderrTail = '';
+  let helperStartedAt = 0;
   let restartAttempts = 0;
   let restartTimer = null;
   let lastSentFrameJson = '';
+
+  let launchMode = hasCustomSpawn ? 'spawn' : 'app-bundle';
+  let triedAppBundleFallback = false;
+  let switchingToAppBundle = false;
+  let socketServer = null;
+  let socketClient = null;
+  let socketPath = '';
+  let socketBuf = '';
+  let socketConnectTimer = null;
+
   let axTrusted = null;
   let dockFound = null;
   let iconSide = 0;
 
-  function computeSourceHash8(hasIcon) {
+  function computeSourceHash8() {
     const src = fs.readFileSync(swiftSourcePath);
-    const bundleFormat = hasIcon ? ':app-v2-icon' : ':app-v1';
-    return crypto.createHash('sha256').update(DOCK_HELPER_ID + bundleFormat).update(src).digest('hex').slice(0, 8);
+    return crypto.createHash('sha256').update(src).digest('hex').slice(0, 8);
+  }
+
+  function cleanupOldBinaries(keepFilename) {
+    try {
+      if (!fs.existsSync(binDir)) return;
+      const entries = fs.readdirSync(binDir, { withFileTypes: true });
+      for (const ent of entries) {
+        if (!ent.isFile()) continue;
+        if (!ent.name.startsWith(CACHE_BINARY_PREFIX)) continue;
+        if (keepFilename && ent.name === keepFilename) continue;
+        // 跳过同进程或别的进程正在临时编译中的文件（超过 5 分钟再清理）
+        if (ent.name.includes('.tmp-')) {
+          try {
+            const st = fs.statSync(path.join(binDir, ent.name));
+            if (Date.now() - st.mtimeMs < 300000) continue;
+          } catch {}
+        }
+        try {
+          fs.unlinkSync(path.join(binDir, ent.name));
+        } catch {}
+      }
+    } catch {}
+  }
+
+  function cleanupSocketArtifacts() {
+    if (socketConnectTimer) {
+      clearTimeout(socketConnectTimer);
+      socketConnectTimer = null;
+    }
+    if (socketClient) {
+      try { socketClient.destroy(); } catch {}
+      socketClient = null;
+    }
+    if (socketServer) {
+      try { socketServer.close(); } catch {}
+      socketServer = null;
+    }
+    if (socketPath) {
+      try { if (fs.existsSync(socketPath)) fs.unlinkSync(socketPath); } catch {}
+      socketPath = '';
+    }
+    socketBuf = '';
+  }
+
+  function isHelperActive() {
+    if (launchMode === 'app-bundle') {
+      return Boolean(socketClient && !socketClient.destroyed && socketClient.writable);
+    }
+    return Boolean(helperChild && !helperChild.killed && helperChild.exitCode === null);
   }
 
   async function ensureCompiled() {
     if (!supported || disableSpawn || stopped) return false;
 
-    const icon = readAntigravityIcon();
     let hash8 = '';
     try {
       if (!fs.existsSync(swiftSourcePath)) {
         setCompileError(
           'MISSING_SOURCE',
-          '缺少 Dock 图标提醒所需的原生组件文件（现有配置不受影响），请重新下载或更新插件后重试',
+          '缺少 Dock 圖示提醒所需的原生元件檔案（現有設定不受影響），請重新下載或更新外掛後重試',
           swiftSourcePath
         );
         compiled = false;
         return false;
       }
-      hash8 = computeSourceHash8(Boolean(icon));
+      hash8 = computeSourceHash8();
     } catch (err) {
       setCompileError(
         'READ_SOURCE_FAILED',
-        '暂时无法读取 Dock 图标提醒的组件文件，请检查文件夹读取权限后重试',
-        err?.message || '读取原生浮层源码失败'
+        '暫時無法讀取 Dock 圖示提醒的元件檔案，請檢查資料夾讀取權限後重試',
+        err?.message || '讀取原生浮層原始碼失敗'
       );
       compiled = false;
       return false;
     }
 
-    const expectedPath = path.join(helperAppPath, binaryRelativePath);
-    const hashFilePath = path.join(binDir, 'ag-dock-overlay-app.hash');
+    const appPath = path.join(binDir, APP_BUNDLE_DIRNAME);
+    const contentsDir = path.join(appPath, 'Contents');
+    const macOsDir = path.join(contentsDir, 'MacOS');
+    const resourcesDir = path.join(contentsDir, 'Resources');
+    const infoPlistPath = path.join(contentsDir, 'Info.plist');
+    const execPath = path.join(macOsDir, APP_EXECUTABLE_NAME);
+    const hashFilePath = path.join(resourcesDir, 'source.sha256');
+    const macTargetArch = process.arch === 'x64' ? 'x86_64' : 'arm64';
+    const macTargetTriple = `${macTargetArch}-apple-macosx13.0`;
+    const expectedBuildSig = `${hash8}-mac13-${macTargetArch}`;
 
     try {
-      if (fs.existsSync(expectedPath) && fs.existsSync(hashFilePath) &&
-          fs.existsSync(path.join(helperAppPath, 'Contents', 'Info.plist'))) {
-        const st = fs.statSync(expectedPath);
-        const savedHash = String(fs.readFileSync(hashFilePath, 'utf8') || '').trim();
-        if (st.isFile() && st.size > 0 && savedHash === hash8) {
-          try { fs.chmodSync(expectedPath, 0o755); } catch {}
-          compiledBinPath = expectedPath;
+      if (fs.existsSync(execPath) && fs.existsSync(infoPlistPath) && fs.existsSync(hashFilePath)) {
+        const st = fs.statSync(execPath);
+        const savedHash = fs.readFileSync(hashFilePath, 'utf8').trim();
+        if (st.isFile() && st.size > 0 && savedHash === expectedBuildSig) {
+          try { fs.chmodSync(execPath, 0o755); } catch {}
+          compiledBinPath = execPath;
+          compiledAppPath = appPath;
           compiledHash = hash8;
           compiled = true;
           clearCompileError();
           swiftcAvailable = true;
+          cleanupOldBinaries('');
           return true;
         }
       }
@@ -278,7 +371,7 @@ function createMacosDockBadgeManager(options = {}) {
             swiftcAvailable = false;
             setCompileError(
               'NO_SWIFTC',
-              '你的 Mac 尚未安装 Apple 命令行开发工具，暂时无法启用 Dock 图标提醒（其他功能不受影响）；请在「终端」运行 xcode-select --install 安装后重试',
+              '你的 Mac 尚未安裝 Apple 命令列開發工具，暫時無法啟用 Dock 圖示提醒（其他功能不受影響）；請在「終端機」執行 xcode-select --install 安裝後重試',
               cltRes.stderr || cltRes.error?.message || 'xcode-select -p unavailable'
             );
             compiled = false;
@@ -290,7 +383,7 @@ function createMacosDockBadgeManager(options = {}) {
           swiftcAvailable = false;
           setCompileError(
             'NO_SWIFTC',
-            '你的 Mac 尚未安装 Apple 命令行开发工具，暂时无法启用 Dock 图标提醒（其他功能不受影响）；请在「终端」运行 xcode-select --install 安装后重试',
+            '你的 Mac 尚未安裝 Apple 命令列開發工具，暫時無法啟用 Dock 圖示提醒（其他功能不受影響）；請在「終端機」執行 xcode-select --install 安裝後重試',
             verRes.stderr || verRes.error?.message || 'swiftc --version unavailable'
           );
           compiled = false;
@@ -299,80 +392,62 @@ function createMacosDockBadgeManager(options = {}) {
         swiftcAvailable = true;
 
         if (stopped) return false;
-        fs.mkdirSync(binDir, { recursive: true });
-        const stagingDir = fs.mkdtempSync(path.join(binDir, 'dock-build-'));
-        try {
-          const stagedApp = path.join(stagingDir, path.basename(helperAppPath));
-          const tmpOut = path.join(stagedApp, binaryRelativePath);
-          fs.mkdirSync(path.dirname(tmpOut), { recursive: true });
-          if (icon) {
-            const resources = path.join(stagedApp, 'Contents', 'Resources');
-            fs.mkdirSync(resources, { recursive: true });
-            fs.writeFileSync(path.join(resources, DOCK_HELPER_ICON_FILE), icon);
-          }
-          fs.writeFileSync(path.join(stagedApp, 'Contents', 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>${DOCK_HELPER_ID}</string>
-<key>CFBundleName</key><string>${DOCK_HELPER_NAME}</string>
-<key>CFBundleDisplayName</key><string>${DOCK_HELPER_NAME}</string>
-<key>CFBundleExecutable</key><string>${DOCK_HELPER_EXECUTABLE}</string>
-<key>CFBundlePackageType</key><string>APPL</string>
-${icon ? `<key>CFBundleIconFile</key><string>${DOCK_HELPER_ICON_FILE}</string>\n` : ''}<key>CFBundleVersion</key><string>1</string>
-<key>LSUIElement</key><true/>
-</dict></plist>
-  `);
-          const compRes = await execFileAsync(
-            execFileFn,
-            'swiftc',
-            ['-O', swiftSourcePath, '-o', tmpOut],
-            { timeout: 60000 }
+        fs.mkdirSync(macOsDir, { recursive: true });
+        fs.mkdirSync(resourcesDir, { recursive: true });
+        const tmpOut = path.join(binDir, `${APP_EXECUTABLE_NAME}.tmp-${process.pid}-${Date.now()}`);
+        const compRes = await execFileAsync(
+          execFileFn,
+          'swiftc',
+          ['-O', '-swift-version', '6', '-target', macTargetTriple, swiftSourcePath, '-o', tmpOut],
+          { timeout: 60000 }
+        );
+        if (!compRes.ok || !fs.existsSync(tmpOut)) {
+          try { if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut); } catch {}
+          const detail = (compRes.stderr || compRes.error?.message || 'swiftc 編譯失敗').trim().split(/\r?\n/)[0];
+          setCompileError(
+            'COMPILE_FAILED',
+            'Dock 圖示提醒元件編譯未通過（原有功能不受影響），請確認系統開發工具版本相容後重試',
+            detail
           );
-          if (!compRes.ok || !fs.existsSync(tmpOut)) {
-            const detail = (compRes.stderr || compRes.error?.message || 'swiftc 编译失败').trim().split(/\r?\n/)[0];
+          compiled = false;
+          return false;
+        }
+        fs.writeFileSync(infoPlistPath, buildOverlayInfoPlist(), 'utf8');
+        try { fs.chmodSync(tmpOut, 0o755); } catch {}
+        fs.renameSync(tmpOut, execPath);
+
+        if (!hasCustomExecFile) {
+          const signRes = await execFileAsync(
+            execFileFn,
+            'codesign',
+            ['--force', '--sign', '-', '--identifier', APP_BUNDLE_IDENTIFIER, appPath],
+            { timeout: 15000 }
+          );
+          if (!signRes.ok) {
+            const signDetail = (signRes.stderr || signRes.error?.message || 'codesign 簽章失敗').trim().split(/\r?\n/)[0];
             setCompileError(
               'COMPILE_FAILED',
-              'Dock 图标提醒组件编译未通过（原有功能不受影响），请确认系统开发工具版本兼容后重试',
-              detail
+              'Dock 圖示提醒元件的簽章未通過驗證（原有功能不受影響），請重試或重新啟動 Antigravity',
+              signDetail
             );
             compiled = false;
             return false;
           }
-          fs.chmodSync(tmpOut, 0o755);
-          const signRes = await execFileAsync(
-            execFileFn,
-            '/usr/bin/codesign',
-            ['--force', '--sign', '-', '--identifier', DOCK_HELPER_ID, stagedApp],
-            { timeout: 10000 }
-          );
-          if (!signRes.ok) {
-            setCompileError('SIGN_FAILED', '无法签署 Dock 图标提醒组件，请重试', signRes.stderr || signRes.error?.message);
-            compiled = false;
-            return false;
-          }
-
-          const previousApp = path.join(stagingDir, 'previous.app');
-          if (fs.existsSync(helperAppPath)) fs.renameSync(helperAppPath, previousApp);
-          try {
-            fs.renameSync(stagedApp, helperAppPath);
-          } catch (error) {
-            if (fs.existsSync(previousApp)) fs.renameSync(previousApp, helperAppPath);
-            throw error;
-          }
-          fs.writeFileSync(hashFilePath, hash8, 'utf8');
-          compiledBinPath = expectedPath;
-          compiledHash = hash8;
-          compiled = true;
-          clearCompileError();
-          return true;
-        } finally {
-          fs.rmSync(stagingDir, { recursive: true, force: true });
         }
+
+        fs.writeFileSync(hashFilePath, `${expectedBuildSig}\n`, 'utf8');
+        compiledBinPath = execPath;
+        compiledAppPath = appPath;
+        compiledHash = hash8;
+        compiled = true;
+        clearCompileError();
+        cleanupOldBinaries('');
+        return true;
       } catch (err) {
         setCompileError(
           'COMPILE_FAILED',
-          'Dock 图标提醒组件编译过程出现异常（原有功能不受影响），请重试或重启 Antigravity',
-          err?.message || '编译原生 Dock 浮层失败'
+          'Dock 圖示提醒元件編譯過程發生異常（原有功能不受影響），請重試或重新啟動 Antigravity',
+          err?.message || '編譯原生 Dock 浮層失敗'
         );
         compiled = false;
         return false;
@@ -408,23 +483,70 @@ ${icon ? `<key>CFBundleIconFile</key><string>${DOCK_HELPER_ICON_FILE}</string>\n
   }
 
   function writeFrameToHelper(frameObj, force = false) {
-    if (!helperSocket?.writable) return false;
     const line = JSON.stringify(frameObj);
+    if (launchMode === 'app-bundle') {
+      if (!socketClient || socketClient.destroyed || !socketClient.writable) return false;
+      if (!force && line === lastSentFrameJson) return true;
+      try {
+        socketClient.write(line + '\n');
+        lastSentFrameJson = line;
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    if (!helperChild || helperChild.killed || helperChild.exitCode !== null) return false;
+    if (!helperChild.stdin || helperChild.stdin.destroyed || !helperChild.stdin.writable) return false;
     if (!force && line === lastSentFrameJson) return true;
-    helperSocket.write(line + '\n');
-    lastSentFrameJson = line;
-    return true;
+    try {
+      helperChild.stdin.write(line + '\n');
+      lastSentFrameJson = line;
+      return true;
+    } catch {
+      return false;
+    }
   }
 
-  function handleHelperStatus(line) {
+  async function switchToAppBundleMode() {
+    if (switchingToAppBundle || stopped || !prefs.enabled) return false;
+    if (!compiled || !compiledAppPath || hasCustomSpawn || disableSpawn) return false;
+    switchingToAppBundle = true;
+    triedAppBundleFallback = true;
     try {
-      const msg = JSON.parse(line);
-      if (msg?.type !== 'status') return;
-      if (Number.isInteger(msg.pid) && msg.pid > 0) helperPid = msg.pid;
-      if (typeof msg.axTrusted === 'boolean') axTrusted = msg.axTrusted;
-      if (typeof msg.dockFound === 'boolean') dockFound = msg.dockFound;
-      if (typeof msg.iconSide === 'number' && Number.isFinite(msg.iconSide)) {
-        iconSide = Math.max(0, Math.round(msg.iconSide));
+      await stopHelperProcess();
+      if (stopped || !prefs.enabled) return false;
+      launchMode = 'app-bundle';
+      restartAttempts = 0;
+      return await startAppBundleViaLaunchServices();
+    } finally {
+      switchingToAppBundle = false;
+    }
+  }
+
+  function handleHelperStdoutLine(line) {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    try {
+      const msg = JSON.parse(trimmed);
+      if (msg && msg.type === 'status') {
+        if (typeof msg.axTrusted === 'boolean') axTrusted = msg.axTrusted;
+        if (typeof msg.dockFound === 'boolean') dockFound = msg.dockFound;
+        if (typeof msg.iconSide === 'number' && Number.isFinite(msg.iconSide)) {
+          iconSide = Math.max(0, Math.round(msg.iconSide));
+        }
+        if (
+          msg.axTrusted === false &&
+          launchMode === 'spawn' &&
+          !triedAppBundleFallback &&
+          !switchingToAppBundle &&
+          !hasCustomSpawn &&
+          !disableSpawn &&
+          !stopped &&
+          prefs.enabled &&
+          compiledAppPath
+        ) {
+          void switchToAppBundleMode();
+        }
       }
     } catch {}
   }
@@ -436,135 +558,300 @@ ${icon ? `<key>CFBundleIconFile</key><string>${DOCK_HELPER_ICON_FILE}</string>\n
     }
   }
 
-  function scheduleHelperRestart() {
-    if (stopped || !prefs.enabled || helperStoppingPromise || restartTimer || restartAttempts >= 5) return;
-    restartAttempts += 1;
-    const delayMs = Math.min(10000, 1000 * Math.pow(2, restartAttempts - 1));
-    restartTimer = setTimeout(() => {
-      restartTimer = null;
-      void ensureHelperRunning();
-    }, delayMs);
-    restartTimer.unref?.();
-  }
+  async function startAppBundleViaLaunchServices() {
+    if (!supported || disableSpawn || stopped || !prefs.enabled) return false;
+    if (!compiled || !compiledAppPath) return false;
+    if (helperStoppingPromise) return false;
+    if (isHelperActive()) return true;
 
-  function launchHelper() {
-    const socketDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-dock-'));
-    const socketPath = path.join(socketDir, 'ipc');
-    const server = net.createServer();
-    return new Promise((resolve) => {
-      let settled = false;
-      const timer = setTimeout(() => finish(false, 'Dock helper connection timed out'), 5000);
-      function finish(ok, detail = '') {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        cancelHelperLaunch = null;
-        server.close();
-        try { fs.rmSync(socketDir, { recursive: true, force: true }); } catch {}
-        if (detail) setCompileError('SPAWN_FAILED', '无法启动 Dock 图标提醒后台组件，请重试', detail);
+    clearRestartTimer();
+    cleanupSocketArtifacts();
+    lastSentFrameJson = '';
+
+    const sockFile = path.join(os.tmpdir(), `ag-dock-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.sock`);
+    socketPath = sockFile;
+
+    return await new Promise((resolve) => {
+      let resolved = false;
+      const done = (ok) => {
+        if (resolved) return;
+        resolved = true;
         resolve(ok);
-      }
-      cancelHelperLaunch = () => finish(false);
-      server.on('error', (error) => finish(false, error.message));
-      server.on('connection', (socket) => {
-        socket.on('error', () => {});
-        if (settled || stopped || !prefs.enabled) {
-          socket.destroy();
-          finish(false);
+      };
+
+      const srv = net.createServer((conn) => {
+        if (stopped || socketServer !== srv || socketClient) {
+          try { conn.destroy(); } catch {}
           return;
         }
-        helperSocket = socket;
-        helperPid = null;
-        axTrusted = null;
-        dockFound = null;
-        lastSentFrameJson = '';
+        if (socketConnectTimer) {
+          clearTimeout(socketConnectTimer);
+          socketConnectTimer = null;
+        }
+        socketClient = conn;
+        socketBuf = '';
+        helperStartedAt = Date.now();
         clearCompileError();
-        const startedAt = Date.now();
-        let pending = '';
-        socket.setEncoding('utf8');
-        socket.on('data', (chunk) => {
-          pending += chunk;
-          let newline;
-          while ((newline = pending.indexOf('\n')) !== -1) {
-            handleHelperStatus(pending.slice(0, newline));
-            pending = pending.slice(newline + 1);
+        conn.on('data', (chunk) => {
+          socketBuf += chunk.toString('utf8');
+          let nlIdx;
+          while ((nlIdx = socketBuf.indexOf('\n')) !== -1) {
+            const line = socketBuf.slice(0, nlIdx);
+            socketBuf = socketBuf.slice(nlIdx + 1);
+            handleHelperStdoutLine(line);
           }
-          if (pending.length > 8192) socket.destroy();
         });
-        socket.on('close', () => {
-          if (helperSocket !== socket) return;
-          helperSocket = null;
-          helperPid = null;
-          axTrusted = null;
-          dockFound = null;
-          lastSentFrameJson = '';
-          if (Date.now() - startedAt >= 15000) restartAttempts = 0;
-          scheduleHelperRestart();
+        conn.on('error', () => {});
+        conn.on('close', () => {
+          const uptimeMs = Date.now() - helperStartedAt;
+          if (socketClient === conn) {
+            socketClient = null;
+            lastSentFrameJson = '';
+          }
+          if (uptimeMs >= 15000) restartAttempts = 0;
+          if (!stopped && prefs.enabled && !helperStoppingPromise && !switchingToAppBundle && launchMode === 'app-bundle') {
+            if (restartAttempts < 5) {
+              restartAttempts += 1;
+              const delayMs = Math.min(10000, 1000 * Math.pow(2, restartAttempts - 1));
+              restartTimer = setTimeout(() => {
+                restartTimer = null;
+                void ensureHelperRunning();
+              }, delayMs);
+              restartTimer.unref?.();
+            }
+          }
         });
         writeFrameToHelper(buildFramePayload(), true);
-        finish(true);
+        done(true);
       });
-      server.listen(socketPath, () => {
-        if (settled) return;
-        void execFileAsync(execFileFn, '/usr/bin/open',
-          ['-n', '-g', '-a', helperAppPath, '--args', '--socket', socketPath], { timeout: 5000 })
-          .then((result) => {
-            if (!result.ok) finish(false, result.stderr || result.error?.message || 'LaunchServices refused the helper');
-          });
+
+      srv.on('error', (err) => {
+        cleanupSocketArtifacts();
+        setCompileError(
+          'SPAWN_FAILED',
+          '無法建立 Dock 圖示提醒本機通道（其他功能不受影響），請重試或重新啟動 Antigravity',
+          err?.message || 'unix socket listen failed'
+        );
+        done(false);
+      });
+
+      socketServer = srv;
+      srv.listen(sockFile, () => {
+        try { fs.chmodSync(sockFile, 0o600); } catch {}
+        socketConnectTimer = setTimeout(() => {
+          socketConnectTimer = null;
+          if (!socketClient && !resolved) {
+            cleanupSocketArtifacts();
+            done(false);
+          }
+        }, 6000);
+        socketConnectTimer.unref?.();
+
+        execFileFn(
+          '/usr/bin/open',
+          ['-g', '-n', '-a', compiledAppPath, '--args', '--socket', sockFile],
+          { timeout: 6000 },
+          (err, _stdout, stderr) => {
+            if (err) {
+              cleanupSocketArtifacts();
+              setCompileError(
+                'SPAWN_FAILED',
+                '無法透過 LaunchServices 啟動 AntigravityDockOverlay（其他功能不受影響），請重試或重新啟動 Antigravity',
+                (stderr ? String(stderr) : '') || err.message || 'open -a AntigravityDockOverlay failed'
+              );
+              done(false);
+            }
+          }
+        );
       });
     });
+  }
+
+  function spawnHelperIfReady() {
+    if (!supported || disableSpawn || stopped || !prefs.enabled) return false;
+    if (!compiled || !compiledBinPath) return false;
+    if (helperStoppingPromise) return false;
+    if (helperChild && !helperChild.killed && helperChild.exitCode === null) return true;
+
+    clearRestartTimer();
+    lastSentFrameJson = '';
+    helperStdoutBuf = '';
+    helperStderrTail = '';
+
+    let child;
+    try {
+      child = spawnFn(compiledBinPath, [], {
+        stdio: ['pipe', 'pipe', 'pipe'],
+        windowsHide: true
+      });
+    } catch (err) {
+      setCompileError(
+        'SPAWN_FAILED',
+        '無法啟動 Dock 圖示提醒背景元件（其他功能不受影響），請重試或重新啟動 Antigravity',
+        err?.message || '拉起 Dock 浮層處理程序失敗'
+      );
+      return false;
+    }
+
+    clearCompileError();
+    helperChild = child;
+    helperStartedAt = Date.now();
+
+    child.stdout?.on('data', (chunk) => {
+      helperStdoutBuf += chunk.toString('utf8');
+      let nlIdx;
+      while ((nlIdx = helperStdoutBuf.indexOf('\n')) !== -1) {
+        const line = helperStdoutBuf.slice(0, nlIdx);
+        helperStdoutBuf = helperStdoutBuf.slice(nlIdx + 1);
+        handleHelperStdoutLine(line);
+      }
+    });
+
+    child.stderr?.on('data', (chunk) => {
+      const text = chunk.toString('utf8');
+      helperStderrTail = (helperStderrTail + text).slice(-600);
+    });
+
+    child.stdin?.on('error', () => {});
+
+    child.on('exit', () => {
+      const uptimeMs = Date.now() - helperStartedAt;
+      if (helperChild === child) {
+        helperChild = null;
+        lastSentFrameJson = '';
+      }
+      if (uptimeMs >= 15000) {
+        restartAttempts = 0;
+      }
+      if (!stopped && prefs.enabled && !helperStoppingPromise && !switchingToAppBundle && launchMode === 'spawn') {
+        if (restartAttempts < 5) {
+          restartAttempts += 1;
+          const delayMs = Math.min(10000, 1000 * Math.pow(2, restartAttempts - 1));
+          restartTimer = setTimeout(() => {
+            restartTimer = null;
+            void ensureHelperRunning();
+          }, delayMs);
+          restartTimer.unref?.();
+        }
+      }
+    });
+
+    writeFrameToHelper(buildFramePayload(), true);
+    return true;
   }
 
   async function ensureHelperRunning() {
     if (!supported || disableSpawn || stopped || !prefs.enabled) return false;
-    if (helperStoppingPromise) await helperStoppingPromise;
-    if (stopped || !prefs.enabled) return false;
-    if (helperSocket?.writable) return true;
-    if (!helperLaunchPromise) {
-      helperLaunchPromise = (async () => {
-        if (!await ensureCompiled() || stopped || !prefs.enabled) return false;
-        try {
-          const ok = await launchHelper();
-          if (!ok) scheduleHelperRestart();
-          return ok;
-        } catch (error) {
-          setCompileError('SPAWN_FAILED', '无法启动 Dock 图标提醒后台组件，请重试', error.message);
-          scheduleHelperRestart();
-          return false;
-        }
-      })().finally(() => { helperLaunchPromise = null; });
+    if (helperStoppingPromise) {
+      await helperStoppingPromise;
     }
-    return await helperLaunchPromise;
+    if (stopped || !prefs.enabled) return false;
+    const ok = await ensureCompiled();
+    if (!ok || stopped || !prefs.enabled) return false;
+    if (launchMode === 'app-bundle') {
+      return await startAppBundleViaLaunchServices();
+    }
+    return spawnHelperIfReady();
   }
 
   function stopHelperProcess() {
     clearRestartTimer();
-    cancelHelperLaunch?.();
     if (helperStoppingPromise) return helperStoppingPromise;
-    const socket = helperSocket;
-    if (!socket) return Promise.resolve();
-    helperSocket = null;
-    helperPid = null;
-    axTrusted = null;
-    dockFound = null;
-    lastSentFrameJson = '';
+
+    if (socketClient || socketServer || socketPath) {
+      helperStoppingPromise = new Promise((resolve) => {
+        const conn = socketClient;
+        if (conn && !conn.destroyed && conn.writable) {
+          try {
+            const hideFrame = JSON.stringify({
+              visible: false,
+              unread: 0,
+              approval: 0,
+              highRisk: false,
+              running: false,
+              style: prefs.style,
+              colorTier: prefs.colorTier,
+              locale: 'zh-CN'
+            });
+            conn.write(hideFrame + '\n');
+            conn.end();
+          } catch {}
+        }
+        setTimeout(() => {
+          cleanupSocketArtifacts();
+          lastSentFrameJson = '';
+          helperStoppingPromise = null;
+          resolve();
+        }, 80);
+      });
+      return helperStoppingPromise;
+    }
+
+    const child = helperChild;
+    if (!child || child.exitCode !== null) {
+      helperChild = null;
+      lastSentFrameJson = '';
+      return Promise.resolve();
+    }
+
     helperStoppingPromise = new Promise((resolve) => {
-      const timer = setTimeout(() => socket.destroy(), 500);
-      socket.once('close', () => {
-        clearTimeout(timer);
+      let done = false;
+      let termTimer = null;
+      let killTimer = null;
+
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (termTimer) clearTimeout(termTimer);
+        if (killTimer) clearTimeout(killTimer);
+        if (helperChild === child) {
+          helperChild = null;
+        }
+        lastSentFrameJson = '';
         helperStoppingPromise = null;
         resolve();
-      });
-      socket.end(JSON.stringify({ visible: false }) + '\n');
+      };
+
+      child.once('exit', finish);
+
+      try {
+        const hideFrame = JSON.stringify({
+          visible: false,
+          unread: 0,
+          approval: 0,
+          highRisk: false,
+          running: false,
+          style: prefs.style,
+          colorTier: prefs.colorTier,
+          locale: 'zh-CN'
+        });
+        if (child.stdin && !child.stdin.destroyed && child.stdin.writable) {
+          child.stdin.write(hideFrame + '\n');
+          child.stdin.end();
+        }
+      } catch {}
+
+      termTimer = setTimeout(() => {
+        if (done) return;
+        try { child.kill('SIGTERM'); } catch {}
+        killTimer = setTimeout(() => {
+          if (done) return;
+          try { child.kill('SIGKILL'); } catch {}
+          finish();
+        }, 250);
+        killTimer.unref?.();
+      }, 400);
+      termTimer.unref?.();
     });
+
     return helperStoppingPromise;
   }
 
   function syncOverlayFrame() {
     if (!supported || disableSpawn || stopped || !prefs.enabled) return;
-    if (helperSocket?.writable) {
-      writeFrameToHelper(buildFramePayload());
-    } else if (!helperLaunchPromise && !helperStoppingPromise && !restartTimer) {
+    if (isHelperActive()) {
+      writeFrameToHelper(buildFramePayload(), false);
+    } else if (!compilePromise && !helperStoppingPromise && !restartTimer && !switchingToAppBundle) {
       void ensureHelperRunning();
     }
   }
@@ -600,7 +887,7 @@ ${icon ? `<key>CFBundleIconFile</key><string>${DOCK_HELPER_ICON_FILE}</string>\n
 
   function updateWindowState(payload) {
     if (stopped || !payload || typeof payload !== 'object' || Array.isArray(payload)) {
-      return { ok: false, error: '无效的窗口状态对象' };
+      return { ok: false, error: '無效的視窗狀態物件' };
     }
     const rawId = typeof payload.windowId === 'string' ? payload.windowId.trim() : '';
     if (!rawId || rawId.length > 128) {
@@ -662,7 +949,7 @@ ${icon ? `<key>CFBundleIconFile</key><string>${DOCK_HELPER_ICON_FILE}</string>\n
       previewState = null;
       void stopHelperProcess();
     } else if (supported && !disableSpawn) {
-      if (!prevEnabled || !helperSocket?.writable) {
+      if (!prevEnabled || !isHelperActive()) {
         restartAttempts = 0;
         void ensureHelperRunning();
       } else {
@@ -678,7 +965,7 @@ ${icon ? `<key>CFBundleIconFile</key><string>${DOCK_HELPER_ICON_FILE}</string>\n
         ok: false,
         supported: false,
         errorCode: 'UNSUPPORTED',
-        error: '当前使用的是非 macOS 系统，Dock 图标提醒仅支持苹果电脑（不影响其他功能使用）'
+        error: '目前使用的是非 macOS 系統，Dock 圖示提醒僅支援蘋果電腦（不影響其他功能使用）'
       };
     }
     if (!prefs.enabled) {
@@ -686,7 +973,7 @@ ${icon ? `<key>CFBundleIconFile</key><string>${DOCK_HELPER_ICON_FILE}</string>\n
         ok: false,
         supported: true,
         errorCode: 'DISABLED',
-        error: '你尚未开启「启用 macOS Dock 图标提醒」开关，请先打开该开关后再点「测试提醒」'
+        error: '你尚未開啟「啟用 macOS Dock 圖示提醒」開關，請先開啟該開關後再點選「測試提醒」'
       };
     }
     if (stopped) {
@@ -694,7 +981,7 @@ ${icon ? `<key>CFBundleIconFile</key><string>${DOCK_HELPER_ICON_FILE}</string>\n
         ok: false,
         supported: true,
         errorCode: 'STOPPED',
-        error: 'Dock 图标提醒服务当前已停止（现有配置不受影响），请重启 Antigravity 后重试'
+        error: 'Dock 圖示提醒服務目前已停止（現有設定不受影響），請重新啟動 Antigravity 後重試'
       };
     }
 
@@ -711,7 +998,7 @@ ${icon ? `<key>CFBundleIconFile</key><string>${DOCK_HELPER_ICON_FILE}</string>\n
           ok: false,
           supported: true,
           errorCode: 'HELPER_START_FAILED',
-          error: compileError || 'Dock 图标提醒组件暂时未能启动（现有配置不受影响），请确认辅助功能权限或重启 Antigravity 后重试',
+          error: compileError || 'Dock 圖示提醒元件暫時未能啟動（現有設定不受影響），請確認輔助使用權限或重新啟動 Antigravity 後重試',
           status: getStatus()
         };
       }
@@ -744,21 +1031,21 @@ ${icon ? `<key>CFBundleIconFile</key><string>${DOCK_HELPER_ICON_FILE}</string>\n
         ok: false,
         supported: false,
         errorCode: 'UNSUPPORTED',
-        error: '当前使用的是非 macOS 系统，无法打开苹果电脑的「辅助功能」设置'
+        error: '目前使用的是非 macOS 系統，無法開啟蘋果電腦的「輔助使用」設定'
       };
     }
     if (disableSpawn) {
       return { ok: true, dryRun: true };
     }
-    if (prefs.enabled) {
-      if (!await ensureHelperRunning() || !writeFrameToHelper({ promptAccessibility: true }, true)) {
-        return { ok: false, errorCode: 'HELPER_START_FAILED', error: compileError };
-      }
-    } else {
-      if (!await ensureCompiled()) return { ok: false, errorCode: 'HELPER_START_FAILED', error: compileError };
-      const launched = await execFileAsync(execFileFn, '/usr/bin/open',
-        ['-n', '-g', '-a', helperAppPath, '--args', '--request-accessibility'], { timeout: 5000 });
-      if (!launched.ok) return { ok: false, errorCode: 'HELPER_START_FAILED', error: '无法启动 Dock 图标提醒助手' };
+    if (compiled && compiledAppPath && !hasCustomExecFile) {
+      try {
+        await execFileAsync(
+          execFileFn,
+          '/usr/bin/open',
+          ['-g', '-n', '-a', compiledAppPath, '--args', '--prompt-ax'],
+          { timeout: 3000 }
+        );
+      } catch {}
     }
     const res = await execFileAsync(
       execFileFn,
@@ -770,7 +1057,7 @@ ${icon ? `<key>CFBundleIconFile</key><string>${DOCK_HELPER_ICON_FILE}</string>\n
       return {
         ok: false,
         errorCode: 'OPEN_AX_FAILED',
-        error: '未能自动打开「系统设置」，请手动前往「系统设置 → 隐私与安全性 → 辅助功能」允许 Antigravity Suite Dock 提醒'
+        error: '無法自動開啟「系統設定」。請前往「系統設定 → 隱私權與安全性 → 輔助使用」，開啟 AntigravityDockOverlay（或 Antigravity）的權限。'
       };
     }
     return { ok: true };
@@ -778,7 +1065,7 @@ ${icon ? `<key>CFBundleIconFile</key><string>${DOCK_HELPER_ICON_FILE}</string>\n
 
   function getStatus() {
     const agg = aggregateDockStates(windows, Date.now(), ttlMs);
-    const helperRunning = Boolean(helperSocket?.writable);
+    const helperRunning = isHelperActive();
     return {
       ok: true,
       supported,
@@ -795,16 +1082,17 @@ ${icon ? `<key>CFBundleIconFile</key><string>${DOCK_HELPER_ICON_FILE}</string>\n
       compileErrorDetail,
       binaryHash: compiledHash,
       binaryPath: compiled ? compiledBinPath : '',
+      appBundlePath: compiled ? compiledAppPath : '',
+      launchMode,
       helperRunning,
-      helperPid: helperRunning ? helperPid : null,
+      helperPid: helperRunning && launchMode === 'spawn' ? (helperChild?.pid || null) : null,
       axTrusted,
       dockFound,
       iconSide,
       previewActive: Boolean(previewState && Date.now() < previewState.expiresAt),
       windowCount: agg.windowCount,
       aggregated: agg,
-      helperAppPath: compiled ? helperAppPath : '',
-      lastStderr: ''
+      lastStderr: helperStderrTail || ''
     };
   }
 

@@ -19,4 +19,4 @@ if [ "$(uname -s)" = Darwin ] && [ -f "$ROOT_DIR/bin/ag-context-meter" ]; then
   done
   exit 0
 fi
-node cli.js restore "$@"
+node cli.js dispose "$@"

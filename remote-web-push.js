@@ -5,6 +5,7 @@ const dns = require('node:dns');
 const fs = require('node:fs');
 const https = require('node:https');
 const net = require('node:net');
+const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
 
@@ -12,7 +13,8 @@ const DEFAULT_PUSH_SUBJECT = 'mailto:remote@antigravity.local';
 const MAX_SUBSCRIPTIONS = 24;
 const DEFAULT_DEBOUNCE_MS = 8000;
 const RFC8188_RECORD_SIZE = 4096;
-const MAX_SINGLE_RECORD_PLAINTEXT_BYTES = RFC8188_RECORD_SIZE - 16 - 1; // 4079 bytes (GCM tag 16B + delimiter 0x02 1B)
+const RFC8291_HEADER_BYTES = 86; // salt 16B + rs 4B + idlen 1B + ECDH P-256 uncompressed pubkey 65B
+const MAX_SINGLE_RECORD_PLAINTEXT_BYTES = RFC8188_RECORD_SIZE - RFC8291_HEADER_BYTES - 16 - 1; // 3993 bytes (86B header + 16B GCM tag + 0x02 1B <= 4096B)
 
 function b64urlEncode(buf) {
   return Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
@@ -100,16 +102,16 @@ async function resolveSafePushEndpoint(endpoint, options = {}) {
   try {
     parsed = new URL(String(endpoint || '').trim());
   } catch {
-    return { ok: false, error: '订阅 endpoint 不是合法 URL' };
+    return { ok: false, error: '訂閱 endpoint 不是合法 URL' };
   }
   if (parsed.protocol !== 'https:') {
-    return { ok: false, error: 'Web Push 订阅 endpoint 必须为 https:// 地址' };
+    return { ok: false, error: 'Web Push 訂閱 endpoint 必須為 https:// 位址' };
   }
   if (parsed.port && parsed.port !== '443') {
-    return { ok: false, error: 'Web Push 订阅 endpoint 仅允许标准 443 HTTPS 端口' };
+    return { ok: false, error: 'Web Push 訂閱 endpoint 僅允許標準 443 HTTPS 連接埠' };
   }
   if (parsed.username || parsed.password || isBlockedPushHost(parsed.hostname)) {
-    return { ok: false, error: '订阅 endpoint 主机不受允许' };
+    return { ok: false, error: '訂閱 endpoint 主機不受允許' };
   }
   const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
   const ipVer = net.isIP(host);
@@ -123,16 +125,16 @@ async function resolveSafePushEndpoint(endpoint, options = {}) {
   try {
     records = await dnsLookup(host);
   } catch (err) {
-    return { ok: false, error: `订阅 endpoint DNS 解析失败: ${err?.message || 'unknown'}` };
+    return { ok: false, error: `訂閱 endpoint DNS 解析失敗: ${err?.message || 'unknown'}` };
   }
   const list = Array.isArray(records) ? records : (records ? [records] : []);
   if (!list.length) {
-    return { ok: false, error: '订阅 endpoint DNS 解析无可用地址' };
+    return { ok: false, error: '訂閱 endpoint DNS 解析無可用位址' };
   }
   for (const rec of list) {
     const addr = String(rec?.address || rec || '').trim();
     if (!addr || isBlockedPushHost(addr)) {
-      return { ok: false, error: `订阅 endpoint DNS 解析到受限非公网地址 (${addr || 'empty'})` };
+      return { ok: false, error: `訂閱 endpoint DNS 解析到受限非公網位址 (${addr || 'empty'})` };
     }
   }
   const first = list[0];
@@ -184,7 +186,7 @@ function postEncryptedPushPinned(parsedUrl, resolvedAddress, resolvedFamily, hea
       const status = Number(res.statusCode || 0);
       if (status >= 300 && status < 400) {
         res.destroy();
-        finish({ ok: false, status, expired: false, error: `Web Push 拒绝重定向响应 (HTTP ${status})` });
+        finish({ ok: false, status, expired: false, error: `Web Push 拒絕重新導向回應 (HTTP ${status})` });
         return;
       }
       let respBytes = 0;
@@ -217,41 +219,41 @@ const p256ValidationEcdh = (() => {
 
 function validatePushSubscription(sub) {
   if (!sub || typeof sub !== 'object') {
-    return { ok: false, error: '无效的推送订阅对象' };
+    return { ok: false, error: '無效的推播訂閱物件' };
   }
   const endpoint = String(sub.endpoint || '').trim();
   if (!endpoint || endpoint.length > 2048) {
-    return { ok: false, error: '订阅 endpoint 缺失或过长' };
+    return { ok: false, error: '訂閱 endpoint 缺失或過長' };
   }
   let parsed;
   try {
     parsed = new URL(endpoint);
   } catch {
-    return { ok: false, error: '订阅 endpoint 不是合法 URL' };
+    return { ok: false, error: '訂閱 endpoint 不是合法 URL' };
   }
   if (parsed.protocol !== 'https:') {
-    return { ok: false, error: 'Web Push 订阅 endpoint 必须为 https:// 地址' };
+    return { ok: false, error: 'Web Push 訂閱 endpoint 必須為 https:// 位址' };
   }
   if (parsed.port && parsed.port !== '443') {
-    return { ok: false, error: 'Web Push 订阅 endpoint 仅允许标准 443 HTTPS 端口' };
+    return { ok: false, error: 'Web Push 訂閱 endpoint 僅允許標準 443 HTTPS 連接埠' };
   }
   if (parsed.username || parsed.password || isBlockedPushHost(parsed.hostname)) {
-    return { ok: false, error: '订阅 endpoint 主机不受允许' };
+    return { ok: false, error: '訂閱 endpoint 主機不受允許' };
   }
   const p256dhRaw = String(sub.keys?.p256dh || '').trim();
   const authRaw = String(sub.keys?.auth || '').trim();
   const p256dhBuf = b64urlDecode(p256dhRaw);
   const authBuf = b64urlDecode(authRaw);
   if (p256dhBuf.length !== 65 || p256dhBuf[0] !== 0x04) {
-    return { ok: false, error: '订阅 keys.p256dh 必须为 65 字节未压缩 P-256 公钥' };
+    return { ok: false, error: '訂閱 keys.p256dh 必須為 65 位元組未壓縮 P-256 公鑰' };
   }
   try {
     p256ValidationEcdh.computeSecret(p256dhBuf);
   } catch {
-    return { ok: false, error: '订阅 keys.p256dh 不是合法的 P-256 椭圆曲线公钥点' };
+    return { ok: false, error: '訂閱 keys.p256dh 不是合法的 P-256 橢圓曲線公鑰點' };
   }
   if (authBuf.length !== 16) {
-    return { ok: false, error: '订阅 keys.auth 必须为 16 字节密钥' };
+    return { ok: false, error: '訂閱 keys.auth 必須為 16 位元組金鑰' };
   }
   return {
     ok: true,
@@ -390,19 +392,183 @@ function computeCompletedUnreadCount(conversations) {
   return count;
 }
 
+function fnv1aHex(input) {
+  const str = String(input || '');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+function truncateUtf8Safe(text, maxChars = 150, maxUtf8Bytes = 420) {
+  const str = String(text || '').trim();
+  if (!str) return '';
+  const cps = Array.from(str);
+  let sliced = cps.length > maxChars ? cps.slice(0, Math.max(1, maxChars - 1)) : cps;
+  let truncated = cps.length > maxChars;
+  while (sliced.length > 0) {
+    const candidate = sliced.join('') + (truncated ? '…' : '');
+    if (Buffer.byteLength(candidate, 'utf8') <= maxUtf8Bytes) {
+      return candidate;
+    }
+    truncated = true;
+    sliced.pop();
+  }
+  return '';
+}
+
+function sanitizeNotificationPreview(rawText, maxChars = 150, maxUtf8Bytes = 420) {
+  if (rawText === null || rawText === undefined) return '';
+  let s = String(rawText).replace(/\r\n?/g, '\n');
+  if (!s.trim()) return '';
+  s = s.replace(/```[a-zA-Z0-9_+-]*\n?([\s\S]*?)```/g, (_m, inner) => {
+    const body = String(inner || '').trim();
+    return body ? `\n${body}\n` : ' [程式碼片段] ';
+  });
+  s = s.replace(/!\[([^\]]*)\]\([^)]*\)/g, (_m, alt) => (alt ? `[圖片: ${alt}]` : '[圖片]'));
+  s = s.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+  s = s.replace(/`([^`\n]+)`/g, '$1');
+  s = s.replace(/<[^>]+>/g, ' ');
+  s = s
+    .split('\n')
+    .map((line) => line
+      .replace(/^\s*#{1,6}\s+/, '')
+      .replace(/^\s*>\s?/, '')
+      .replace(/^\s*[-*+]\s+(?:\[[ xX]\]\s+)?/, '')
+      .replace(/^\s*\d+\.\s+/, '')
+      .replace(/(\*\*|__|~~)/g, '')
+      .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1$2')
+      .replace(/[ \t]+/g, ' ')
+      .trim())
+    .filter(Boolean)
+    .join('\n');
+  return truncateUtf8Safe(s, maxChars, maxUtf8Bytes);
+}
+
+function resolveNotificationTurnKey(item) {
+  if (!item || typeof item !== 'object') return '';
+  const explicit = String(item.turnSig || '').trim();
+  if (explicit) return /^[a-z0-9_-]{1,20}$/i.test(explicit) ? explicit : fnv1aHex(explicit);
+  const stepCnt = Number(item.stepCount);
+  if (Number.isInteger(stepCnt) && stepCnt > 0) return `s${stepCnt}`;
+  const upd = Number(item.updatedAt);
+  if (Number.isFinite(upd) && upd > 0) return `u${Math.floor(upd)}`;
+  return '';
+}
+
+function formatPushNotificationEvent(item, eventType, options = {}) {
+  const c = item && typeof item === 'object' ? item : {};
+  const showPreview = options.showPreview !== false;
+  const rawTitle = String(c.title || 'Antigravity 對話').replace(/\s+/g, ' ').trim() || 'Antigravity 對話';
+  const titleText = truncateUtf8Safe(rawTitle, 60, 180) || 'Antigravity 對話';
+  const rawProj = String(c.projectName || '').replace(/\s+/g, ' ').trim();
+  const hasRealProj = Boolean(rawProj && rawProj !== '未归属项目' && rawProj !== '未歸屬專案' && rawProj !== '独立对话' && rawProj !== '獨立對話');
+  const projText = hasRealProj ? truncateUtf8Safe(rawProj, 28, 84) : '';
+  const turnKey = resolveNotificationTurnKey(c);
+  const cid = String(c.id || '').trim();
+
+  if (eventType === 'waiting') {
+    const waitPreview = showPreview
+      ? sanitizeNotificationPreview(c.waitingSummary || c.pendingSummary || '', 150, 420)
+      : '';
+    return {
+      title: `需要確認 · ${titleText}`,
+      body: waitPreview || (projText ? `${projText} · 正在等待你的確認或輸入` : '正在等待你的確認或輸入'),
+      tag: turnKey ? `ag-waiting-${cid}-${turnKey}` : `ag-waiting-${cid}`,
+      turnKey
+    };
+  }
+
+  const replyPreview = showPreview
+    ? sanitizeNotificationPreview(c.lastReplyPreview || c.replyPreview || '', 150, 420)
+    : '';
+  return {
+    title: projText ? `${titleText} · ${projText}` : titleText,
+    body: replyPreview || '本輪回覆已完成',
+    tag: turnKey ? `ag-completed-${cid}-${turnKey}` : `ag-completed-${cid}`,
+    turnKey
+  };
+}
+
+function fitPushPayloadToRecordLimit(payloadObj, maxBytes = MAX_SINGLE_RECORD_PLAINTEXT_BYTES) {
+  if (!payloadObj || typeof payloadObj !== 'object') return payloadObj;
+  const copy = { ...payloadObj };
+  if (Buffer.byteLength(JSON.stringify(copy), 'utf8') <= maxBytes) return copy;
+  if (typeof copy.body === 'string' && copy.body.length > 0) {
+    const cps = Array.from(copy.body);
+    let lo = 0;
+    let hi = cps.length;
+    let best = '';
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const candBody = mid === 0 ? '' : (cps.slice(0, mid).join('') + (mid < cps.length ? '…' : ''));
+      const candJson = JSON.stringify({ ...copy, body: candBody });
+      if (Buffer.byteLength(candJson, 'utf8') <= maxBytes) {
+        best = candBody;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    copy.body = best;
+  }
+  if (Buffer.byteLength(JSON.stringify(copy), 'utf8') > maxBytes && typeof copy.title === 'string') {
+    copy.title = truncateUtf8Safe(copy.title, 32, 96);
+  }
+  if (Buffer.byteLength(JSON.stringify(copy), 'utf8') > maxBytes && typeof copy.tag === 'string') {
+    copy.tag = truncateUtf8Safe(copy.tag, 64, 128);
+  }
+  if (Buffer.byteLength(JSON.stringify(copy), 'utf8') > maxBytes && typeof copy.url === 'string') {
+    copy.url = '/';
+  }
+  if (Buffer.byteLength(JSON.stringify(copy), 'utf8') > maxBytes) {
+    const coreKeys = new Set(['type', 'title', 'body', 'tag', 'url', 'ts']);
+    for (const k of Object.keys(copy)) {
+      if (!coreKeys.has(k)) delete copy[k];
+    }
+  }
+  if (Buffer.byteLength(JSON.stringify(copy), 'utf8') > maxBytes) {
+    const minFallback = {
+      type: String(copy.type || 'completed').slice(0, 32),
+      title: 'Antigravity',
+      body: '',
+      url: '/'
+    };
+    if (Buffer.byteLength(JSON.stringify(minFallback), 'utf8') <= maxBytes) {
+      return minFallback;
+    }
+    return { type: 'msg', title: '', body: '', url: '/' };
+  }
+  return copy;
+}
+
 function sanitizePushPrefs(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   return {
     enabled: src.enabled !== false,
     notifyCompleted: src.notifyCompleted !== false,
-    notifyWaiting: src.notifyWaiting !== false
+    notifyWaiting: src.notifyWaiting !== false,
+    showPreview: src.showPreview !== false
   };
+}
+
+function resolveDefaultPushStateDir() {
+  try {
+    const asar = require('./asar-engine');
+    if (asar && typeof asar.getStateDir === 'function') {
+      const d = asar.getStateDir();
+      if (d) return d;
+    }
+  } catch {}
+  return os.tmpdir();
 }
 
 function createWebPushManager(options = {}) {
   const getStateFilePath = typeof options.getStateFilePath === 'function'
     ? options.getStateFilePath
-    : () => path.join(options.stateDir || process.cwd(), 'remote-push-state.json');
+    : () => path.join(options.stateDir || resolveDefaultPushStateDir(), 'remote-push-state.json');
   const customFetchImpl = typeof options.fetchImpl === 'function' ? options.fetchImpl : null;
   const dnsLookup = typeof options.dnsLookup === 'function' ? options.dnsLookup : null;
   const debounceMs = Number.isFinite(options.debounceMs) ? Math.max(0, options.debounceMs) : DEFAULT_DEBOUNCE_MS;
@@ -411,13 +577,14 @@ function createWebPushManager(options = {}) {
   const prevStatusMap = new Map();
   let trackerBootstrapped = false;
   const lastEventSentAt = new Map();
+  const lastTurnKeySent = new Map();
 
   function ensureOwnerOnlyMode(filePath) {
     if (process.platform === 'win32') return;
     fs.chmodSync(filePath, 0o600);
     const mode = fs.statSync(filePath).mode & 0o777;
     if (mode !== 0o600) {
-      throw new Error(`无法将推送密钥状态文件权限收紧至 0600 (当前 0${mode.toString(8)})`);
+      throw new Error(`無法將推播金鑰狀態檔案權限收緊至 0600 (目前 0${mode.toString(8)})`);
     }
   }
 
@@ -478,7 +645,7 @@ function createWebPushManager(options = {}) {
       ensureOwnerOnlyMode(fp);
     } catch (err) {
       try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {}
-      throw new Error(`持久化推送状态失败: ${err?.message || String(err)}`);
+      throw new Error(`持久化推播狀態失敗: ${err?.message || String(err)}`);
     }
   }
 
@@ -516,11 +683,11 @@ function createWebPushManager(options = {}) {
         persistState(st);
       } catch (err) {
         st.subscriptions = prevSubs;
-        return { ok: false, statusCode: 500, error: err?.message || '保存订阅失败' };
+        return { ok: false, statusCode: 500, error: err?.message || '儲存訂閱失敗' };
       }
       return { ok: true, subscriptionCount: st.subscriptions.length };
     } catch (err) {
-      return { ok: false, statusCode: 500, error: err?.message || '加载推送状态失败' };
+      return { ok: false, statusCode: 500, error: err?.message || '載入推播狀態失敗' };
     }
   }
 
@@ -536,12 +703,12 @@ function createWebPushManager(options = {}) {
           persistState(st);
         } catch (err) {
           st.subscriptions = prevSubs;
-          return { ok: false, statusCode: 500, error: err?.message || '移除订阅失败' };
+          return { ok: false, statusCode: 500, error: err?.message || '移除訂閱失敗' };
         }
       }
       return { ok: true, removed: before - st.subscriptions.length, subscriptionCount: st.subscriptions.length };
     } catch (err) {
-      return { ok: false, statusCode: 500, error: err?.message || '加载推送状态失败' };
+      return { ok: false, statusCode: 500, error: err?.message || '載入推播狀態失敗' };
     }
   }
 
@@ -554,11 +721,11 @@ function createWebPushManager(options = {}) {
         persistState(st);
       } catch (err) {
         st.prefs = prevPrefs;
-        return { ok: false, statusCode: 500, error: err?.message || '保存推送偏好失败' };
+        return { ok: false, statusCode: 500, error: err?.message || '儲存推播偏好失敗' };
       }
       return { ok: true, prefs: { ...st.prefs } };
     } catch (err) {
-      return { ok: false, statusCode: 500, error: err?.message || '加载推送状态失败' };
+      return { ok: false, statusCode: 500, error: err?.message || '載入推播狀態失敗' };
     }
   }
 
@@ -613,7 +780,7 @@ function createWebPushManager(options = {}) {
       });
       const status = Number(resp?.status || 0);
       if (status >= 300 && status < 400) {
-        return { ok: false, status, expired: false, error: `Web Push 拒绝重定向响应 (HTTP ${status})` };
+        return { ok: false, status, expired: false, error: `Web Push 拒絕重新導向回應 (HTTP ${status})` };
       }
       const ok = Boolean((status >= 200 && status < 300) || (status === 0 && resp?.ok));
       const expired = status === 404 || status === 410;
@@ -649,7 +816,25 @@ function createWebPushManager(options = {}) {
     return { ok: sent > 0 || failed === 0, sent, failed, expiredRemoved: expiredSet.size, results };
   }
 
-  function observeCatalogItems(items, nowMs = Date.now()) {
+  function peekPendingTransitions(items) {
+    if (!trackerBootstrapped || !Array.isArray(items)) return [];
+    const pending = [];
+    for (const c of items) {
+      if (!c || !c.id) continue;
+      const prev = prevStatusMap.get(c.id);
+      if (!prev) continue;
+      const nextStatus = c.status || 'unknown';
+      const nextUpdatedAt = Number(c.updatedAt) || 0;
+      if (prev.status === 'running' && nextStatus === 'idle' && (c.completedUnread || nextUpdatedAt > prev.updatedAt)) {
+        pending.push({ id: c.id, type: 'completed' });
+      } else if (prev.status !== 'waiting' && nextStatus === 'waiting') {
+        pending.push({ id: c.id, type: 'waiting' });
+      }
+    }
+    return pending;
+  }
+
+  function observeCatalogItems(items, nowMs = Date.now(), callOpts = {}) {
     const list = Array.isArray(items) ? items : [];
     const completedUnreadCount = computeCompletedUnreadCount(list);
     const events = [];
@@ -665,6 +850,7 @@ function createWebPushManager(options = {}) {
 
     const st = loadState();
     const activeIds = new Set();
+    const skipPrune = Boolean(callOpts?.skipMissingPrune || options.skipMissingPrune);
     for (const c of list) {
       if (!c || !c.id) continue;
       activeIds.add(c.id);
@@ -685,34 +871,71 @@ function createWebPushManager(options = {}) {
       if (eventType === 'completed' && !st.prefs.notifyCompleted) continue;
       if (eventType === 'waiting' && !st.prefs.notifyWaiting) continue;
 
+      const formatted = formatPushNotificationEvent(c, eventType, { showPreview: st.prefs.showPreview !== false });
       const dedupKey = `${eventType}:${c.id}`;
-      const lastAt = lastEventSentAt.get(dedupKey);
+      const updAlias = nextUpdatedAt > 0 ? `u${Math.floor(nextUpdatedAt)}` : '';
+      const hasExplicitTurn = Boolean(String(c.turnSig || '').trim() || (Number.isInteger(Number(c.stepCount)) && Number(c.stepCount) > 0));
+      let sentSet = lastTurnKeySent.get(dedupKey);
+      if (formatted.turnKey && sentSet) {
+        if (sentSet.has(formatted.turnKey)) continue;
+        if (updAlias && formatted.turnKey !== updAlias && sentSet.has(`unstepped:${updAlias}`)) {
+          sentSet.add(formatted.turnKey);
+          continue;
+        }
+        if (updAlias && formatted.turnKey === updAlias && sentSet.has(`stepped:${updAlias}`)) {
+          sentSet.add(formatted.turnKey);
+          continue;
+        }
+      }
+      const debounceKey = (hasExplicitTurn && formatted.turnKey) ? `${dedupKey}:${formatted.turnKey}` : dedupKey;
+      const lastAt = lastEventSentAt.get(debounceKey);
       if (debounceMs > 0 && lastAt !== undefined && (nowMs - lastAt) < debounceMs) continue;
-      lastEventSentAt.set(dedupKey, nowMs);
+      lastEventSentAt.set(debounceKey, nowMs);
+      if (formatted.turnKey) {
+        if (!sentSet) {
+          sentSet = new Set();
+          lastTurnKeySent.set(dedupKey, sentSet);
+        }
+        sentSet.add(formatted.turnKey);
+        if (updAlias) {
+          sentSet.add(formatted.turnKey === updAlias ? `unstepped:${updAlias}` : `stepped:${updAlias}`);
+        }
+        while (sentSet.size > 32) {
+          const oldestKey = sentSet.values().next().value;
+          if (oldestKey === undefined) break;
+          sentSet.delete(oldestKey);
+        }
+      }
 
-      const titleText = String(c.title || 'Antigravity 对话').slice(0, 60);
-      const projText = String(c.projectName || '').trim();
-      events.push({
+      events.push(fitPushPayloadToRecordLimit({
         type: eventType,
         conversationId: c.id,
-        title: eventType === 'waiting' ? '需要你的确认' : '对话已完成',
-        body: eventType === 'waiting'
-          ? `${titleText}${projText ? ` (${projText})` : ''} 正在等待确认或审批`
-          : `${titleText}${projText ? ` · ${projText}` : ''}`,
+        title: formatted.title,
+        body: formatted.body,
         ...options.formatCatalogNotification?.(c, eventType),
-        tag: `ag-${eventType}-${c.id}`,
+        tag: formatted.tag,
         url: `/?conversationId=${encodeURIComponent(c.id)}`,
         completedUnreadCount,
         ts: nowMs
-      });
+      }));
     }
 
-    for (const id of prevStatusMap.keys()) {
-      if (!activeIds.has(id)) {
-        prevStatusMap.delete(id);
-        lastEventSentAt.delete(`completed:${id}`);
-        lastEventSentAt.delete(`waiting:${id}`);
+    if (!skipPrune) {
+      for (const id of prevStatusMap.keys()) {
+        if (!activeIds.has(id)) {
+          prevStatusMap.delete(id);
+        }
       }
+    }
+    while (lastTurnKeySent.size > 500) {
+      const oldestDedupKey = lastTurnKeySent.keys().next().value;
+      if (oldestDedupKey === undefined) break;
+      lastTurnKeySent.delete(oldestDedupKey);
+    }
+    while (lastEventSentAt.size > 1000) {
+      const oldestDebounceKey = lastEventSentAt.keys().next().value;
+      if (oldestDebounceKey === undefined) break;
+      lastEventSentAt.delete(oldestDebounceKey);
     }
 
     if (events.length > 0 && st.subscriptions.length > 0 && !options.disableAutoBroadcast) {
@@ -729,12 +952,14 @@ function createWebPushManager(options = {}) {
     removeSubscription,
     updatePrefs,
     broadcast,
+    peekPendingTransitions,
     observeCatalogItems,
     resetForTest() {
       cachedState = null;
       prevStatusMap.clear();
       trackerBootstrapped = false;
       lastEventSentAt.clear();
+      lastTurnKeySent.clear();
     }
   };
 }
@@ -858,6 +1083,11 @@ module.exports = {
   encryptWebPushPayload,
   decryptWebPushPayloadForTest,
   computeCompletedUnreadCount,
+  sanitizeNotificationPreview,
+  resolveNotificationTurnKey,
+  formatPushNotificationEvent,
+  fitPushPayloadToRecordLimit,
+  sanitizePushPrefs,
   createWebPushManager,
   buildPwaIconPng
 };

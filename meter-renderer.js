@@ -721,7 +721,18 @@
     }
 
     /* 用户自定义功能显示开关 */
+    :host([data-layout="ring-only"][data-hide-context-ring="true"]) #badge-settings{
+      display:inline-flex!important;
+    }
     :host([data-hide-context="true"]) #badge,
+    :host([data-hide-context-ring="true"]) #badge,
+    :host([data-hide-inline-speed="true"]) #badge-speed,
+    :host([data-hide-inline-speed="true"]) #overflow-speed-btn,
+    :host([data-hide-api-cost="true"]) #round-cost-bar,
+    :host([data-hide-api-cost="true"]) #tok-view-cost,
+    :host([data-hide-api-cost="true"]) .t-card-cost,
+    :host([data-hide-api-cost="true"]) .heat-sum-item[data-cost-metric="true"],
+    :host([data-hide-api-cost="true"]) .heat-cost-disclaimer,
     :host([data-hide-tokens="true"]) #badge-tokens,
     :host([data-hide-tokens="true"]) #overflow-tokens-btn,
     :host([data-hide-cli="true"]) #badge-cli,
@@ -2260,9 +2271,10 @@
     }
     .settings-tab-btn.active{
       background:var(--ag-accent-bg,rgba(167,139,250,0.14));
-      border-color:var(--ag-accent-border,rgba(167,139,250,0.34));
+      border-color:transparent;
       color:var(--ag-custom-token-accent,var(--ag-token-accent-default,#a78bfa));
       font-weight:600;
+      box-shadow:inset 0 -2px 0 var(--ag-custom-token-accent,var(--ag-token-accent-default,#a78bfa));
     }
     .settings-body{
       display:flex;
@@ -4228,19 +4240,19 @@
             <span class="heat-sum-label">区间合计:</span>
             <span id="h-sum-tokens" class="heat-sum-val">-- Tokens</span>
           </div>
-          <div class="heat-sum-item">
+          <div class="heat-sum-item" data-cost-metric="true">
             <span class="heat-sum-label">预估费用:</span>
             <span id="h-sum-cost" class="heat-sum-val">≈ $0.00 (¥0.00)</span>
           </div>
-          <div class="heat-sum-item">
+          <div class="heat-sum-item" data-cost-metric="true">
             <span class="heat-sum-label">折合每天:</span>
             <span id="h-sum-daily-avg" class="heat-sum-val">$0.00</span>
           </div>
-          <div class="heat-sum-item">
+          <div class="heat-sum-item" data-cost-metric="true">
             <span class="heat-sum-label">活跃日均:</span>
             <span id="h-sum-active-avg" class="heat-sum-val">$0.00 (0天)</span>
           </div>
-          <div id="h-sum-sub-ratio-wrap" class="heat-sum-item" style="display:none">
+          <div id="h-sum-sub-ratio-wrap" class="heat-sum-item" data-cost-metric="true" style="display:none">
             <span class="heat-sum-label">订阅性价比:</span>
             <span id="h-sum-sub-ratio" class="heat-sum-val" style="color:var(--ag-custom-token-accent,var(--ag-token-accent-default,#a78bfa))">--</span>
           </div>
@@ -4587,6 +4599,41 @@
           </div>
         </div>
 
+        <div id="settings-card-context-display" class="settings-card-box">
+          <div class="settings-card-hdr">
+            <span class="settings-card-title">上下文与指标精简显示</span>
+            <button id="btn-reset-context-display" class="switch-pill-btn" type="button" title="恢复上下文显示与指标默认设置">恢复默认</button>
+          </div>
+          <div class="settings-card-desc">默认同时保留右上角进度环、顶栏推理速度、输入框底部脉冲胶囊与 API 参考估算费用；需要极简界面时，可随时切换仅顶栏显示或按需隐藏。</div>
+          <div class="settings-pref-list">
+            <div class="settings-pref-row">
+              <div class="settings-pref-meta">
+                <span class="settings-pref-name">上下文显示位置</span>
+                <span class="settings-pref-desc">切至「右上角顶栏」时底部胶囊平时自动收起，仅在满 240K 或缓存失效时浮现预警与一键 /compact 入口</span>
+              </div>
+              <div class="source-switch-bar" role="group" aria-label="上下文显示位置">
+                <button id="set-ctx-pos-topbar" class="switch-pill-btn" type="button" data-ctx-pos="topbar">右上角顶栏</button>
+                <button id="set-ctx-pos-footer" class="switch-pill-btn" type="button" data-ctx-pos="footer">输入框底部胶囊</button>
+                <button id="set-ctx-pos-both" class="switch-pill-btn active" type="button" data-ctx-pos="both">同时显示（默认）</button>
+              </div>
+            </div>
+            <label class="settings-pref-row settings-pref-check">
+              <div class="settings-pref-meta">
+                <span class="settings-pref-name">顶栏常驻显示流式生成速度 (tok/s)</span>
+                <span class="settings-pref-desc">关闭时隐藏顶栏内联 tok/s 徽章，点击上下文圆环仍可在详情面板查看完整输出速度与首字延迟</span>
+              </div>
+              <input id="set-show-topbar-speed" type="checkbox" class="settings-checkbox" checked />
+            </label>
+            <label class="settings-pref-row settings-pref-check">
+              <div class="settings-pref-meta">
+                <span class="settings-pref-name">详情面板显示 API 参考估算费用 ($)</span>
+                <span class="settings-pref-desc">在桌面端与手机远程详情面板中显示按公开 API 单价折算的参考金额（非订阅实付），关闭可隐藏全部估算金额</span>
+              </div>
+              <input id="set-show-api-ref-cost" type="checkbox" class="settings-checkbox" checked />
+            </label>
+          </div>
+        </div>
+
         <div id="settings-card-features" class="settings-card-box">
           <div class="settings-card-hdr">
             <span class="settings-card-title">桌面功能显示开关</span>
@@ -4798,7 +4845,7 @@
             </label>
             <label class="settings-feature-item">
               <span class="settings-feature-name">AI 思考过程折叠区</span>
-              <input id="set-remote-thinking" type="checkbox" class="settings-checkbox" checked />
+              <input id="set-remote-thinking" type="checkbox" class="settings-checkbox" />
             </label>
             <label class="settings-feature-item">
               <span class="settings-feature-name">底部快捷操作与下一步建议</span>
@@ -4891,6 +4938,27 @@
               </div>
               <input id="set-long-fold" type="checkbox" class="settings-checkbox" checked />
             </label>
+            <label class="settings-pref-row settings-pref-check">
+              <div class="settings-pref-meta">
+                <span class="settings-pref-name">历史对话全文搜索</span>
+                <span class="settings-pref-desc">在软件搜索框下方同步检索历史正文、代码与命令，点击直达对应轮次（支持 ⌘/Ctrl+Shift+F 独立唤起）</span>
+              </div>
+              <input id="set-transcript-search" type="checkbox" class="settings-checkbox" checked />
+            </label>
+            <label class="settings-pref-row settings-pref-check">
+              <div class="settings-pref-meta">
+                <span class="settings-pref-name">消息原地编辑重发</span>
+                <span class="settings-pref-desc">在已发消息下方显示编辑按钮；修改后重发会撤回此条之后的全部对话记录并重新生成（默认保留本地代码改动）</span>
+              </div>
+              <input id="set-inline-message-edit" type="checkbox" class="settings-checkbox" checked />
+            </label>
+            <label class="settings-pref-row settings-pref-check">
+              <div class="settings-pref-meta">
+                <span class="settings-pref-name">每轮回复底部用量条</span>
+                <span class="settings-pref-desc">在每条已完成回复下方显示一行精简统计（模型、缓存命中率、Token 与可选参考费用），悬停可看明细</span>
+              </div>
+              <input id="set-turn-footer-stats" type="checkbox" class="settings-checkbox" />
+            </label>
           </div>
         </div>
       </div>
@@ -4931,16 +4999,21 @@
               <div class="settings-select-wrap">
                 <select id="set-cli-model-select" class="settings-select" aria-label="CLI 默认启动模型">
                   <option value="">不指定 · 跟随 CLI 默认设置</option>
+                  <option value="gemini-4-neon-xhigh">Gemini 4 Neon (Extra High)</option>
+                  <option value="gemini-4-neon-high">Gemini 4 Neon (High)</option>
+                  <option value="gemini-4-neon-medium">Gemini 4 Neon (Medium)</option>
+                  <option value="gemini-4-neon-low">Gemini 4 Neon (Low)</option>
                   <option value="gemini-4-carbon-high">Gemini 4 Carbon (High)</option>
                   <option value="gemini-4-carbon-medium">Gemini 4 Carbon (Medium)</option>
                   <option value="gemini-4-carbon-low">Gemini 4 Carbon (Low)</option>
                   <option value="gemini-4-argon-high">Gemini 4 Argon (High)</option>
                   <option value="gemini-4-argon-medium">Gemini 4 Argon (Medium)</option>
                   <option value="gemini-4-argon-low">Gemini 4 Argon (Low)</option>
-                  <option value="gemini-4-hydrogen-xhigh">Gemini 4 Hydrogen (XHigh)</option>
+                  <option value="gemini-4-hydrogen-xhigh">Gemini 4 Hydrogen (Extra High)</option>
                   <option value="gemini-4-hydrogen-high">Gemini 4 Hydrogen (High)</option>
                   <option value="gemini-4-hydrogen-medium">Gemini 4 Hydrogen (Medium)</option>
                   <option value="gemini-4-hydrogen-low">Gemini 4 Hydrogen (Low)</option>
+                  <option value="gemini-pro-orchestrator-neon">Orchestrator (Neon)</option>
                   <option value="gemini-pro-orchestrator">Orchestrator (Carbon)</option>
                   <option value="gemini-pro-orchestrator-argon">Orchestrator (Argon)</option>
                   <option value="gemini-3.8-flash-high">Gemini 3.8 Flash (High)</option>
@@ -5062,8 +5135,8 @@
   const range = value => value ? `≈ ${short(value.low)}–${short(value.high)}` : '—';
   const token = value => value == null ? '未提供' : `${fmt(value)} tokens`;
   const state = {
-    route: null, count: 0, scanGeneratorCount: -1, latest: null, requestAt: 0, requestError: '',
-    requestBusy: false, requestNext: 0, scanBusy: false, scanNext: 0,
+    route: null, count: 0, scanGeneratorCount: -1, latest: null, requestAt: 0, lastPollOkAt: 0, lastTailCpCheckAt: 0, requestError: '',
+    requestBusy: false, requestNext: 0, scanBusy: false, scanSilent: false, scanNext: 0,
     scanError: '', scan: null, generation: 0, controllers: new Set(),
     disposed: false, layoutMode: 'wide', tooltipOpen: false,
     reportedFinalCallIds: new Set(), reportedFinalCallOutputs: new Map()
@@ -7001,6 +7074,8 @@
   function withStepError(value, metadata) {
     const error = state.scan?.session?.currentError;
     if (!error || value?.error) return value;
+    if (value?.compressionDetected && typeof value?.lastCheckpointStepIdx === 'number' && value.lastCheckpointStepIdx >= error.index) return value;
+    if (typeof value?.exactUsageStepIndex === 'number' && value.exactUsageStepIndex > error.index) return value;
     const lastStep = Math.max(-1, ...(metadata?.stepIndices || []), metadata?.chatModel?.chatStartMetadata?.startStepIndex ?? -1);
     if (lastStep > error.index) return value;
     const failure = summarize({ chatModel: { retryInfos: [{ error: error.text }] } }, {
@@ -7861,7 +7936,7 @@ function closeAllDropdowns(exceptWrap = null) {
     const hasIpc = typeof window !== 'undefined' && typeof window.contextMeterAPI?.saveSettings === 'function';
     const hasLive = typeof window !== 'undefined' && Boolean(window.__AGContextMeterLive?.port);
     if (!hasIpc && !hasLive) {
-      showPlanSaveFeedback(false, '未连接持久化服务，无法保存');
+      showPlanSaveFeedback(false, '未连接本地服务，暂时无法保存设置');
       return { ok: false, error: 'NO_HOST_BRIDGE' };
     }
 
@@ -7877,7 +7952,7 @@ function closeAllDropdowns(exceptWrap = null) {
           body: JSON.stringify({ ...payload, email, saveSeq: thisSeq })
         });
         if (!resp.ok) {
-          showPlanSaveFeedback(false, `HTTP ${resp.status}`);
+          showPlanSaveFeedback(false, '保存设置失败，请稍后重试');
           return { ok: false, error: `HTTP ${resp.status}` };
         }
         res = await resp.json().catch(() => null);
@@ -7922,7 +7997,7 @@ function closeAllDropdowns(exceptWrap = null) {
       return res;
     } catch (err) {
       if (thisSeq >= currentSaveSeq) {
-        showPlanSaveFeedback(false, err?.message || '持久化异常');
+        showPlanSaveFeedback(false, '保存设置时发生异常，请稍后重试');
       }
       return { ok: false, error: err?.message || '持久化异常' };
     }
@@ -10740,6 +10815,10 @@ function closeAllDropdowns(exceptWrap = null) {
 
     ANTIGRAVITY_TOKEN_DATA.rawPayload = payload;
     ANTIGRAVITY_TOKEN_DATA.costEstimateByDay = payload.costEstimateByDay || null;
+    if (payload.revision) ANTIGRAVITY_TOKEN_DATA.revision = String(payload.revision);
+    if (payload.accountKey !== undefined) {
+      ANTIGRAVITY_TOKEN_DATA.accountKey = payload.accountKey ? String(payload.accountKey) : '';
+    }
 
     const core = typeof __AGContextMeterCore !== 'undefined' ? __AGContextMeterCore : null;
     const todayStr = formatLocalYmd(new Date());
@@ -10979,7 +11058,7 @@ function closeAllDropdowns(exceptWrap = null) {
         }
       }
       if (changed || hasFinalCall) {
-        void syncTokenHistoryFromHost(false);
+        schedulePostRecordHistorySync();
       }
     } catch (err) {
       console.warn('Context Meter: 调用入账发生异常', err);
@@ -11057,8 +11136,25 @@ function closeAllDropdowns(exceptWrap = null) {
 
   let historySyncBusy = false;
   let pendingHistoryForce = false;
+  let postRecordHistorySyncTimer = null;
+  let lastPostRecordHistorySyncAt = 0;
+  function schedulePostRecordHistorySync() {
+    if (state.disposed || postRecordHistorySyncTimer) return;
+    const elapsed = Date.now() - lastPostRecordHistorySyncAt;
+    const delayMs = elapsed >= 15000 ? 800 : Math.max(800, 15000 - elapsed);
+    postRecordHistorySyncTimer = setTimeout(() => {
+      postRecordHistorySyncTimer = null;
+      if (state.disposed) return;
+      lastPostRecordHistorySyncAt = Date.now();
+      void syncTokenHistoryFromHost(false);
+    }, delayMs);
+  }
   async function syncTokenHistoryFromHost(force = false) {
     if (state.disposed) return;
+    if (force && postRecordHistorySyncTimer) {
+      clearTimeout(postRecordHistorySyncTimer);
+      postRecordHistorySyncTimer = null;
+    }
     if (historySyncBusy) {
       if (force) {
         pendingHistoryForce = true;
@@ -11081,10 +11177,18 @@ function closeAllDropdowns(exceptWrap = null) {
         }
       } else if (typeof window !== 'undefined' && window.__AGContextMeterLive?.port) {
         const live = window.__AGContextMeterLive;
+        const cachedRev = ANTIGRAVITY_TOKEN_DATA?.revision || ANTIGRAVITY_TOKEN_DATA?.rawPayload?.revision || window.__AGContextMeterHistory?.revision || '';
+        const cachedAccKey = ANTIGRAVITY_TOKEN_DATA?.accountKey ?? ANTIGRAVITY_TOKEN_DATA?.rawPayload?.accountKey ?? window.__AGContextMeterHistory?.accountKey ?? '';
+        const knownRevision = (!force && cachedRev) ? String(cachedRev) : '';
+        const knownAccountKey = (!force && cachedAccKey) ? String(cachedAccKey) : '';
         const r = await fetch(`http://127.0.0.1:${live.port}/token-history`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-AG-Context-Token': live.token },
-          body: JSON.stringify({ force: Boolean(force) })
+          body: JSON.stringify({
+            force: Boolean(force),
+            ...(knownRevision ? { knownRevision } : {}),
+            ...(knownAccountKey ? { knownAccountKey } : {})
+          })
         });
         if (r.ok) {
           const j = await r.json();
@@ -11360,7 +11464,13 @@ function closeAllDropdowns(exceptWrap = null) {
     }
   });
 
-function positionHeatPopover(anchorX, anchorY) {
+function shouldShowApiRefCost() {
+    return typeof host !== 'undefined' && host?.getAttribute
+      ? host.getAttribute('data-hide-api-cost') !== 'true'
+      : true;
+  }
+
+  function positionHeatPopover(anchorX, anchorY) {
     if (!heatPop) return;
     const vw = (typeof window !== 'undefined' && window.innerWidth) || 1280;
     const vh = (typeof window !== 'undefined' && window.innerHeight) || 800;
@@ -11426,8 +11536,11 @@ function positionHeatPopover(anchorX, anchorY) {
         const showPop = () => {
           const d = item.date;
           heatPopDate.textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日${item.isToday ? '（今日）' : (item.key === win.firstStr ? '（首次使用）' : '')}`;
-          const costInfo = getDailyModelCost(item.rec, item.key, activeCostModel, { mode: activeCostMode });
-          const costStr = costInfo.costUSD > 0 ? ` · ${formatIdentifiedCost(costInfo, 0)}` : (costInfo.unpricedTokens || costInfo.missingPricing ? ' · 未计价' : '');
+          let costStr = '';
+          if (shouldShowApiRefCost()) {
+            const costInfo = getDailyModelCost(item.rec, item.key, activeCostModel, { mode: activeCostMode });
+            costStr = costInfo.costUSD > 0 ? ` · ${formatIdentifiedCost(costInfo, 0)}` : (costInfo.unpricedTokens || costInfo.missingPricing ? ' · 未计价' : '');
+          }
           heatPopVal.textContent = item.tokens > 0 ? `${fmtYi(item.tokens)} Tokens${costStr}` : (item.isFuture ? '未来日期（待产生记录）' : '0 Tokens');
           if (item.rec) {
             heatPopDet.innerHTML = `
@@ -11503,16 +11616,22 @@ function positionHeatPopover(anchorX, anchorY) {
       col.appendChild(fill);
 
       const showPop = () => {
-        const weekDates = [];
-        for (let r = 0; r < 7; r++) weekDates.push(formatLocalYmd(addDays(w.sDate, r)));
-        const costAgg = calculateIntervalCost(ANTIGRAVITY_TOKEN_DATA.dailyMap, weekDates, activeCostModel, {
-          mode: activeCostMode,
-          todayStr: formatLocalYmd(win.today)
-        });
-        const costStr = costAgg.totalCostUSD > 0 ? ` · ${formatIdentifiedCost(costAgg, costAgg.totalTokens)}` : (costAgg.totalTokens ? ' · 未计价' : '');
+        const showCost = shouldShowApiRefCost();
+        let costStr = '';
+        let detHtml = '<span>周累计</span>';
+        if (showCost) {
+          const weekDates = [];
+          for (let r = 0; r < 7; r++) weekDates.push(formatLocalYmd(addDays(w.sDate, r)));
+          const costAgg = calculateIntervalCost(ANTIGRAVITY_TOKEN_DATA.dailyMap, weekDates, activeCostModel, {
+            mode: activeCostMode,
+            todayStr: formatLocalYmd(win.today)
+          });
+          costStr = costAgg.totalCostUSD > 0 ? ` · ${formatIdentifiedCost(costAgg, costAgg.totalTokens)}` : (costAgg.totalTokens ? ' · 未计价' : '');
+          detHtml = `<span>每周总量 (折合日均 $${costAgg.totalTokens && !costAgg.pricedCount ? '--' : costAgg.dailyAverageUSD.toFixed(2)})</span>`;
+        }
         heatPopDate.textContent = `${w.sDate.getFullYear()}.${w.sDate.getMonth() + 1}.${w.sDate.getDate()} - ${w.eDate.getMonth() + 1}.${w.eDate.getDate()}`;
         heatPopVal.textContent = w.sum > 0 ? `${fmtYi(w.sum)} Tokens${costStr}` : '0 Tokens';
-        heatPopDet.innerHTML = `<span>每周总量 (折合日均 $${costAgg.totalTokens && !costAgg.pricedCount ? '--' : costAgg.dailyAverageUSD.toFixed(2)})</span>`;
+        heatPopDet.innerHTML = detHtml;
         heatPopDet.style.display = 'block';
         const r = col.getBoundingClientRect();
         positionHeatPopover(r.left + r.width / 2, r.top - 6);
@@ -11611,18 +11730,24 @@ function positionHeatPopover(anchorX, anchorY) {
       const mouseX = e.clientX - r.left;
       const idx = points.length === 1 ? 0 : Math.min(points.length - 1, Math.max(0, Math.round(mouseX / step)));
       const pt = points[idx];
-      const cumDates = [];
-      for (const k of Object.keys(map)) {
-        if (k <= pt.key) cumDates.push(k);
+      const showCost = shouldShowApiRefCost();
+      let costStr = '';
+      let detHtml = '<span>截至当日累计</span>';
+      if (showCost) {
+        const cumDates = [];
+        for (const k of Object.keys(map)) {
+          if (k <= pt.key) cumDates.push(k);
+        }
+        const costAgg = calculateIntervalCost(map, cumDates, activeCostModel, {
+          mode: activeCostMode,
+          todayStr: formatLocalYmd(win.today)
+        });
+        costStr = costAgg.totalCostUSD > 0 ? ` · ${formatIdentifiedCost(costAgg, costAgg.totalTokens)}` : (costAgg.totalTokens ? ' · 未计价' : '');
+        detHtml = `<span>截至当日累计 (折合日均 $${costAgg.totalTokens && !costAgg.pricedCount ? '--' : costAgg.dailyAverageUSD.toFixed(2)})</span>`;
       }
-      const costAgg = calculateIntervalCost(map, cumDates, activeCostModel, {
-        mode: activeCostMode,
-        todayStr: formatLocalYmd(win.today)
-      });
-      const costStr = costAgg.totalCostUSD > 0 ? ` · ${formatIdentifiedCost(costAgg, costAgg.totalTokens)}` : (costAgg.totalTokens ? ' · 未计价' : '');
-      heatPopDate.textContent = `${pt.date.getFullYear()}年${pt.date.getMonth() + 1}月${pt.date.getDate()}日 (截至当日总量)`;
+      heatPopDate.textContent = `${pt.date.getFullYear()}年${pt.date.getMonth() + 1}月${pt.date.getDate()}日 (截至当日累计)`;
       heatPopVal.textContent = `${fmtYi(pt.val)} Tokens${costStr}`;
-      heatPopDet.innerHTML = `<span>截至当日总量 (折合日均 $${costAgg.totalTokens && !costAgg.pricedCount ? '--' : costAgg.dailyAverageUSD.toFixed(2)})</span>`;
+      heatPopDet.innerHTML = detHtml;
       heatPopDet.style.display = 'block';
       positionHeatPopover(e.clientX, r.top + (height - (pt.val / max) * (height - 12)) - 6);
     };
@@ -11749,8 +11874,11 @@ function positionHeatPopover(anchorX, anchorY) {
       }
 
       const showPop = () => {
-        const costInfo = getDailyModelCost(rec, k, activeCostModel, { mode: activeCostMode });
-        const costStr = costInfo.costUSD > 0 ? ` · ${formatIdentifiedCost(costInfo, 0)}` : (costInfo.unpricedTokens || costInfo.missingPricing ? ' · 未计价' : '');
+        let costStr = '';
+        if (shouldShowApiRefCost()) {
+          const costInfo = getDailyModelCost(rec, k, activeCostModel, { mode: activeCostMode });
+          costStr = costInfo.costUSD > 0 ? ` · ${formatIdentifiedCost(costInfo, 0)}` : (costInfo.unpricedTokens || costInfo.missingPricing ? ' · 未计价' : '');
+        }
         heatPopDate.textContent = `${targetYear}年${targetMonth + 1}月${day}日${isToday ? '（今日）' : ''}`;
         heatPopVal.textContent = tokens > 0 ? `${fmtYi(tokens)} Tokens${costStr}` : (isFuture ? '未来日期（待产生记录）' : '0 Tokens');
         if (rec) {
@@ -11918,14 +12046,21 @@ function positionHeatPopover(anchorX, anchorY) {
       g.appendChild(text);
 
       const showPop = () => {
-        const costAgg = calculateIntervalCost(ANTIGRAVITY_TOKEN_DATA.dailyMap, item.dates, activeCostModel, {
-          mode: activeCostMode,
-          todayStr: formatLocalYmd(win.today)
-        });
-        const costStr = costAgg.totalCostUSD > 0 ? ` · ${formatIdentifiedCost(costAgg, costAgg.totalTokens)}` : (costAgg.totalTokens ? ' · 未计价' : '');
+        const showCost = shouldShowApiRefCost();
+        const activeDays = item.dates.reduce((cnt, dk) => cnt + (ANTIGRAVITY_TOKEN_DATA.dailyMap[dk]?.total > 0 ? 1 : 0), 0);
+        let costStr = '';
+        let detHtml = `<span>月累计 (活跃 ${activeDays} 天)</span>`;
+        if (showCost) {
+          const costAgg = calculateIntervalCost(ANTIGRAVITY_TOKEN_DATA.dailyMap, item.dates, activeCostModel, {
+            mode: activeCostMode,
+            todayStr: formatLocalYmd(win.today)
+          });
+          costStr = costAgg.totalCostUSD > 0 ? ` · ${formatIdentifiedCost(costAgg, costAgg.totalTokens)}` : (costAgg.totalTokens ? ' · 未计价' : '');
+          detHtml = `<span>月累计 · 折合日均 $${costAgg.totalTokens && !costAgg.pricedCount ? '--' : costAgg.dailyAverageUSD.toFixed(2)} (活跃 ${costAgg.activeDays} 天)</span>`;
+        }
         heatPopDate.textContent = `${targetYear}年${item.monthName}${item.isCurrent ? '（进行中）' : (item.monthIndex === peakMonthIndex ? '（年度峰值）' : '')}`;
         heatPopVal.textContent = item.tokens > 0 ? `${fmtYi(item.tokens)} Tokens${costStr}` : (item.isFuture ? '未来月份（尚未产生用量）' : '0 Tokens');
-        heatPopDet.innerHTML = `<span>每月总量 · 折合日均 $${costAgg.totalTokens && !costAgg.pricedCount ? '--' : costAgg.dailyAverageUSD.toFixed(2)} (活跃 ${costAgg.activeDays} 天)</span>`;
+        heatPopDet.innerHTML = detHtml;
         heatPopDet.style.display = 'block';
 
         const r = g.getBoundingClientRect ? g.getBoundingClientRect() : { left: cx, top: cy, width: radius * 2 };
@@ -12229,7 +12364,7 @@ function positionHeatPopover(anchorX, anchorY) {
       if (waitSvgWrap) waitSvgWrap.hidden = true;
       speedAmount.textContent = isCompact ? `${sp.tps}` : `${sp.tps} tok/s`;
       if (overflowSpeedVal) overflowSpeedVal.textContent = `${sp.tps} tok/s`;
-    } else if (state.requestBusy) {
+    } else if (state.requestBusy && !(state.latest?.compressionDetected && !state.latest?.speed)) {
       bSpeed?.setAttribute?.('data-speed-phase', 'waiting');
       if (waitSvgWrap) waitSvgWrap.hidden = false;
       speedAmount.textContent = '';
@@ -12263,7 +12398,8 @@ function positionHeatPopover(anchorX, anchorY) {
 
     const d = state.latest, session = state.scan?.session;
     const disp = resolveDisplayStatus(d, session);
-    const stale = state.requestError || state.requestAt && Date.now() - state.requestAt > 20000;
+    const lastOkAt = Math.max(state.requestAt || 0, state.lastPollOkAt || 0);
+    const stale = state.requestError || lastOkAt && Date.now() - lastOkAt > 20000;
     const incomplete = session?.unknownFiles > 0;
     const danger = disp.isError || d?.exceeded;
 
@@ -12475,9 +12611,10 @@ function positionHeatPopover(anchorX, anchorY) {
     el('system').textContent = session ? range({ low: (session.groups.system?.low || 0) + (session.groups.definitions?.low || 0), high: (session.groups.system?.high || 0) + (session.groups.definitions?.high || 0) }) : '—';
     el('attachment-total').textContent = session ? range(session.attachmentTotal) + (incomplete ? ' ＋ 未知' : '') : '—';
     el('steps').textContent = session ? `${fmt(session.steps)} 条；${session.userMessages} 条用户消息／${session.assistantMessages} 条回复` : '尚未完成全量读取';
-    el('coverage').textContent = session ? `${session.attachments.length} 个附件条目（${session.attachments.filter(f => f.source === 'user').length} 个上传、${session.attachments.filter(f => f.source === 'assistant').length} 个模型/工具输出）；${session.attachments.filter(f => f.chars > 0).length} 个已读到文本，${session.unknownFiles} 个含未计内容。${state.scanBusy ? ' 正在重新扫描…' : ''}${state.scanError ? ' 最近重扫失败，当前为旧结果：' + state.scanError : ''}` : state.scanError || '正在扫描整段归档，不依赖页面已加载的聊天条数。';
+    const showScanBusy = state.scanBusy && !state.scanSilent;
+    el('coverage').textContent = session ? `${session.attachments.length} 个附件条目（${session.attachments.filter(f => f.source === 'user').length} 个上传、${session.attachments.filter(f => f.source === 'assistant').length} 个模型/工具输出）；${session.attachments.filter(f => f.chars > 0).length} 个已读到文本，${session.unknownFiles} 个含未计内容。${showScanBusy ? ' 正在重新扫描…' : ''}${state.scanError ? ' 最近重扫失败，当前为旧结果：' + state.scanError : ''}` : state.scanError || '正在扫描整段归档，不依赖页面已加载的聊天条数。';
     el('updated').textContent = `请求统计 ${state.requestAt ? new Date(state.requestAt).toLocaleTimeString() : '未读取'} · 全量扫描 ${state.scan ? new Date(state.scan.scannedAt).toLocaleTimeString() : '未完成'}`;
-    el('refresh').disabled = state.scanBusy;
+    el('refresh').disabled = showScanBusy;
   }
 
   function resolveSessionCsrfToken() {
@@ -12503,6 +12640,7 @@ function positionHeatPopover(anchorX, anchorY) {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json(); if (generation !== state.generation || state.disposed) return;
       const rows = data.generatorMetadata || [];
+      const prevGenCount = state.count;
       state.count = rows.length ? offset + rows.length : 0;
       if (!state.sessionCallsMap) state.sessionCallsMap = new Map();
       const parsedCalls = [];
@@ -12632,6 +12770,60 @@ function positionHeatPopover(anchorX, anchorY) {
         state.requestAt = Date.now();
       }
       state.requestError = '';
+      state.lastPollOkAt = Date.now();
+      // 当 generatorMetadata 未新增时（例如 /compact 仅追加 CHECKPOINT 步骤），定期对已知尾部步骤做 O(1) 轻量探测
+      const pollKnownStepCount = Math.max(
+        Number(state.latest?.stepCount || 0),
+        Number(state.scan?.session?.steps || 0),
+        Number(state.postCompactFloor?.latest?.stepCount || 0)
+      );
+      const latestAdopted = Boolean(latestVal && state.latest === latestVal);
+      if (typeof document !== 'undefined' && !document.hidden && !state.scanBusy && pollKnownStepCount > 0 && (Date.now() - (state.lastTailCpCheckAt || 0)) >= 6000 && (!latestAdopted || state.count <= prevGenCount)) {
+        state.lastTailCpCheckAt = Date.now();
+        void (async () => {
+          const cpCtrl = new AbortController();
+          state.controllers.add(cpCtrl);
+          const cpTimer = setTimeout(() => cpCtrl.abort(), 3500);
+          try {
+            let tailCursor = Math.max(0, pollKnownStepCount - 1);
+            let foundCompletedCpIdx = -1;
+            for (let page = 0; page < 3; page++) {
+              const tailResp = await fetch('/exa.language_server_pb.LanguageServerService/GetCascadeTrajectorySteps', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1', 'x-codeium-csrf-token': csrf },
+                body: JSON.stringify({ cascadeId: id, stepOffset: tailCursor, trajectoryVerbosity: 3 }),
+                signal: cpCtrl.signal
+              });
+              if (!tailResp?.ok) break;
+              const tailData = await tailResp.json().catch(() => null);
+              if (generation !== state.generation || state.disposed) return;
+              const tailSteps = Array.isArray(tailData?.steps) ? tailData.steps : [];
+              if (!tailSteps.length) break;
+              for (let si = tailSteps.length - 1; si >= 0; si--) {
+                const st = tailSteps[si];
+                const isCp = Boolean(st && typeof st === 'object' && ((st.checkpoint && typeof st.checkpoint === 'object') || /CHECKPOINT/i.test(String(st.type || ''))));
+                if (!isCp || st.checkpoint?.modelSummarizationFailed === true) continue;
+                const rawStatus = String(st.status || st.metadata?.status || '').trim().toUpperCase();
+                if (rawStatus && /(?:^|_)(?:RUNNING|PENDING|GENERATING|IN_PROGRESS|STREAMING|QUEUED|ERROR|FAILED|CANCELED|CANCELLED|ABORTED)$/.test(rawStatus)) continue;
+                foundCompletedCpIdx = Math.max(foundCompletedCpIdx, tailCursor + si);
+                break;
+              }
+              tailCursor += tailSteps.length;
+              if (tailSteps.length < 20) break;
+            }
+            const knownCpIdx = Math.max(
+              typeof state.latest?.lastCheckpointStepIdx === 'number' ? state.latest.lastCheckpointStepIdx : -1,
+              typeof state.scan?.latest?.lastCheckpointStepIdx === 'number' ? state.scan.latest.lastCheckpointStepIdx : -1,
+              typeof state.postCompactFloor?.lastCheckpointStepIdx === 'number' ? state.postCompactFloor.lastCheckpointStepIdx : -1
+            );
+            const curExactStep = typeof state.latest?.exactUsageStepIndex === 'number' ? state.latest.exactUsageStepIndex : -1;
+            if (foundCompletedCpIdx >= 0 && foundCompletedCpIdx > Math.max(knownCpIdx, curExactStep) && !state.scanBusy) {
+              void scan(generation, id, false, { bypassShortCache: true, silent: true });
+            }
+          } catch {}
+          finally { clearTimeout(cpTimer); state.controllers.delete(cpCtrl); }
+        })();
+      }
     } catch (e) {
       if (generation === state.generation && !state.disposed && !(state.requestAt > startedAt && state.latest)) {
         state.requestError = e.name === 'AbortError' ? '读取超时' : e.message;
@@ -12640,15 +12832,21 @@ function positionHeatPopover(anchorX, anchorY) {
     finally { clearTimeout(timeout); state.controllers.delete(controller); if (generation === state.generation && !state.disposed) { state.requestBusy = false; state.requestNext = Date.now() + (document.hidden ? 15000 : 3000); render(); } }
   }
 
-  async function scan(generation, id, force = false) {
-    state.scanBusy = true; render();
+  async function scan(generation, id, force = false, scanOpts = {}) {
+    const isSilent = Boolean(scanOpts?.silent);
+    state.scanBusy = true;
+    state.scanSilent = isSilent;
+    if (!isSilent) render();
     try {
       let result;
-      if (window.contextMeterAPI?.scan) result = await window.contextMeterAPI.scan(id, force);
-      else if (window.__AGContextMeterLive) {
+      if (window.contextMeterAPI?.scan) {
+        result = (scanOpts && Object.keys(scanOpts).length > 0)
+          ? await window.contextMeterAPI.scan(id, force, scanOpts)
+          : await window.contextMeterAPI.scan(id, force);
+      } else if (window.__AGContextMeterLive) {
         const live = window.__AGContextMeterLive, controller = new AbortController(); state.controllers.add(controller);
         const timeout = setTimeout(() => controller.abort(), 180000);
-        try { const response = await fetch(`http://127.0.0.1:${live.port}/scan`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-AG-Context-Token': live.token }, body: JSON.stringify({ id, force }), signal: controller.signal }); if (!response.ok) throw new Error(`扫描接口 HTTP ${response.status}`); result = await response.json(); }
+        try { const response = await fetch(`http://127.0.0.1:${live.port}/scan`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-AG-Context-Token': live.token }, body: JSON.stringify({ id, force, bypassShortCache: Boolean(scanOpts?.bypassShortCache) }), signal: controller.signal }); if (!response.ok) throw new Error('刷新会话统计失败（不影响当前对话），稍后将自动重试'); result = await response.json(); }
         finally { clearTimeout(timeout); state.controllers.delete(controller); }
       } else throw new Error('完整重启 Antigravity 后启用附件扫描');
       if (generation !== state.generation || state.disposed) return;
@@ -12673,21 +12871,33 @@ function positionHeatPopover(anchorX, anchorY) {
         state.postCompactFloor = { route: id, generatorCount: scanLat.postCompactAtGeneratorCount, lastCheckpointStepIdx: scanCp, latest: scanLat };
         state.latest = scanLat;
         state.requestAt = result.data.scannedAt || Date.now();
+        state.lastPollOkAt = Date.now();
         state.requestError = '';
       } else if (!staleCompactScan && !scanBehindCur && !scanBlockedByFloor && scanLat && (scanExact > curExact || result.data.scannedAt >= state.requestAt)) {
         state.scanGeneratorCount = Number.isFinite(genCount) ? Math.max(genCount, state.count) : state.count;
         if (state.postCompactFloor && state.postCompactFloor.route === id && scanExact > state.postCompactFloor.lastCheckpointStepIdx) state.postCompactFloor = null;
         state.latest = scanLat;
         state.requestAt = Math.max(state.requestAt, result.data.scannedAt || Date.now());
+        state.lastPollOkAt = Date.now();
         state.requestError = '';
       }
       state.latest = withStepError(state.latest);
       renderFiles(result.data.session);
-    } catch (e) { if (generation === state.generation && !state.disposed) state.scanError = e.message; }
+    } catch (e) {
+      if (generation === state.generation && !state.disposed) {
+        const rawErrMsg = String(e?.message || '').trim();
+        state.scanError = (!rawErrMsg || /^(?:Failed to fetch|NetworkError|Load failed|AbortError|TypeError|HTTP\s*\d+)/i.test(rawErrMsg))
+          ? '刷新会话统计失败（不影响当前对话），稍后将自动重试'
+          : rawErrMsg;
+      }
+    }
     finally {
       if (generation === state.generation && !state.disposed) {
         state.scanBusy = false;
-        state.scanNext = Date.now() + (document.hidden ? 60000 : (state.scanError && !state.scan ? 4000 : 20000));
+        state.scanSilent = false;
+        const stepCntNow = Number(state.scan?.latest?.stepCount || state.scan?.session?.steps || state.latest?.stepCount || 0);
+        const fgScanIntervalMs = stepCntNow >= 1000 ? 180000 : 20000;
+        state.scanNext = Date.now() + (document.hidden ? Math.max(60000, fgScanIntervalMs) : (state.scanError && !state.scan ? 4000 : fgScanIntervalMs));
         render();
       }
     }
@@ -12708,8 +12918,8 @@ function positionHeatPopover(anchorX, anchorY) {
       if (state.reportedFinalCallOutputs) state.reportedFinalCallOutputs.clear();
       Object.assign(state, {
         route: id, count: 0, scanGeneratorCount: -1, latest: null, postCompactFloor: null, sessionCalls: [], sessionCostTotal: 0,
-        requestAt: 0, requestError: '', requestBusy: false, requestNext: 0,
-        scanBusy: false, scanNext: 0, scanError: '', scan: null,
+        requestAt: 0, lastPollOkAt: 0, lastTailCpCheckAt: 0, requestError: '', requestBusy: false, requestNext: 0,
+        scanBusy: false, scanSilent: false, scanNext: 0, scanError: '', scan: null,
         reportedFinalCallIds: state.reportedFinalCallIds || new Set(),
         reportedFinalCallOutputs: state.reportedFinalCallOutputs || new Map()
       });
@@ -12717,8 +12927,12 @@ function positionHeatPopover(anchorX, anchorY) {
       void syncTokenHistoryFromHost(false);
     }
     if (id && !state.requestBusy && Date.now() >= state.requestNext) void requestPoll(state.generation, id);
-    if (id && !state.scanBusy && Date.now() >= state.scanNext) void scan(state.generation, id);
-    if (Date.now() - lastHistorySync > 15000) {
+    if (id && !state.scanBusy && Date.now() >= state.scanNext) void scan(state.generation, id, false, { silent: Boolean(state.scan) });
+    const isTokensOpen = Boolean(typeof el === 'function' && el('panel-tokens') && !el('panel-tokens').hidden);
+    const historySyncIntervalMs = (typeof document !== 'undefined' && document.hidden)
+      ? 120000
+      : (isTokensOpen ? 30000 : 60000);
+    if (Date.now() - lastHistorySync > historySyncIntervalMs) {
       lastHistorySync = Date.now();
       void syncTokenHistoryFromHost(false);
     }
@@ -12926,7 +13140,6 @@ function positionHeatPopover(anchorX, anchorY) {
   "撤销": "復原",
   "重置": "重設",
   "清空": "清理",
-  "清除": "清理",
   "过滤": "篩選",
   "拖拽": "拖曳",
   "粘贴": "貼上",
@@ -13422,7 +13635,7 @@ function positionHeatPopover(anchorX, anchorY) {
   "删除会话失败": "無法刪除工作階段",
   "编辑失败": "無法編輯",
   "执行失败": "無法執行",
-  "派生分支会话失败": "無法派生分支工作階段",
+  "派生分支会话失败": "無法建立分支對話",
   "生成提交信息失败": "無法生成提交資訊",
   "打印文档失败": "無法列印文件",
   "打印文档失败：": "無法列印文件：",
@@ -13445,7 +13658,7 @@ function positionHeatPopover(anchorX, anchorY) {
   "认证成功，正在继续...": "已完成認證，正在繼續...",
   "已成功导入项目：": "已匯入專案：",
   "测试失败": "無法測試",
-  "展开代码块": "顯示程式碼塊",
+  "展开代码块": "顯示程式碼區塊",
   "验证失败，请检查要求后重试。": "無法驗證，請檢查要求後重試。",
   "工作区已成功归档": "工作區已封存",
   "加载媒体失败": "無法載入媒體",
@@ -13525,6 +13738,95 @@ function positionHeatPopover(anchorX, anchorY) {
   "指定的工作区根不是目录": "指定的工作區最上層路徑不是資料夾",
   "指定的工作区根目录不属于当前会话所属项目": "指定的工作區最上層資料夾不屬於目前對話的專案",
   "目标目录超出当前所选工作区根目录边界，禁止静默跨工作区访问": "目標資料夾超出目前所選工作區最上層資料夾的範圍，禁止在未提示的情況下跨工作區存取"
+});
+
+  // 上游 4de8bd4..d61929f 新增精確詞條與核心術語補齊
+  Object.assign(PHRASE_MAP, {
+  "复制图片地址": "複製圖片網址",
+  "复制链接地址": "複製連結網址",
+  "在当前工作区派生": "在目前工作區建立分支",
+  "在新工作区派生": "在新工作區建立分支",
+  "在共享工作区派生": "在共用工作區建立分支",
+  "移动到项目": "移至專案",
+  "移动到工作区": "移至工作區",
+  "移动到分组": "移至群組",
+  "新建项目...": "新增專案…",
+  "新建工作区...": "新增工作區…",
+  "固定标签页": "釘選分頁",
+  "取消固定标签页": "取消釘選分頁",
+  "排队发送": "加入傳送佇列",
+  "移出项目": "從專案移除",
+  "移出工作区": "從工作區移除",
+  "移出分组": "從群組移除",
+  "恢复默认": "重設為預設值",
+  "标记已处理": "標記為已處理",
+  "退回收件箱": "移回收件匣",
+  "侧边面板": "側邊欄",
+  "侧面板": "側邊欄",
+  "配额与用量面板": "額度與用量統計看板",
+  "配额与用量切换": "額度與用量切換",
+  "副问题": "延伸問題",
+  "子代理": "子 Agent",
+  "自动续跑": "自動接續執行",
+  "立即续跑": "立即接續執行",
+  "等锁续跑": "等鎖接續執行",
+  "续跑": "接續執行",
+  "外部托管": "外部代管",
+  "历史对话": "過往對話",
+  "全文检索": "全文搜尋",
+  "检索": "搜尋",
+  "周累计": "週總計",
+  "月累计": "月總計",
+  "截至当日累计": "截至當日總計",
+  "API 参考估算费用": "API 參考金額",
+  "API 参考费用": "API 參考金額",
+  "模型物理上限": "模型硬上限",
+  "自动压缩线": "自動壓縮門檻",
+  "周期调度": "週期排程",
+  "彻底删除": "永久刪除",
+  "标记未读": "標記為未讀",
+  "隐私与安全性": "隱私權與安全性",
+  "详情面板": "明細視窗",
+  "右上角顶栏": "右上角頂部列",
+  "顶栏": "頂部列",
+  "斜杠": "斜線",
+  "矢量": "向量",
+  "源码": "原始碼",
+  "直发": "直接傳送",
+  "阅读字号": "字級",
+  "补全": "自動完成",
+  "未找到": "找不到",
+  "收件箱": "收件匣",
+  "向右分屏": "向右分割",
+  "向下分屏": "向下分割",
+  "关闭此分屏": "關閉此分割窗格",
+  "替换为新会话": "取代為新對話",
+  "置顶此会话": "釘選此對話",
+  "取消置顶此会话": "取消釘選此對話",
+  "复制会话 ID": "複製對話 ID",
+  "外部托管固定域名": "外部代管固定網域",
+  "仅绑定外部域名": "僅綁定外部網域",
+  "消息原地编辑重发": "直接編輯並重新傳送訊息",
+  "恢复上下文显示与指标默认设置": "將上下文顯示與指標重設為預設值",
+  "远程端统一设置": "遠端設定",
+  "远程端设置": "遠端設定",
+  "恢复跟随电脑端": "恢復與電腦端同步",
+  "本设备独立覆盖": "僅套用本裝置設定",
+  "无互动项目自动折叠阈值": "未互動專案的自動摺疊時間",
+  "自动折叠阈值": "自動摺疊時間",
+  "空项目自动收拢至列表底部": "空專案自動歸到清單底部",
+  "划词选中回复弹出「引用追问」": "選取回覆文字時顯示「引用追問」",
+  "配置推送": "設定推送",
+  "点击提示词行为": "點選提示詞時的動作",
+  "仅快捷提示词": "僅顯示常用提示詞",
+  "仅空输入时": "僅在輸入框為空時",
+  "适配": "符合視窗大小",
+  "固定垫底": "固定在底部",
+  "统计维度切换": "切換統計方式",
+  "Token 构成": "Token 組成",
+  "轨迹": "執行紀錄",
+  "注释": "註記",
+  "目录": "資料夾"
 });
 
   Object.assign(PHRASE_MAP, {
@@ -13639,7 +13941,70 @@ function positionHeatPopover(anchorX, anchorY) {
   "Best of N 模式不可用": "無法使用 Best of N 模式",
   "对话不可用": "無法使用對話",
   "麦克风正在使用中或不可用。": "麥克風使用中或無法使用。",
-  "差异内容已不可用。": "已無法取得差異內容。"
+  "差异内容已不可用。": "已無法取得差異內容。",
+  "联动": "連動",
+  "还原文件更改": "還原檔案更改",
+  "还原文件": "還原檔案",
+  "适配窗口": "符合視窗大小",
+  "自动续跑运行中": "正在自動接續執行",
+  "代码块": "程式碼區塊",
+  "清空搜索": "清除搜尋",
+  "回复有帮助": "回覆有幫助",
+  "注册": "註冊",
+  "请稍后重试": "請稍後再試",
+  "丢失": "遺失",
+  "代码与命令": "程式碼與指令",
+  "高危命令": "高風險指令",
+  "关键词": "關鍵字",
+  "刷新会话统计失败": "重新整理對話統計失敗",
+  "多代理协同拆解并行任务": "由多個 Agent 協作拆解可平行執行的任務",
+  "沉淀偏好与规则到长期记忆": "將偏好與規則儲存至長期記憶",
+  "当前对话入队": "將目前對話加入佇列",
+  "引用选中文本追问": "引用選取文字追問",
+  "读取父会话注释失败": "讀取父對話註記失敗",
+  "更新父会话副问题注释失败": "更新父對話的延伸問題註記失敗",
+  "写入父会话副问题注释失败，请重试": "寫入父對話的延伸問題註記失敗，請重試",
+  "子代理详情": "子 Agent 詳細資料",
+  "在当前文件夹派生": "在目前資料夾建立分支",
+  "在新工作区中派生": "在新工作區建立分支",
+  "在共享工作区中派生": "在共用工作區建立分支",
+  "在此文件夹中派生对话": "在此資料夾建立分支對話",
+  "正在创建派生对话...": "正在建立分支對話...",
+  "正在为派生对话创建工作区...": "正在為分支對話建立工作區...",
+  "正在为派生对话创建工作树...": "正在為分支對話建立工作樹...",
+  "服务器未返回可供派生的对话。": "伺服器未回傳可建立分支的對話。",
+  "正在创建分支派生...": "正在建立分支...",
+  "正在派生...": "正在建立分支...",
+  "分支派生环境提示": "分支環境提示",
+  "派生环境提示": "分支環境提示",
+  "派生警告": "分支警告",
+  "派生分支会话": "建立分支對話",
+  "分支派生会话": "分支對話",
+  "派生的对话": "分支對話",
+  "派生对话": "分支對話",
+  "派生自": "分支自",
+  "则名称从文件名派生。": "則名稱衍生自檔案名稱。",
+  "派生": "建立分支",
+  "关闭分屏视图并转到派生的对话": "關閉分割檢視並前往分支對話",
+  "关闭分栏视图并前往派生会话": "關閉分割檢視並前往分支對話",
+  "从拆分视图中移除": "從分割檢視中移除",
+  "从分屏中移除": "從分割檢視中移除",
+  "水平拆分对话": "水平分割對話",
+  "垂直拆分对话": "垂直分割對話",
+  "水平分屏会话": "水平分割對話",
+  "垂直分屏会话": "垂直分割對話",
+  "向左拆分": "向左分割",
+  "向右拆分": "向右分割",
+  "向上拆分": "向上分割",
+  "向下拆分": "向下分割",
+  "拆分终端": "分割終端機",
+  "分屏终端": "分割終端機",
+  "均分拆分窗格": "均分分割窗格",
+  "分屏差异": "並排差異",
+  "分屏对比": "檢視並排差異",
+  "查看并排的差异": "檢視並排差異",
+  "聊天管理编辑器拆分视图窗体边框的颜色。": "聊天管理編輯器分割檢視分隔線邊框的顏色。",
+  "分屏": "分割畫面"
 });
 
   const CHAR_MAP = {"周":"週","万":"萬","与":"與","丑":"醜","专":"專","业":"業","丛":"叢","东":"東","丝":"絲","丢":"丟","两":"兩","严":"嚴","丧":"喪","个":"個","丰":"豐","临":"臨","为":"為","丽":"麗","举":"舉","么":"麼","义":"義","乌":"烏","乐":"樂","乔":"喬","习":"習","乡":"鄉","书":"書","买":"買","乱":"亂","争":"爭","于":"於","亏":"虧","云":"雲","亘":"亙","亚":"亞","产":"產","亩":"畝","亲":"親","亵":"褻","亸":"嚲","亿":"億","仅":"僅","仆":"僕","从":"從","仑":"侖","仓":"倉","仪":"儀","们":"們","价":"價","众":"眾","优":"優","会":"會","伛":"傴","伞":"傘","伟":"偉","传":"傳","伣":"俔","伤":"傷","伥":"倀","伦":"倫","伧":"傖","伪":"偽","伫":"佇","体":"體","余":"餘","佣":"傭","佥":"僉","侠":"俠","侣":"侶","侥":"僥","侦":"偵","侧":"側","侨":"僑","侩":"儈","侪":"儕","侬":"儂","俣":"俁","俦":"儔","俨":"儼","俩":"倆","俪":"儷","俫":"倈","俭":"儉","债":"債","倾":"傾","偬":"傯","偻":"僂","偾":"僨","偿":"償","傥":"儻","傧":"儐","储":"儲","傩":"儺","儿":"兒","兑":"兌","兖":"兗","党":"黨","兰":"蘭","关":"關","兴":"興","兹":"茲","养":"養","兽":"獸","冁":"囅","内":"內","冈":"岡","册":"冊","写":"寫","军":"軍","农":"農","冯":"馮","冲":"衝","决":"決","况":"況","冻":"凍","净":"淨","凄":"淒","准":"準","凉":"涼","减":"減","凑":"湊","凛":"凜","几":"幾","凤":"鳳","凫":"鳧","凭":"憑","凯":"凱","击":"擊","凿":"鑿","刍":"芻","划":"劃","刘":"劉","则":"則","刚":"剛","创":"創","删":"刪","别":"別","刬":"剗","刭":"剄","刹":"剎","刽":"劊","刿":"劌","剀":"剴","剂":"劑","剐":"剮","剑":"劍","剥":"剝","剧":"劇","劝":"勸","办":"辦","务":"務","劢":"勱","动":"動","励":"勵","劲":"勁","劳":"勞","势":"勢","勋":"勳","勚":"勩","匀":"勻","匦":"匭","匮":"匱","区":"區","医":"醫","华":"華","协":"協","单":"單","卖":"賣","占":"佔","卢":"盧","卤":"鹵","卧":"臥","卫":"衛","却":"卻","厂":"廠","厅":"廳","历":"歷","厉":"厲","压":"壓","厌":"厭","厍":"厙","厐":"龎","厕":"廁","厘":"釐","厢":"廂","厣":"厴","厦":"廈","厨":"廚","厩":"廄","厮":"廝","县":"縣","叁":"叄","参":"參","叆":"靉","叇":"靆","双":"雙","发":"發","变":"變","叙":"敘","叠":"疊","叶":"葉","号":"號","叹":"嘆","叽":"嘰","后":"後","吓":"嚇","吕":"呂","吗":"嗎","吣":"唚","吨":"噸","听":"聽","启":"啟","吴":"吳","呐":"吶","呒":"嘸","呓":"囈","呕":"嘔","呖":"嚦","呗":"唄","员":"員","呙":"咼","呛":"嗆","呜":"嗚","咏":"詠","咙":"嚨","咛":"嚀","咝":"噝","咤":"吒","响":"響","哑":"啞","哒":"噠","哓":"嘵","哔":"嗶","哕":"噦","哗":"嘩","哙":"噲","哜":"嚌","哝":"噥","哟":"喲","唛":"嘜","唝":"嗊","唠":"嘮","唡":"啢","唢":"嗩","唤":"喚","啧":"嘖","啬":"嗇","啭":"囀","啮":"嚙","啰":"囉","啴":"嘽","啸":"嘯","喂":"餵","喷":"噴","喽":"嘍","喾":"嚳","嗫":"囁","嗳":"噯","嘘":"噓","嘤":"嚶","嘱":"囑","噜":"嚕","嚣":"囂","团":"團","园":"園","囱":"囪","围":"圍","囵":"圇","国":"國","图":"圖","圆":"圓","圣":"聖","圹":"壙","场":"場","坂":"阪","坏":"壞","块":"塊","坚":"堅","坛":"壇","坜":"壢","坝":"壩","坞":"塢","坟":"墳","坠":"墜","垄":"壟","垅":"壠","垆":"壚","垒":"壘","垦":"墾","垩":"堊","垫":"墊","垭":"埡","垯":"墶","垱":"壋","垲":"塏","垴":"堖","埘":"塒","埙":"塤","埚":"堝","埯":"垵","堑":"塹","堕":"墮","塆":"壪","墙":"牆","壮":"壯","声":"聲","壳":"殼","壶":"壺","壸":"壼","处":"處","备":"備","复":"復","够":"夠","头":"頭","夸":"誇","夹":"夾","夺":"奪","奁":"奩","奂":"奐","奋":"奮","奖":"獎","奥":"奧","妆":"妝","妇":"婦","妈":"媽","妩":"嫵","妪":"嫗","妫":"媯","姗":"姍","姹":"奼","娄":"婁","娅":"婭","娆":"嬈","娇":"嬌","娈":"孌","娱":"娛","娲":"媧","娴":"嫻","婳":"嫿","婴":"嬰","婵":"嬋","婶":"嬸","媪":"媼","媭":"嬃","嫒":"嬡","嫔":"嬪","嫱":"嬙","嬷":"嬤","孙":"孫","学":"學","孪":"孿","宁":"寧","宝":"寶","实":"實","宠":"寵","审":"審","宪":"憲","宫":"宮","宽":"寬","宾":"賓","寝":"寢","对":"對","寻":"尋","导":"導","寿":"壽","将":"將","尔":"爾","尘":"塵","尝":"嘗","尧":"堯","尴":"尷","尸":"屍","尽":"盡","层":"層","屃":"屓","屉":"屜","届":"屆","属":"屬","屡":"屢","屦":"屨","屿":"嶼","岁":"歲","岂":"豈","岖":"嶇","岗":"崗","岘":"峴","岙":"嶴","岚":"嵐","岛":"島","岭":"嶺","岽":"崬","岿":"巋","峃":"嶨","峄":"嶧","峡":"峽","峣":"嶢","峤":"嶠","峥":"崢","峦":"巒","崂":"嶗","崃":"崍","崄":"嶮","崭":"嶄","嵘":"嶸","嵚":"嶔","嵝":"嶁","巅":"巔","巩":"鞏","巯":"巰","币":"幣","帅":"帥","师":"師","帏":"幃","帐":"帳","帘":"簾","帜":"幟","带":"帶","帧":"幀","帮":"幫","帱":"幬","帻":"幘","帼":"幗","幂":"冪","干":"乾","并":"並","广":"廣","庄":"莊","庆":"慶","庐":"廬","庑":"廡","库":"庫","应":"應","庙":"廟","庞":"龐","废":"廢","庼":"廎","廪":"廩","开":"開","异":"異","弃":"棄","弑":"弒","张":"張","弥":"彌","弪":"弳","弯":"彎","弹":"彈","强":"強","归":"歸","当":"當","录":"錄","彟":"彠","彦":"彥","彷":"徬","彻":"徹","征":"徵","径":"徑","徕":"徠","忆":"憶","忏":"懺","忧":"憂","忾":"愾","怀":"懷","态":"態","怂":"慫","怃":"憮","怄":"慪","怅":"悵","怆":"愴","怜":"憐","总":"總","怼":"懟","怿":"懌","恋":"戀","恒":"恆","恳":"懇","恶":"惡","恸":"慟","恹":"懨","恺":"愷","恻":"惻","恼":"惱","恽":"惲","悦":"悅","悫":"愨","悬":"懸","悭":"慳","悮":"悞","悯":"憫","惊":"驚","惧":"懼","惨":"慘","惩":"懲","惫":"憊","惬":"愜","惭":"慚","惮":"憚","惯":"慣","愠":"慍","愤":"憤","愦":"憒","愿":"願","慑":"懾","慭":"憖","懑":"懣","懒":"懶","懔":"懍","戆":"戇","戋":"戔","戏":"戲","戗":"戧","战":"戰","戬":"戩","戯":"戱","户":"戶","扑":"撲","执":"執","扩":"擴","扪":"捫","扫":"掃","扬":"揚","扰":"擾","抚":"撫","抛":"拋","抟":"摶","抠":"摳","抡":"掄","抢":"搶","护":"護","报":"報","担":"擔","拟":"擬","拢":"攏","拣":"揀","拥":"擁","拦":"攔","拧":"擰","拨":"撥","择":"擇","挂":"掛","挚":"摯","挛":"攣","挜":"掗","挝":"撾","挞":"撻","挟":"挾","挠":"撓","挡":"擋","挢":"撟","挣":"掙","挤":"擠","挥":"揮","挦":"撏","挽":"輓","捝":"挩","捞":"撈","损":"損","捡":"撿","换":"換","捣":"搗","据":"據","掳":"擄","掴":"摑","掷":"擲","掸":"撣","掺":"摻","掼":"摜","揽":"攬","揾":"搵","揿":"撳","搀":"攙","搁":"擱","搂":"摟","搅":"攪","携":"攜","摄":"攝","摅":"攄","摆":"擺","摇":"搖","摈":"擯","摊":"攤","撄":"攖","撑":"撐","撵":"攆","撷":"擷","撸":"擼","撺":"攛","擞":"擻","攒":"攢","敌":"敵","敛":"斂","敩":"斆","数":"數","斋":"齋","斓":"斕","斗":"鬥","斩":"斬","断":"斷","无":"無","旧":"舊","时":"時","旷":"曠","旸":"暘","昙":"曇","昵":"暱","昼":"晝","昽":"曨","显":"顯","晋":"晉","晒":"曬","晓":"曉","晔":"曄","晕":"暈","晖":"暉","暂":"暫","暧":"曖","术":"術","朴":"樸","机":"機","杀":"殺","杂":"雜","权":"權","杆":"桿","杠":"槓","条":"條","来":"來","杨":"楊","杩":"榪","杰":"傑","松":"鬆","极":"極","构":"構","枞":"樅","枢":"樞","枣":"棗","枥":"櫪","枧":"梘","枨":"棖","枪":"槍","枫":"楓","枭":"梟","柜":"櫃","柠":"檸","柽":"檉","栀":"梔","栅":"柵","标":"標","栈":"棧","栉":"櫛","栊":"櫳","栋":"棟","栌":"櫨","栎":"櫟","栏":"欄","树":"樹","栖":"棲","样":"樣","栾":"欒","桠":"椏","桡":"橈","桢":"楨","档":"檔","桤":"榿","桥":"橋","桦":"樺","桧":"檜","桨":"槳","桩":"樁","梦":"夢","梼":"檮","梾":"棶","梿":"槤","检":"檢","棁":"梲","棂":"櫺","棱":"稜","椁":"槨","椟":"櫝","椠":"槧","椤":"欏","椭":"橢","楼":"樓","榄":"欖","榅":"榲","榇":"櫬","榈":"櫚","榉":"櫸","槚":"檟","槛":"檻","槟":"檳","槠":"櫧","横":"橫","樯":"檣","樱":"櫻","橥":"櫫","橱":"櫥","橹":"櫓","橼":"櫞","檩":"檁","欢":"歡","欤":"歟","欧":"歐","歼":"殲","殁":"歿","殇":"殤","残":"殘","殒":"殞","殓":"殮","殚":"殫","殡":"殯","殴":"毆","毁":"毀","毂":"轂","毕":"畢","毙":"斃","毡":"氈","毵":"毿","氇":"氌","气":"氣","氢":"氫","氩":"氬","氲":"氳","汇":"匯","汉":"漢","汤":"湯","汹":"洶","沉":"沈","沟":"溝","没":"沒","沣":"灃","沤":"漚","沥":"瀝","沦":"淪","沧":"滄","沨":"渢","沩":"溈","沪":"滬","泄":"洩","泞":"濘","泪":"淚","泶":"澩","泷":"瀧","泸":"瀘","泺":"濼","泻":"瀉","泼":"潑","泽":"澤","泾":"涇","洁":"潔","洒":"灑","洼":"窪","浃":"浹","浅":"淺","浆":"漿","浇":"澆","浈":"湞","浉":"溮","浊":"濁","测":"測","浍":"澮","济":"濟","浏":"瀏","浐":"滻","浑":"渾","浒":"滸","浓":"濃","浔":"潯","浕":"濜","涂":"塗","涌":"湧","涛":"濤","涝":"澇","涞":"淶","涟":"漣","涠":"潿","涡":"渦","涢":"溳","涣":"渙","涤":"滌","润":"潤","涧":"澗","涨":"漲","涩":"澀","淀":"澱","渊":"淵","渌":"淥","渍":"漬","渎":"瀆","渐":"漸","渑":"澠","渔":"漁","渖":"瀋","渗":"滲","温":"溫","湾":"灣","湿":"濕","溁":"濚","溃":"潰","溅":"濺","溆":"漵","溇":"漊","滗":"潷","滚":"滾","滞":"滯","滟":"灧","滠":"灄","满":"滿","滢":"瀅","滤":"濾","滥":"濫","滦":"灤","滨":"濱","滩":"灘","滪":"澦","漓":"灕","漤":"灠","潆":"瀠","潇":"瀟","潋":"瀲","潍":"濰","潜":"潛","潴":"瀦","澛":"瀂","澜":"瀾","濑":"瀨","濒":"瀕","灏":"灝","灭":"滅","灯":"燈","灵":"靈","灾":"災","灿":"燦","炀":"煬","炉":"爐","炖":"燉","炜":"煒","炝":"熗","点":"點","炼":"煉","炽":"熾","烁":"爍","烂":"爛","烃":"烴","烛":"燭","烟":"煙","烦":"煩","烧":"燒","烨":"燁","烩":"燴","烫":"燙","烬":"燼","热":"熱","焕":"煥","焖":"燜","焘":"燾","煴":"熅","爱":"愛","爷":"爺","牍":"牘","牦":"氂","牵":"牽","牺":"犧","犊":"犢","状":"狀","犷":"獷","犸":"獁","犹":"猶","狈":"狽","狝":"獮","狞":"獰","独":"獨","狭":"狹","狮":"獅","狯":"獪","狰":"猙","狱":"獄","狲":"猻","猃":"獫","猎":"獵","猕":"獼","猡":"玀","猪":"豬","猫":"貓","猬":"蝟","献":"獻","獭":"獺","玑":"璣","玙":"璵","玚":"瑒","玛":"瑪","玮":"瑋","环":"環","现":"現","玱":"瑲","玺":"璽","珐":"琺","珑":"瓏","珰":"璫","珲":"琿","琎":"璡","琏":"璉","琐":"瑣","琼":"瓊","瑶":"瑤","瑷":"璦","璎":"瓔","瓒":"瓚","瓮":"甕","瓯":"甌","电":"電","画":"畫","畅":"暢","畴":"疇","疖":"癤","疗":"療","疟":"瘧","疠":"癘","疡":"瘍","疬":"癧","疭":"瘲","疮":"瘡","疯":"瘋","疱":"皰","疴":"痾","痈":"癰","痉":"痙","痒":"癢","痖":"瘂","痨":"癆","痪":"瘓","痫":"癇","瘅":"癉","瘆":"瘮","瘗":"瘞","瘘":"瘻","瘪":"癟","瘫":"癱","瘾":"癮","瘿":"癭","癞":"癩","癣":"癬","癫":"癲","皑":"皚","皱":"皺","皲":"皸","盏":"盞","盐":"鹽","监":"監","盖":"蓋","盗":"盜","盘":"盤","眍":"瞘","眦":"眥","眬":"矓","着":"著","睁":"睜","睐":"睞","睑":"瞼","睾":"睪","瞆":"瞶","瞒":"瞞","瞩":"矚","矫":"矯","矶":"磯","矾":"礬","矿":"礦","砀":"碭","码":"碼","砖":"磚","砗":"硨","砚":"硯","砜":"碸","砺":"礪","砻":"礱","砾":"礫","础":"礎","硁":"硜","硕":"碩","硖":"硤","硗":"磽","硙":"磑","硚":"礄","确":"確","硷":"礆","碍":"礙","碛":"磧","碜":"磣","碱":"鹼","礴":"礡","礼":"禮","祃":"禡","祎":"禕","祢":"禰","祯":"禎","祷":"禱","祸":"禍","禀":"稟","禄":"祿","禅":"禪","离":"離","秃":"禿","秆":"稈","种":"種","积":"積","称":"稱","秽":"穢","秾":"穠","稆":"穭","税":"稅","稣":"穌","稳":"穩","穑":"穡","穷":"窮","窃":"竊","窍":"竅","窎":"窵","窑":"窯","窜":"竄","窝":"窩","窥":"窺","窦":"竇","窭":"窶","竖":"竪","竞":"競","笃":"篤","笋":"筍","笔":"筆","笕":"筧","笺":"箋","笼":"籠","笾":"籩","筑":"築","筚":"篳","筛":"篩","筜":"簹","筝":"箏","筹":"籌","筼":"篔","签":"簽","简":"簡","箓":"籙","箦":"簀","箧":"篋","箨":"籜","箩":"籮","箪":"簞","箫":"簫","篑":"簣","篓":"簍","篮":"籃","篯":"籛","篱":"籬","簖":"籪","籁":"籟","籴":"糴","类":"類","籼":"秈","粜":"糶","粝":"糲","粤":"粵","粪":"糞","粮":"糧","糁":"糝","糇":"餱","紧":"緊","絷":"縶","纟":"糹","纠":"糾","纡":"紆","红":"紅","纣":"紂","纤":"纖","纥":"紇","约":"約","级":"級","纨":"紈","纩":"纊","纪":"紀","纫":"紉","纬":"緯","纭":"紜","纮":"紘","纯":"純","纰":"紕","纱":"紗","纲":"綱","纳":"納","纴":"紝","纵":"縱","纶":"綸","纷":"紛","纸":"紙","纹":"紋","纺":"紡","纻":"紵","纼":"紖","纽":"紐","纾":"紓","线":"線","绀":"紺","绁":"紲","绂":"紱","练":"練","组":"組","绅":"紳","细":"細","织":"織","终":"終","绉":"縐","绊":"絆","绋":"紼","绌":"絀","绍":"紹","绎":"繹","经":"經","绐":"紿","绑":"綁","绒":"絨","结":"結","绔":"絝","绕":"繞","绖":"絰","绗":"絎","绘":"繪","给":"給","绚":"絢","绛":"絳","络":"絡","绝":"絕","绞":"絞","统":"統","绠":"綆","绡":"綃","绢":"絹","绣":"繡","绤":"綌","绥":"綏","绦":"縧","继":"繼","绨":"綈","绩":"績","绪":"緒","绫":"綾","绬":"緓","续":"續","绮":"綺","绯":"緋","绰":"綽","绱":"緔","绲":"緄","绳":"繩","维":"維","绵":"綿","绶":"綬","绷":"繃","绸":"綢","绹":"綯","绺":"綹","绻":"綣","综":"綜","绽":"綻","绾":"綰","绿":"綠","缀":"綴","缁":"緇","缂":"緙","缃":"緗","缄":"緘","缅":"緬","缆":"纜","缇":"緹","缈":"緲","缉":"緝","缊":"縕","缋":"繢","缌":"緦","缍":"綞","缎":"緞","缏":"緶","缐":"線","缑":"緱","缒":"縋","缓":"緩","缔":"締","缕":"縷","编":"編","缗":"緡","缘":"緣","缙":"縉","缚":"縛","缛":"縟","缜":"縝","缝":"縫","缞":"縗","缟":"縞","缠":"纏","缡":"縭","缢":"縊","缣":"縑","缤":"繽","缥":"縹","缦":"縵","缧":"縲","缨":"纓","缩":"縮","缪":"繆","缫":"繅","缬":"纈","缭":"繚","缮":"繕","缯":"繒","缰":"繮","缱":"繾","缲":"繰","缳":"繯","缴":"繳","缵":"纘","罂":"罌","网":"網","罗":"羅","罚":"罰","罢":"罷","罴":"羆","羁":"羈","羟":"羥","羡":"羨","翘":"翹","翙":"翽","翚":"翬","耢":"耮","耧":"耬","耸":"聳","耻":"恥","聂":"聶","聋":"聾","职":"職","聍":"聹","联":"聯","聩":"聵","聪":"聰","肃":"肅","肠":"腸","肤":"膚","肮":"骯","肾":"腎","肿":"腫","胀":"脹","胁":"脅","胆":"膽","胜":"勝","胧":"朧","胨":"腖","胪":"臚","胫":"脛","胶":"膠","脉":"脈","脍":"膾","脏":"髒","脐":"臍","脑":"腦","脓":"膿","脔":"臠","脚":"腳","脱":"脫","脶":"腡","脸":"臉","腊":"臘","腌":"醃","腘":"膕","腭":"齶","腻":"膩","腽":"膃","腾":"騰","膑":"臏","膻":"羶","臜":"臢","舆":"輿","舍":"捨","舣":"艤","舰":"艦","舱":"艙","舻":"艫","艰":"艱","艳":"艷","艺":"藝","节":"節","芈":"羋","芗":"薌","芜":"蕪","芦":"蘆","苁":"蓯","苇":"葦","苈":"藶","苋":"莧","苌":"萇","苍":"蒼","苎":"苧","苏":"蘇","苧":"薴","苹":"蘋","范":"範","茎":"莖","茏":"蘢","茑":"蔦","茔":"塋","茕":"煢","茧":"繭","荆":"荊","荐":"薦","荙":"薘","荚":"莢","荛":"蕘","荜":"蓽","荞":"蕎","荟":"薈","荠":"薺","荡":"蕩","荣":"榮","荤":"葷","荥":"滎","荦":"犖","荧":"熒","荨":"蕁","荩":"藎","荪":"蓀","荫":"蔭","荬":"蕒","荭":"葒","荮":"葤","药":"藥","莅":"蒞","莱":"萊","莲":"蓮","莳":"蒔","莴":"萵","莶":"薟","获":"獲","莸":"蕕","莹":"瑩","莺":"鶯","莼":"蒓","萚":"蘀","萝":"蘿","萤":"螢","营":"營","萦":"縈","萧":"蕭","萨":"薩","葱":"蔥","蒇":"蕆","蒉":"蕢","蒋":"蔣","蒌":"蔞","蓝":"藍","蓟":"薊","蓠":"蘺","蓣":"蕷","蓥":"鎣","蓦":"驀","蔂":"虆","蔷":"薔","蔹":"蘞","蔺":"藺","蔼":"藹","蕰":"薀","蕲":"蘄","蕴":"蘊","薮":"藪","藓":"蘚","蘖":"櫱","虏":"虜","虑":"慮","虚":"虛","虫":"蟲","虬":"虯","虮":"蟣","虱":"蝨","虽":"雖","虾":"蝦","虿":"蠆","蚀":"蝕","蚁":"蟻","蚂":"螞","蚕":"蠶","蚝":"蠔","蚬":"蜆","蛊":"蠱","蛎":"蠣","蛏":"蟶","蛮":"蠻","蛰":"蟄","蛱":"蛺","蛲":"蟯","蛳":"螄","蛴":"蠐","蜕":"蛻","蜗":"蝸","蜡":"蠟","蝇":"蠅","蝈":"蟈","蝉":"蟬","蝎":"蠍","蝼":"螻","蝾":"蠑","螀":"螿","螨":"蟎","蟏":"蠨","衅":"釁","衔":"銜","补":"補","衬":"襯","衮":"袞","袄":"襖","袅":"裊","袆":"褘","袜":"襪","袭":"襲","袯":"襏","装":"裝","裆":"襠","裈":"褌","裢":"褳","裣":"襝","裤":"褲","裥":"襇","褛":"褸","褴":"襤","襕":"襴","见":"見","观":"觀","觃":"覎","规":"規","觅":"覓","视":"視","觇":"覘","览":"覽","觉":"覺","觊":"覬","觋":"覡","觌":"覿","觍":"覥","觎":"覦","觏":"覯","觐":"覲","觑":"覷","觞":"觴","触":"觸","觯":"觶","訚":"誾","詟":"讋","誉":"譽","誊":"謄","讠":"訁","计":"計","订":"訂","讣":"訃","认":"認","讥":"譏","讦":"訐","讧":"訌","讨":"討","让":"讓","讪":"訕","讫":"訖","讬":"託","训":"訓","议":"議","讯":"訊","记":"記","讱":"訒","讲":"講","讳":"諱","讴":"謳","讵":"詎","讶":"訝","讷":"訥","许":"許","讹":"訛","论":"論","讻":"訩","讼":"訟","讽":"諷","设":"設","访":"訪","诀":"訣","证":"證","诂":"詁","诃":"訶","评":"評","诅":"詛","识":"識","诇":"詗","诈":"詐","诉":"訴","诊":"診","诋":"詆","诌":"謅","词":"詞","诎":"詘","诏":"詔","诐":"詖","译":"譯","诒":"詒","诓":"誆","诔":"誄","试":"試","诖":"詿","诗":"詩","诘":"詰","诙":"詼","诚":"誠","诛":"誅","诜":"詵","话":"話","诞":"誕","诟":"詬","诠":"詮","诡":"詭","询":"詢","诣":"詣","诤":"諍","该":"該","详":"詳","诧":"詫","诨":"諢","诩":"詡","诪":"譸","诫":"誡","诬":"誣","语":"語","诮":"誚","误":"誤","诰":"誥","诱":"誘","诲":"誨","诳":"誑","说":"說","诵":"誦","诶":"誒","请":"請","诸":"諸","诹":"諏","诺":"諾","读":"讀","诼":"諑","诽":"誹","课":"課","诿":"諉","谀":"諛","谁":"誰","谂":"諗","调":"調","谄":"諂","谅":"諒","谆":"諄","谇":"誶","谈":"談","谊":"誼","谋":"謀","谌":"諶","谍":"諜","谎":"謊","谏":"諫","谐":"諧","谑":"謔","谒":"謁","谓":"謂","谔":"諤","谕":"諭","谖":"諼","谗":"讒","谘":"諮","谙":"諳","谚":"諺","谛":"諦","谜":"謎","谝":"諞","谞":"諝","谟":"謨","谠":"讜","谡":"謖","谢":"謝","谣":"謠","谤":"謗","谥":"謚","谦":"謙","谧":"謐","谨":"謹","谩":"謾","谪":"謫","谫":"謭","谬":"謬","谭":"譚","谮":"譖","谯":"譙","谰":"讕","谱":"譜","谲":"譎","谳":"讞","谴":"譴","谵":"譫","谶":"讖","豮":"豶","贝":"貝","贞":"貞","负":"負","贠":"貟","贡":"貢","财":"財","责":"責","贤":"賢","败":"敗","账":"帳","货":"貨","质":"質","贩":"販","贪":"貪","贫":"貧","贬":"貶","购":"購","贮":"貯","贯":"貫","贰":"貳","贱":"賤","贲":"賁","贳":"貰","贴":"貼","贵":"貴","贶":"貺","贷":"貸","贸":"貿","费":"費","贺":"賀","贻":"貽","贼":"賊","贽":"贄","贾":"賈","贿":"賄","赀":"貲","赁":"賃","赂":"賂","赃":"贓","资":"資","赅":"賅","赆":"贐","赇":"賕","赈":"賑","赉":"賚","赊":"賒","赋":"賦","赌":"賭","赍":"賫","赎":"贖","赏":"賞","赐":"賜","赑":"贔","赒":"賙","赓":"賡","赔":"賠","赕":"賧","赖":"賴","赗":"賵","赘":"贅","赙":"賻","赚":"賺","赛":"賽","赜":"賾","赝":"贋","赞":"贊","赟":"贇","赠":"贈","赡":"贍","赢":"贏","赣":"贛","赪":"赬","赵":"趙","赶":"趕","趋":"趨","趱":"趲","趸":"躉","跃":"躍","跄":"蹌","跞":"躒","践":"踐","跶":"躂","跷":"蹺","跸":"蹕","跹":"躚","跻":"躋","踊":"踴","踌":"躊","踪":"蹤","踬":"躓","踯":"躑","蹑":"躡","蹒":"蹣","蹰":"躕","蹿":"躥","躏":"躪","躜":"躦","躯":"軀","车":"車","轧":"軋","轨":"軌","轩":"軒","轪":"軑","轫":"軔","转":"轉","轭":"軛","轮":"輪","软":"軟","轰":"轟","轱":"軲","轲":"軻","轳":"轤","轴":"軸","轵":"軹","轶":"軼","轷":"軤","轸":"軫","轹":"轢","轺":"軺","轻":"輕","轼":"軾","载":"載","轾":"輊","轿":"轎","辀":"輈","辁":"輇","辂":"輅","较":"較","辄":"輒","辅":"輔","辆":"輛","辇":"輦","辈":"輩","辉":"輝","辊":"輥","辋":"輞","辌":"輬","辍":"輟","辎":"輜","辏":"輳","辐":"輻","辑":"輯","辒":"轀","输":"輸","辔":"轡","辕":"轅","辖":"轄","辗":"輾","辘":"轆","辙":"轍","辚":"轔","辞":"辭","辩":"辯","辫":"辮","边":"邊","辽":"遼","达":"達","迁":"遷","过":"過","迈":"邁","运":"運","还":"還","这":"這","进":"進","远":"遠","违":"違","连":"連","迟":"遲","迩":"邇","迳":"逕","迹":"跡","适":"適","选":"選","逊":"遜","递":"遞","逦":"邐","逻":"邏","遗":"遺","遥":"遙","邓":"鄧","邝":"鄺","邬":"鄔","邮":"郵","邹":"鄒","邺":"鄴","邻":"鄰","郏":"郟","郐":"鄶","郑":"鄭","郓":"鄆","郦":"酈","郧":"鄖","郸":"鄲","酂":"酇","酝":"醖","酦":"醱","酱":"醬","酽":"釅","酾":"釃","酿":"釀","采":"採","释":"釋","鉴":"鑒","銮":"鑾","錾":"鏨","钅":"釒","钆":"釓","钇":"釔","针":"針","钉":"釘","钊":"釗","钋":"釙","钌":"釕","钍":"釷","钎":"釺","钏":"釧","钐":"釤","钑":"鈒","钒":"釩","钓":"釣","钔":"鍆","钕":"釹","钖":"鍚","钗":"釵","钘":"鈃","钙":"鈣","钚":"鈈","钛":"鈦","钜":"鉅","钝":"鈍","钞":"鈔","钟":"鐘","钠":"鈉","钡":"鋇","钢":"鋼","钣":"鈑","钤":"鈐","钥":"鑰","钦":"欽","钧":"鈞","钨":"鎢","钩":"鈎","钪":"鈧","钫":"鈁","钬":"鈥","钭":"鈄","钮":"鈕","钯":"鈀","钰":"鈺","钱":"錢","钲":"鉦","钳":"鉗","钴":"鈷","钵":"鉢","钶":"鈳","钷":"鉕","钸":"鈽","钹":"鈸","钺":"鉞","钻":"鑽","钼":"鉬","钽":"鉭","钾":"鉀","钿":"鈿","铀":"鈾","铁":"鐵","铂":"鉑","铃":"鈴","铄":"鑠","铅":"鉛","铆":"鉚","铇":"鉋","铈":"鈰","铉":"鉉","铊":"鉈","铋":"鉍","铌":"鈮","铍":"鈹","铎":"鐸","铏":"鉶","铐":"銬","铑":"銠","铒":"鉺","铓":"鋩","铔":"錏","铕":"銪","铖":"鋮","铗":"鋏","铘":"鋣","铙":"鐃","铚":"銍","铛":"鐺","铜":"銅","铝":"鋁","铞":"銱","铟":"銦","铠":"鎧","铡":"鍘","铢":"銖","铣":"銑","铤":"鋌","铥":"銩","铦":"銛","铧":"鏵","铨":"銓","铩":"鎩","铪":"鉿","铫":"銚","铬":"鉻","铭":"銘","铮":"錚","铯":"銫","铰":"鉸","铱":"銥","铲":"鏟","铳":"銃","铴":"鐋","铵":"銨","银":"銀","铷":"銣","铸":"鑄","铹":"鐒","铺":"鋪","铻":"鋙","铼":"錸","铽":"鋱","链":"鏈","铿":"鏗","销":"銷","锁":"鎖","锂":"鋰","锃":"鋥","锄":"鋤","锅":"鍋","锆":"鋯","锇":"鋨","锈":"鏽","锉":"銼","锊":"鋝","锋":"鋒","锌":"鋅","锍":"鋶","锎":"鐦","锏":"鐧","锐":"銳","锑":"銻","锒":"鋃","锓":"鋟","锔":"鋦","锕":"錒","锖":"錆","锗":"鍺","锘":"鍩","错":"錯","锚":"錨","锛":"錛","锜":"錡","锝":"鍀","锞":"錁","锟":"錕","锠":"錩","锡":"錫","锢":"錮","锣":"鑼","锤":"錘","锥":"錐","锦":"錦","锧":"鑕","锨":"鍁","锩":"錈","锪":"鍃","锫":"錇","锬":"錟","锭":"錠","键":"鍵","锯":"鋸","锰":"錳","锱":"錙","锲":"鍥","锳":"鍈","锴":"鍇","锵":"鏘","锶":"鍶","锷":"鍔","锸":"鍤","锹":"鍬","锺":"鍾","锻":"鍛","锼":"鎪","锽":"鍠","锾":"鍰","锿":"鎄","镀":"鍍","镁":"鎂","镂":"鏤","镃":"鎡","镄":"鐨","镅":"鎇","镆":"鏌","镇":"鎮","镈":"鎛","镉":"鎘","镊":"鑷","镋":"鎲","镌":"鐫","镍":"鎳","镎":"鎿","镏":"鎦","镐":"鎬","镑":"鎊","镒":"鎰","镓":"鎵","镔":"鑌","镕":"鎔","镖":"鏢","镗":"鏜","镘":"鏝","镙":"鏍","镚":"鏰","镛":"鏞","镜":"鏡","镝":"鏑","镞":"鏃","镟":"鏇","镠":"鏐","镡":"鐔","镢":"鐝","镣":"鐐","镤":"鏷","镥":"鑥","镦":"鐓","镧":"鑭","镨":"鐠","镩":"鑹","镪":"鏹","镫":"鐙","镬":"鑊","镭":"鐳","镮":"鐶","镯":"鐲","镰":"鐮","镱":"鐿","镲":"鑔","镳":"鑣","镴":"鑞","镵":"鑱","镶":"鑲","长":"長","门":"門","闩":"閂","闪":"閃","闫":"閆","闬":"閈","闭":"閉","问":"問","闯":"闖","闰":"閏","闱":"闈","闲":"閒","闳":"閎","间":"間","闵":"閔","闶":"閌","闷":"悶","闸":"閘","闹":"鬧","闺":"閨","闻":"聞","闼":"闥","闽":"閩","闾":"閭","闿":"闓","阀":"閥","阁":"閣","阂":"閡","阃":"閫","阄":"鬮","阅":"閱","阆":"閬","阇":"闍","阈":"閾","阉":"閹","阊":"閶","阋":"鬩","阌":"閿","阍":"閽","阎":"閻","阏":"閼","阐":"闡","阑":"闌","阒":"闃","阓":"闠","阔":"闊","阕":"闋","阖":"闔","阗":"闐","阘":"闒","阙":"闕","阚":"闞","阛":"闤","队":"隊","阳":"陽","阴":"陰","阵":"陣","阶":"階","际":"際","陆":"陸","陇":"隴","陈":"陳","陉":"陘","陕":"陝","陧":"隉","陨":"隕","险":"險","随":"隨","隐":"隱","隶":"隸","隽":"雋","难":"難","雏":"雛","雠":"讎","雳":"靂","雾":"霧","霁":"霽","霡":"霢","霭":"靄","靓":"靚","静":"靜","靥":"靨","鞑":"韃","鞒":"鞽","鞯":"韉","韦":"韋","韧":"韌","韨":"韍","韩":"韓","韪":"韙","韫":"韞","韬":"韜","韵":"韻","页":"頁","顶":"頂","顷":"頃","顸":"頇","项":"項","顺":"順","须":"須","顼":"頊","顽":"頑","顾":"顧","顿":"頓","颀":"頎","颁":"頒","颂":"頌","颃":"頏","预":"預","颅":"顱","领":"領","颇":"頗","颈":"頸","颉":"頡","颊":"頰","颋":"頲","颌":"頜","颍":"潁","颎":"熲","颏":"頦","颐":"頤","频":"頻","颒":"頮","颓":"頹","颔":"頷","颕":"頴","颖":"穎","颗":"顆","题":"題","颙":"顒","颚":"顎","颛":"顓","颜":"顏","额":"額","颞":"顳","颟":"顢","颠":"顛","颡":"顙","颢":"顥","颤":"顫","颥":"顬","颦":"顰","颧":"顴","风":"風","飏":"颺","飐":"颭","飑":"颮","飒":"颯","飓":"颶","飔":"颸","飕":"颼","飖":"颻","飗":"飀","飘":"飄","飙":"飆","飚":"飈","飞":"飛","飨":"饗","餍":"饜","饣":"飠","饤":"飣","饥":"飢","饦":"飥","饧":"餳","饨":"飩","饩":"餼","饪":"飪","饫":"飫","饬":"飭","饭":"飯","饮":"飲","饯":"餞","饰":"飾","饱":"飽","饲":"飼","饳":"飿","饴":"飴","饵":"餌","饶":"饒","饷":"餉","饸":"餄","饹":"餎","饺":"餃","饻":"餏","饼":"餅","饽":"餑","饾":"餖","饿":"餓","馀":"餘","馁":"餒","馂":"餕","馃":"餜","馄":"餛","馅":"餡","馆":"館","馇":"餷","馈":"饋","馉":"餶","馊":"餿","馋":"饞","馌":"饁","馍":"饃","馎":"餺","馏":"餾","馐":"饈","馑":"饉","馒":"饅","馓":"饊","馔":"饌","馕":"饢","马":"馬","驭":"馭","驮":"馱","驯":"馴","驰":"馳","驱":"驅","驲":"馹","驳":"駁","驴":"驢","驵":"駔","驶":"駛","驷":"駟","驸":"駙","驹":"駒","驺":"騶","驻":"駐","驼":"駝","驽":"駑","驾":"駕","驿":"驛","骀":"駘","骁":"驍","骂":"罵","骃":"駰","骄":"驕","骅":"驊","骆":"駱","骇":"駭","骈":"駢","骉":"驫","骊":"驪","骋":"騁","验":"驗","骍":"騂","骎":"駸","骏":"駿","骐":"騏","骑":"騎","骒":"騍","骓":"騅","骔":"騌","骕":"驌","骖":"驂","骗":"騙","骘":"騭","骙":"騤","骚":"騷","骛":"騖","骜":"驁","骝":"騮","骞":"騫","骟":"騸","骠":"驃","骡":"騾","骢":"驄","骣":"驏","骤":"驟","骥":"驥","骦":"驦","骧":"驤","髅":"髏","髋":"髖","髌":"髕","鬓":"鬢","鬶":"鬹","魇":"魘","魉":"魎","鱼":"魚","鱽":"魛","鱾":"魢","鱿":"魷","鲀":"魨","鲁":"魯","鲂":"魴","鲃":"䰾","鲄":"魺","鲅":"鮁","鲆":"鮃","鲇":"鮎","鲈":"鱸","鲉":"鮋","鲊":"鮓","鲋":"鮒","鲌":"鮊","鲍":"鮑","鲎":"鱟","鲏":"鮍","鲐":"鮐","鲑":"鮭","鲒":"鮚","鲓":"鮳","鲔":"鮪","鲕":"鮞","鲖":"鮦","鲗":"鰂","鲘":"鮜","鲙":"鱠","鲚":"鱭","鲛":"鮫","鲜":"鮮","鲝":"鮺","鲞":"鮝","鲟":"鱘","鲠":"鯁","鲡":"鱺","鲢":"鰱","鲣":"鰹","鲤":"鯉","鲥":"鰣","鲦":"鰷","鲧":"鯀","鲨":"鯊","鲩":"鯇","鲪":"鮶","鲫":"鯽","鲬":"鯒","鲭":"鯖","鲮":"鯪","鲯":"鯕","鲰":"鯫","鲱":"鯡","鲲":"鯤","鲳":"鯧","鲴":"鯝","鲵":"鯢","鲶":"鯰","鲷":"鯛","鲸":"鯨","鲹":"鰺","鲺":"鯴","鲻":"鯔","鲼":"鱝","鲽":"鰈","鲾":"鰏","鲿":"鱨","鳀":"鯷","鳁":"鰮","鳂":"鰃","鳃":"鰓","鳄":"鰐","鳅":"鰍","鳆":"鰒","鳇":"鰉","鳈":"鰁","鳉":"鱂","鳊":"鯿","鳋":"鰠","鳌":"鰲","鳍":"鰭","鳎":"鰨","鳏":"鰥","鳐":"鰩","鳑":"鰟","鳒":"鰜","鳓":"鰳","鳔":"鰾","鳕":"鱈","鳖":"鱉","鳗":"鰻","鳘":"鰵","鳙":"鱅","鳚":"䲁","鳛":"鰼","鳜":"鱖","鳝":"鱔","鳞":"鱗","鳟":"鱒","鳠":"鱯","鳡":"鱤","鳢":"鱧","鳣":"鱣","鳤":"䲘","鸟":"鳥","鸠":"鳩","鸡":"雞","鸢":"鳶","鸣":"鳴","鸤":"鳲","鸥":"鷗","鸦":"鴉","鸧":"鶬","鸨":"鴇","鸩":"鴆","鸪":"鴣","鸫":"鶇","鸬":"鸕","鸭":"鴨","鸮":"鴞","鸯":"鴦","鸰":"鴒","鸱":"鴟","鸲":"鴝","鸳":"鴛","鸴":"鷽","鸵":"鴕","鸶":"鷥","鸷":"鷙","鸸":"鴯","鸹":"鴰","鸺":"鵂","鸻":"鴴","鸼":"鵃","鸽":"鴿","鸾":"鸞","鸿":"鴻","鹀":"鵐","鹁":"鵓","鹂":"鸝","鹃":"鵑","鹄":"鵠","鹅":"鵝","鹆":"鵒","鹇":"鷳","鹈":"鵜","鹉":"鵡","鹊":"鵲","鹋":"鶓","鹌":"鵪","鹍":"鵾","鹎":"鵯","鹏":"鵬","鹐":"鵮","鹑":"鶉","鹒":"鶊","鹓":"鵷","鹔":"鷫","鹕":"鶘","鹖":"鶡","鹗":"鶚","鹘":"鶻","鹙":"鶖","鹚":"鷀","鹛":"鶥","鹜":"鶩","鹝":"鷊","鹞":"鷂","鹟":"鶲","鹠":"鶹","鹡":"鶺","鹢":"鷁","鹣":"鶼","鹤":"鶴","鹥":"鷖","鹦":"鸚","鹧":"鷓","鹨":"鷚","鹩":"鷯","鹪":"鷦","鹫":"鷲","鹬":"鷸","鹭":"鷺","鹮":"䴉","鹯":"鸇","鹰":"鷹","鹱":"鸌","鹲":"鸏","鹳":"鸛","鹴":"鸘","鹾":"鹺","麦":"麥","麸":"麩","麹":"麴","黄":"黃","黉":"黌","黡":"黶","黩":"黷","黪":"黲","黾":"黽","鼋":"黿","鼍":"鼉","鼗":"鞀","鼹":"鼴","齐":"齊","齑":"齏","齿":"齒","龀":"齔","龁":"齕","龂":"齗","龃":"齟","龄":"齡","龅":"齙","龆":"齠","龇":"齜","龈":"齦","龉":"齬","龊":"齪","龋":"齲","龌":"齷","龙":"龍","龚":"龔","龛":"龕","龟":"龜","鿎":"䃮","鿏":"䥑","鿔":"鎶","鿭":"鉨"};
@@ -13737,6 +14102,18 @@ function positionHeatPopover(anchorX, anchorY) {
     '📊 套餐与订阅': '📊 Plan & Subscription',
     '基准换算币种：': 'Reference Currency:',
     '语言与明暗外观': 'Language & Appearance',
+    '上下文与指标精简显示': 'Context & Metric Display',
+    '恢复上下文显示与指标默认设置': 'Restore default context display & metric settings',
+    '默认同时保留右上角进度环、顶栏推理速度、输入框底部脉冲胶囊与 API 参考估算费用；需要极简界面时，可随时切换仅顶栏显示或按需隐藏。': 'Shows the topbar context ring, inline streaming speed, composer capsule, and API reference cost estimates by default; switch to Topbar-only mode or toggle items off anytime for a minimal UI.',
+    '上下文显示位置': 'Context Display Position',
+    '切至「右上角顶栏」时底部胶囊平时自动收起，仅在满 240K 或缓存失效时浮现预警与一键 /compact 入口': 'When set to Topbar, the bottom capsule stays tucked away until context hits 240K+ or cache expires, surfacing a compact alert and one-click /compact',
+    '右上角顶栏': 'Topbar Only',
+    '输入框底部胶囊': 'Composer Capsule',
+    '同时显示（默认）': 'Show Both (Default)',
+    '顶栏常驻显示流式生成速度 (tok/s)': 'Always Show Streaming Speed in Topbar (tok/s)',
+    '关闭时隐藏顶栏内联 tok/s 徽章，点击上下文圆环仍可在详情面板查看完整输出速度与首字延迟': 'Hides the inline tok/s badge in the topbar; full speed and TTFT metrics remain available inside the context detail panel',
+    '详情面板显示 API 参考估算费用 ($)': 'Show API Reference Cost Estimates in Panels ($)',
+    '在桌面端与手机远程详情面板中显示按公开 API 单价折算的参考金额（非订阅实付），关闭可隐藏全部估算金额': 'Displays public API price-equivalent reference costs (not actual subscription charges) in desktop and mobile remote detail panels; toggle off to hide all estimates',
     '桌面功能显示开关': 'Desktop Feature Toggles',
     '对话自动化与安全策略': 'Chat Automation & Safety',
     '自定义强调色与顶栏分项配色': 'Custom Accent & Topbar Colors',
@@ -13922,6 +14299,12 @@ function positionHeatPopover(anchorX, anchorY) {
     '注：高占用与超限告警色独立保留，不被常态颜色覆盖。': 'Note: High-usage and overflow alert colors remain independent.',
     '全部恢复跟随主题': 'Reset All to Theme',
     '当前套餐：读取中…': 'Current Plan: Loading…',
+    '历史对话全文搜索': 'Full-Text Conversation Search',
+    '在软件搜索框下方同步检索历史正文、代码与命令，点击直达对应轮次（支持 ⌘/Ctrl+Shift+F 独立唤起）': 'Search past chat text, code blocks, and commands below the search box, or press ⌘/Ctrl+Shift+F to open the search modal',
+    '消息原地编辑重发': 'Inline Message Edit & Resend',
+    '在已发消息下方显示编辑按钮；修改后重发会撤回此条之后的全部对话记录并重新生成（默认保留本地代码改动）': 'Show an edit button below sent messages; resending reverts this turn and all later messages before regenerating (keeps local file edits by default)',
+    '每轮回复底部用量条': 'Per-Turn Usage Footer',
+    '在每条已完成回复下方显示一行精简统计（模型、缓存命中率、Token 与可选参考费用），悬停可看明细': 'Show a compact summary below each completed reply (model, cache hit rate, tokens, and optional ref cost). Hover for details.',
     '额度池同步中…': 'Syncing quota pools…',
     '按当前套餐配额执行': 'Follows active plan quota',
     'Ultra 套餐子档：': 'Ultra Sub-tier:',
@@ -14276,7 +14659,16 @@ function positionHeatPopover(anchorX, anchorY) {
     '本月': '本月',
     '年度使用': '年度使用',
     '本年': '本年',
-    '无限': '無限'
+    '无限': '無限',
+    '默认同时保留右上角进度环、顶栏推理速度、输入框底部脉冲胶囊与 API 参考估算费用；需要极简界面时，可随时切换仅顶栏显示或按需隐藏。': '預設顯示右上角進度環、頂部列的推理速度、輸入框底部的脈衝膠囊與 API 參考金額。可隨時切換為僅在頂部列顯示，或依需要隱藏個別項目。',
+    '关闭时隐藏顶栏内联 tok/s 徽章，点击上下文圆环仍可在详情面板查看完整输出速度与首字延迟': '關閉後，頂部列會隱藏 tok/s 徽章。仍可點選上下文圓環，在明細視窗檢視完整輸出速度與首字延遲。',
+    '详情面板显示 API 参考估算费用 ($)': '在明細視窗顯示 API 參考金額 ($)',
+    '在桌面端与手机远程详情面板中显示按公开 API 单价折算的参考金额（非订阅实付），关闭可隐藏全部估算金额': '在桌面版與手機遠端的明細視窗顯示依公開 API 單價估算的參考金額（非訂閱實付金額），關閉後會隱藏所有估算金額。',
+    '在软件搜索框下方同步检索历史正文、代码与命令，点击直达对应轮次（支持 ⌘/Ctrl+Shift+F 独立唤起）': '在軟體搜尋框下方同步搜尋過往正文、程式碼與指令，點選直達對應輪次（支援 ⌘/Ctrl+Shift+F 獨立喚起）',
+    '在已发消息下方显示编辑按钮；修改后重发会撤回此条之后的全部对话记录并重新生成（默认保留本地代码改动）': '在已傳送的訊息下方顯示編輯按鈕。修改後重新傳送會撤回這則訊息之後的所有對話紀錄並重新生成回覆。預設保留本機的程式碼變更。',
+    '在每条已完成回复下方显示一行精简统计（模型、缓存命中率、Token 与可选参考费用），悬停可看明细': '在每則已完成的回覆下方顯示一行精簡統計（模型、快取命中率、Token 與選用的 API 參考金額），將游標移到用量條即可檢視明細。',
+    '（已配置 Token；留空保留原值，或点「仅绑定外部域名」免 Token）': '（已設定 Token；留空保留原值，或點選「僅綁定外部網域」免 Token）',
+    '免登录临时隧道无需注册即可使用，但域名为一次性地址（电脑热更新、重启或休眠断网后会作废换新）。如需永久固定网址，可在下方绑定固定域名：若本机已有外部托管隧道（如系统 cloudflared / tunnel-ctl）反代本服务，仅填域名、留空 Token 即可启用。': '免登入臨時通道無需註冊即可使用，但網域為一次性位址（電腦熱更新、重新啟動或休眠斷網後會作廢換新）。如需永久固定網址，可在下方綁定固定網域：若本機已有外部代管通道（如系統 cloudflared / tunnel-ctl）反代本服務，僅填網域、留空 Token 即可啟用。'
   };
 
   const SUITE_SUPPORTED_LOCALES = [
@@ -14295,12 +14687,24 @@ function positionHeatPopover(anchorX, anchorY) {
     terminals: [],
     platform: (typeof navigator !== 'undefined' && /win/i.test(navigator.platform || navigator.userAgent || '')) ? 'win32' : 'darwin'
   };
+  function normalizeContextDisplayMode(raw) {
+    const clean = String(raw || '').trim().toLowerCase();
+    if (clean === 'topbar' || clean === 'footer') return clean;
+    return 'both';
+  }
+
   let suiteEnhancerPrefs = {
     autoAccept: false,
     ghostSuggest: true,
     autoCompact: true,
     longFold: true,
+    transcriptSearch: true,
+    inlineMessageEdit: true,
+    turnFooterStats: false,
     quickBuiltinAutoSend: false,
+    contextDisplayMode: 'both',
+    showTopbarSpeed: true,
+    showApiReferenceCost: true,
     dockBadgeEnabled: true,
     dockBadgeStyle: 'capsule',
     dockBadgeColorTier: true,
@@ -14979,7 +15383,7 @@ function positionHeatPopover(anchorX, anchorY) {
     showQuotaPill: true,
     showChannelMeta: true,
     showSidebar: true,
-    showThinking: true,
+    showThinking: false,
     showQuickChips: true,
     showComposerTools: true,
     showApprovals: true
@@ -15096,7 +15500,11 @@ function positionHeatPopover(anchorX, anchorY) {
   function suiteTr(zh, en) {
     const entry = findSupportedLocaleEntry(suiteEnhancerPrefs.locale);
     if (entry.hansCode === 'en') return en;
-    if (entry.code === 'zh-TW') return convertSuiteToZhTW(zh);
+    if (entry.code === 'zh-TW') {
+      return Object.prototype.hasOwnProperty.call(SUITE_ZH_TW_UI_DICT, zh)
+        ? SUITE_ZH_TW_UI_DICT[zh]
+        : convertSuiteToZhTW(zh);
+    }
     return zh;
   }
 
@@ -15151,9 +15559,27 @@ function positionHeatPopover(anchorX, anchorY) {
     if (lsAutoCompact === 'true' || lsAutoCompact === 'false') suiteEnhancerPrefs.autoCompact = lsAutoCompact !== 'false';
     const lsLongFold = localStorage?.getItem?.('ag_suite_long_fold');
     if (lsLongFold === 'true' || lsLongFold === 'false') suiteEnhancerPrefs.longFold = lsLongFold !== 'false';
+    const lsTranscriptSearch = localStorage?.getItem?.('ag_suite_transcript_search');
+    if (lsTranscriptSearch === 'true' || lsTranscriptSearch === 'false') suiteEnhancerPrefs.transcriptSearch = lsTranscriptSearch !== 'false';
+    const lsInlineEdit = localStorage?.getItem?.('ag_suite_inline_message_edit');
+    if (lsInlineEdit === 'true' || lsInlineEdit === 'false') suiteEnhancerPrefs.inlineMessageEdit = lsInlineEdit !== 'false';
+    const lsTurnFooter = localStorage?.getItem?.('ag_suite_turn_footer_stats');
+    if (lsTurnFooter === 'true' || lsTurnFooter === 'false') suiteEnhancerPrefs.turnFooterStats = lsTurnFooter === 'true';
     const lsQuickAutoSend = localStorage?.getItem?.('ag_suite_quick_builtin_autosend');
     if (lsQuickAutoSend === 'true' || lsQuickAutoSend === 'false') {
       suiteEnhancerPrefs.quickBuiltinAutoSend = lsQuickAutoSend === 'true';
+    }
+    const lsCtxPos = localStorage?.getItem?.('ag_suite_context_display_mode');
+    if (lsCtxPos) {
+      suiteEnhancerPrefs.contextDisplayMode = normalizeContextDisplayMode(lsCtxPos);
+    }
+    const lsShowSpeed = localStorage?.getItem?.('ag_suite_show_topbar_speed');
+    if (lsShowSpeed === 'true' || lsShowSpeed === 'false') {
+      suiteEnhancerPrefs.showTopbarSpeed = lsShowSpeed === 'true';
+    }
+    const lsShowRefCost = localStorage?.getItem?.('ag_suite_show_api_ref_cost');
+    if (lsShowRefCost === 'true' || lsShowRefCost === 'false') {
+      suiteEnhancerPrefs.showApiReferenceCost = lsShowRefCost === 'true';
     }
     const lsDockEnabled = localStorage?.getItem?.('ag_suite_dock_badge_enabled');
     if (lsDockEnabled === 'true' || lsDockEnabled === 'false') {
@@ -15364,10 +15790,12 @@ function positionHeatPopover(anchorX, anchorY) {
     const activeLocale = suiteEnhancerPrefs.locale || 'zh-TW';
     const hansLangVal = curEntry.hansCode === 'en' ? 'en' : (curEntry.hansCode === 'zh-TW' ? 'zh-TW' : 'zh');
     const capsuleLangVal = curEntry.capsuleLang === 'en' ? 'en' : (curEntry.capsuleLang === 'zh-TW' ? 'zh-TW' : 'zh');
+    const activeCtxPos = normalizeContextDisplayMode(suiteEnhancerPrefs.contextDisplayMode);
     try {
       if (typeof document !== 'undefined' && document.documentElement?.setAttribute) {
         document.documentElement.setAttribute('data-ag-suite-locale', activeLocale);
         document.documentElement.setAttribute('data-ag-hans-lang', hansLangVal);
+        document.documentElement.setAttribute('data-ag-context-display-mode', activeCtxPos);
       }
     } catch {}
     try {
@@ -15380,7 +15808,13 @@ function positionHeatPopover(anchorX, anchorY) {
       localStorage?.setItem?.('ag_suite_ghost_suggest', suiteEnhancerPrefs.ghostSuggest ? 'true' : 'false');
       localStorage?.setItem?.('ag_suite_auto_compact', suiteEnhancerPrefs.autoCompact !== false ? 'true' : 'false');
       localStorage?.setItem?.('ag_suite_long_fold', suiteEnhancerPrefs.longFold !== false ? 'true' : 'false');
+      localStorage?.setItem?.('ag_suite_transcript_search', suiteEnhancerPrefs.transcriptSearch !== false ? 'true' : 'false');
+      localStorage?.setItem?.('ag_suite_inline_message_edit', suiteEnhancerPrefs.inlineMessageEdit !== false ? 'true' : 'false');
+      localStorage?.setItem?.('ag_suite_turn_footer_stats', suiteEnhancerPrefs.turnFooterStats ? 'true' : 'false');
       localStorage?.setItem?.('ag_suite_quick_builtin_autosend', suiteEnhancerPrefs.quickBuiltinAutoSend ? 'true' : 'false');
+      localStorage?.setItem?.('ag_suite_context_display_mode', activeCtxPos);
+      localStorage?.setItem?.('ag_suite_show_topbar_speed', suiteEnhancerPrefs.showTopbarSpeed ? 'true' : 'false');
+      localStorage?.setItem?.('ag_suite_show_api_ref_cost', suiteEnhancerPrefs.showApiReferenceCost ? 'true' : 'false');
       localStorage?.setItem?.('ag_suite_dock_badge_enabled', suiteEnhancerPrefs.dockBadgeEnabled !== false ? 'true' : 'false');
       localStorage?.setItem?.('ag_suite_dock_badge_style', suiteEnhancerPrefs.dockBadgeStyle === 'badge' ? 'badge' : 'capsule');
       localStorage?.setItem?.('ag_suite_dock_badge_color_tier', suiteEnhancerPrefs.dockBadgeColorTier !== false ? 'true' : 'false');
@@ -15411,7 +15845,13 @@ function positionHeatPopover(anchorX, anchorY) {
             ghostSuggest: suiteEnhancerPrefs.ghostSuggest,
             autoCompact: suiteEnhancerPrefs.autoCompact !== false,
             longFold: suiteEnhancerPrefs.longFold !== false,
+            transcriptSearch: suiteEnhancerPrefs.transcriptSearch !== false,
+            inlineMessageEdit: suiteEnhancerPrefs.inlineMessageEdit !== false,
+            turnFooterStats: Boolean(suiteEnhancerPrefs.turnFooterStats),
             quickBuiltinAutoSend: Boolean(suiteEnhancerPrefs.quickBuiltinAutoSend),
+            contextDisplayMode: activeCtxPos,
+            showTopbarSpeed: Boolean(suiteEnhancerPrefs.showTopbarSpeed),
+            showApiReferenceCost: Boolean(suiteEnhancerPrefs.showApiReferenceCost),
             dockBadgeEnabled: suiteEnhancerPrefs.dockBadgeEnabled !== false,
             dockBadgeStyle: suiteEnhancerPrefs.dockBadgeStyle === 'badge' ? 'badge' : 'capsule',
             dockBadgeColorTier: suiteEnhancerPrefs.dockBadgeColorTier !== false,
@@ -15514,9 +15954,10 @@ function positionHeatPopover(anchorX, anchorY) {
       if (node.nodeType === 3) {
         if (isProtectedSuiteLocaleSubtree(node)) return;
         const cur = node.nodeValue !== undefined ? node.nodeValue : node.textContent;
+        const prevRec = suiteTextOriginals.get(node);
+        if (prevRec && prevRec.translated === cur) return;
         const next = translateSuiteString(cur, dict, patternsList, transformFn);
         if (next && next !== cur) {
-          const prevRec = suiteTextOriginals.get(node);
           const orig = prevRec ? prevRec.orig : cur;
           suiteTextOriginals.set(node, { orig, translated: next });
           if (node.nodeValue !== undefined) node.nodeValue = next;
@@ -15529,21 +15970,24 @@ function positionHeatPopover(anchorX, anchorY) {
         const tag = String(node.tagName || '').toUpperCase();
         if ((!node.childNodes || node.childNodes.length === 0) && tag !== 'INPUT' && tag !== 'TEXTAREA' && node.textContent) {
           const curLeaf = node.textContent;
-          const nextLeaf = translateSuiteString(curLeaf, dict, patternsList, transformFn);
-          if (nextLeaf && nextLeaf !== curLeaf) {
-            const prevLeaf = suiteLeafOriginals.get(node);
-            suiteLeafOriginals.set(node, { orig: prevLeaf ? prevLeaf.orig : curLeaf, translated: nextLeaf });
-            node.textContent = nextLeaf;
+          const prevLeaf = suiteLeafOriginals.get(node);
+          if (!(prevLeaf && prevLeaf.translated === curLeaf)) {
+            const nextLeaf = translateSuiteString(curLeaf, dict, patternsList, transformFn);
+            if (nextLeaf && nextLeaf !== curLeaf) {
+              suiteLeafOriginals.set(node, { orig: prevLeaf ? prevLeaf.orig : curLeaf, translated: nextLeaf });
+              node.textContent = nextLeaf;
+            }
           }
         }
         for (const attrName of ['title', 'placeholder', 'aria-label']) {
           const attrVal = node.getAttribute?.(attrName);
           if (!attrVal) continue;
+          const prevAttr = suiteAttrOriginals.get(node)?.get(attrName);
+          if (prevAttr && prevAttr.translated === attrVal) continue;
           const nextAttr = translateSuiteString(attrVal, dict, patternsList, transformFn);
           if (nextAttr && nextAttr !== attrVal) {
             let map = suiteAttrOriginals.get(node);
             if (!map) suiteAttrOriginals.set(node, (map = new Map()));
-            const prevAttr = map.get(attrName);
             map.set(attrName, { orig: prevAttr ? prevAttr.orig : attrVal, translated: nextAttr });
             node.setAttribute(attrName, nextAttr);
           }
@@ -15754,17 +16198,74 @@ function positionHeatPopover(anchorX, anchorY) {
     }
   }
 
+  function syncContextDisplayControls() {
+    const mode = normalizeContextDisplayMode(suiteEnhancerPrefs.contextDisplayMode);
+    const btnTop = el('set-ctx-pos-topbar');
+    const btnFoot = el('set-ctx-pos-footer');
+    const btnBoth = el('set-ctx-pos-both');
+    setPillActive(btnTop, mode === 'topbar');
+    setPillActive(btnFoot, mode === 'footer');
+    setPillActive(btnBoth, mode === 'both');
+    if (btnTop) btnTop.setAttribute('aria-pressed', String(mode === 'topbar'));
+    if (btnFoot) btnFoot.setAttribute('aria-pressed', String(mode === 'footer'));
+    if (btnBoth) btnBoth.setAttribute('aria-pressed', String(mode === 'both'));
+    const chkSpeed = el('set-show-topbar-speed');
+    if (chkSpeed) chkSpeed.checked = Boolean(suiteEnhancerPrefs.showTopbarSpeed);
+    const chkCost = el('set-show-api-ref-cost');
+    if (chkCost) chkCost.checked = Boolean(suiteEnhancerPrefs.showApiReferenceCost);
+  }
+
+  function getContextDisplayPrefs() {
+    return {
+      contextDisplayMode: normalizeContextDisplayMode(suiteEnhancerPrefs.contextDisplayMode),
+      showTopbarSpeed: Boolean(suiteEnhancerPrefs.showTopbarSpeed),
+      showApiReferenceCost: Boolean(suiteEnhancerPrefs.showApiReferenceCost)
+    };
+  }
+
+  async function setContextDisplayPrefs(partialPrefs = {}, opts = {}) {
+    const savePayload = {};
+    if (partialPrefs && typeof partialPrefs === 'object') {
+      if (partialPrefs.contextDisplayMode !== undefined) {
+        suiteEnhancerPrefs.contextDisplayMode = normalizeContextDisplayMode(partialPrefs.contextDisplayMode);
+        savePayload.contextDisplayMode = suiteEnhancerPrefs.contextDisplayMode;
+      }
+      if (typeof partialPrefs.showTopbarSpeed === 'boolean') {
+        suiteEnhancerPrefs.showTopbarSpeed = partialPrefs.showTopbarSpeed;
+        savePayload.showTopbarSpeed = suiteEnhancerPrefs.showTopbarSpeed;
+      }
+      if (typeof partialPrefs.showApiReferenceCost === 'boolean') {
+        suiteEnhancerPrefs.showApiReferenceCost = partialPrefs.showApiReferenceCost;
+        savePayload.showApiReferenceCost = suiteEnhancerPrefs.showApiReferenceCost;
+      }
+    }
+    syncContextDisplayControls();
+    applySuiteFeatureFlags();
+    dispatchSuitePrefsChanged();
+    if (opts.syncHost !== false && Object.keys(savePayload).length > 0) {
+      await saveSuiteUiPrefs(savePayload);
+    }
+    return getContextDisplayPrefs();
+  }
+
   function applySuiteFeatureFlags() {
+    const activeCtxPos = normalizeContextDisplayMode(suiteEnhancerPrefs.contextDisplayMode);
     if (host?.setAttribute && host?.removeAttribute) {
       const toggleAttr = (attr, visible) => {
         if (visible === false) host.setAttribute(attr, 'true');
         else host.removeAttribute(attr);
       };
+      toggleAttr('data-hide-context-ring', activeCtxPos !== 'footer');
+      toggleAttr('data-hide-inline-speed', Boolean(suiteEnhancerPrefs.showTopbarSpeed));
+      toggleAttr('data-hide-api-cost', Boolean(suiteEnhancerPrefs.showApiReferenceCost));
       toggleAttr('data-hide-tokens', suiteFeatureFlags.showTopbarTokens);
       toggleAttr('data-hide-context', suiteFeatureFlags.showTopbarContext);
       toggleAttr('data-hide-cli', suiteFeatureFlags.showTopbarCli);
       toggleAttr('data-hide-quota', suiteFeatureFlags.showTopbarQuota);
       toggleAttr('data-hide-remote', suiteFeatureFlags.showTopbarRemote);
+    }
+    if (!suiteEnhancerPrefs.showApiReferenceCost && typeof activeTokenView !== 'undefined' && activeTokenView === 'cost' && typeof switchTokenView === 'function') {
+      switchTokenView('tokens');
     }
     if (suiteFeatureFlags.showTopbarTokens === false) {
       const pTok = el('panel-tokens');
@@ -15809,6 +16310,7 @@ function positionHeatPopover(anchorX, anchorY) {
         }
       }
     }
+    syncContextDisplayControls();
     syncFeatureFlagControls();
     applySuiteFeatureFlags();
     dispatchSuitePrefsChanged();
@@ -16080,9 +16582,11 @@ function positionHeatPopover(anchorX, anchorY) {
     }
 
     if (st.axTrusted === false) {
+      const targetName = st.launchMode === 'app-bundle' ? 'AntigravityDockOverlay' : 'Antigravity（或 AntigravityDockOverlay）';
+      const targetEn = st.launchMode === 'app-bundle' ? 'AntigravityDockOverlay' : 'Antigravity (or AntigravityDockOverlay)';
       setDockBadgeStatusNote(
-        '需要开启「辅助功能」权限才能在 Dock 图标上显示提醒，请点击右上角「前往开启权限」并勾选放行',
-        'Accessibility permission is required to show alerts on the Dock icon. Click "Grant Access" above to enable it.',
+        `需要开启「辅助功能」权限才能在 Dock 图标上显示提醒，请点击右上角「前往开启权限」并在列表中勾选 ${targetName}`,
+        `Accessibility permission is required to show alerts on the Dock icon. Click "Grant Access" above and enable ${targetEn}.`,
         'warn',
         false
       );
@@ -16201,12 +16705,18 @@ function positionHeatPopover(anchorX, anchorY) {
     const chkGhost = el('set-ghost-suggest');
     const chkCompact = el('set-auto-compact');
     const chkLongFold = el('set-long-fold');
+    const chkTranscriptSearch = el('set-transcript-search');
+    const chkInlineEdit = el('set-inline-message-edit');
+    const chkTurnFooter = el('set-turn-footer-stats');
     const chkQuickBuiltinAutoSend = el('set-quick-builtin-autosend');
     const chkEngLbl = el('set-english-labels');
     if (chkAuto) chkAuto.checked = Boolean(suiteEnhancerPrefs.autoAccept);
     if (chkGhost) chkGhost.checked = Boolean(suiteEnhancerPrefs.ghostSuggest);
     if (chkCompact) chkCompact.checked = suiteEnhancerPrefs.autoCompact !== false;
     if (chkLongFold) chkLongFold.checked = suiteEnhancerPrefs.longFold !== false;
+    if (chkTranscriptSearch) chkTranscriptSearch.checked = suiteEnhancerPrefs.transcriptSearch !== false;
+    if (chkInlineEdit) chkInlineEdit.checked = suiteEnhancerPrefs.inlineMessageEdit !== false;
+    if (chkTurnFooter) chkTurnFooter.checked = Boolean(suiteEnhancerPrefs.turnFooterStats);
     if (chkQuickBuiltinAutoSend) chkQuickBuiltinAutoSend.checked = Boolean(suiteEnhancerPrefs.quickBuiltinAutoSend);
     if (chkEngLbl) chkEngLbl.checked = Boolean(suiteEnhancerPrefs.englishLabels);
     try {
@@ -16214,6 +16724,7 @@ function positionHeatPopover(anchorX, anchorY) {
         document.querySelectorAll('[data-agy-hans-ui]')?.forEach?.(node => node.remove?.());
       }
     } catch {}
+    syncContextDisplayControls();
     syncFeatureFlagControls();
     applySuiteFeatureFlags();
     syncLanguageDropdownOptions();
@@ -16549,8 +17060,26 @@ function positionHeatPopover(anchorX, anchorY) {
     if (typeof uiPrefs.longFold === 'boolean') {
       suiteEnhancerPrefs.longFold = uiPrefs.longFold;
     }
+    if (typeof uiPrefs.transcriptSearch === 'boolean') {
+      suiteEnhancerPrefs.transcriptSearch = uiPrefs.transcriptSearch;
+    }
+    if (typeof uiPrefs.inlineMessageEdit === 'boolean') {
+      suiteEnhancerPrefs.inlineMessageEdit = uiPrefs.inlineMessageEdit;
+    }
+    if (typeof uiPrefs.turnFooterStats === 'boolean') {
+      suiteEnhancerPrefs.turnFooterStats = uiPrefs.turnFooterStats;
+    }
     if (typeof uiPrefs.quickBuiltinAutoSend === 'boolean') {
       suiteEnhancerPrefs.quickBuiltinAutoSend = uiPrefs.quickBuiltinAutoSend;
+    }
+    if (typeof uiPrefs.contextDisplayMode === 'string' && uiPrefs.contextDisplayMode.trim()) {
+      suiteEnhancerPrefs.contextDisplayMode = normalizeContextDisplayMode(uiPrefs.contextDisplayMode);
+    }
+    if (typeof uiPrefs.showTopbarSpeed === 'boolean') {
+      suiteEnhancerPrefs.showTopbarSpeed = uiPrefs.showTopbarSpeed;
+    }
+    if (typeof uiPrefs.showApiReferenceCost === 'boolean') {
+      suiteEnhancerPrefs.showApiReferenceCost = uiPrefs.showApiReferenceCost;
     }
     if (typeof uiPrefs.dockBadgeEnabled === 'boolean') {
       suiteEnhancerPrefs.dockBadgeEnabled = uiPrefs.dockBadgeEnabled;
@@ -17264,7 +17793,7 @@ function positionHeatPopover(anchorX, anchorY) {
 
     const switchingTunnelMode = Boolean(
       remoteSettingsState.busy &&
-      (remoteSettingsState.pendingAction === 'quick' || remoteSettingsState.pendingAction === 'named')
+      (remoteSettingsState.pendingAction === 'quick' || remoteSettingsState.pendingAction === 'named' || remoteSettingsState.pendingAction === 'external')
     );
     if (switchingTunnelMode) {
       channels = channels.map(ch => (ch.key === 'tunnel'
@@ -17321,7 +17850,7 @@ function positionHeatPopover(anchorX, anchorY) {
       c && c.key === 'tailscale' && c.available
       && (c.httpsUrl || (c.entryBaseUrl && String(c.entryBaseUrl).startsWith('https://')) || String(c.url || '').startsWith('https://'))
     );
-    const activeChannel = availableList.find(c => c.key === 'tunnel' && c.available && c.mode === 'named')
+    const activeChannel = availableList.find(c => c.key === 'tunnel' && c.available && (c.mode === 'named' || c.mode === 'external'))
       || availableList.find(c => isTsHttpsCh(c))
       || availableList.find(c => c.key === 'lan')
       || availableList.find(c => c.key === 'tailscale')
@@ -17334,7 +17863,7 @@ function positionHeatPopover(anchorX, anchorY) {
     const busyAny = Boolean(remoteSettingsState.loading || remoteSettingsState.busy);
     const switchingTunnelMode = Boolean(
       remoteSettingsState.busy &&
-      (remoteSettingsState.pendingAction === 'quick' || remoteSettingsState.pendingAction === 'named')
+      (remoteSettingsState.pendingAction === 'quick' || remoteSettingsState.pendingAction === 'named' || remoteSettingsState.pendingAction === 'external')
     );
 
     const channelsHtml = `<div class="ag-rp-channels">${channels.map(ch => {
@@ -17343,9 +17872,14 @@ function positionHeatPopover(anchorX, anchorY) {
         const isStarting = switchingTunnelMode || ch.state === 'starting';
         const isRunning = !switchingTunnelMode && ch.state === 'running' && ch.available;
         const checked = !switchingTunnelMode && Boolean(ch.enabled || isRunning || ch.state === 'starting');
+        const isExternalMode = ch.mode === 'external';
         const isNamedMode = ch.mode === 'named';
-        const modeHint = isNamedMode ? suiteTr('固定域名', 'Fixed Domain') : suiteTr('免登录零配置', 'Quick (Zero-Config)');
-        const cfgBtnLabel = isNamedMode ? suiteTr('固定域名 ▾', 'Fixed Domain ▾') : suiteTr('免登录零配置 ▾', 'Zero-Config ▾');
+        const modeHint = isExternalMode
+          ? suiteTr('外部托管', 'External')
+          : (isNamedMode ? suiteTr('固定域名', 'Fixed Domain') : suiteTr('免登录零配置', 'Quick (Zero-Config)'));
+        const cfgBtnLabel = isExternalMode
+          ? suiteTr('外部托管 ▾', 'External ▾')
+          : (isNamedMode ? suiteTr('固定域名 ▾', 'Fixed Domain ▾') : suiteTr('免登录零配置 ▾', 'Zero-Config ▾'));
         const statusHint = switchingTunnelMode
           ? (remoteSettingsState.pendingAction === 'quick'
               ? suiteTr('正在切换临时隧道…', 'Switching to quick tunnel…')
@@ -17354,9 +17888,11 @@ function positionHeatPopover(anchorX, anchorY) {
             ? (ch.displayHost || suiteTr('正在分配公网隧道…', 'Provisioning Tunnel…'))
             : (isRunning
                 ? (ch.displayHost || modeHint)
-                : (ch.binaryAvailable === false
-                    ? suiteTr('尚未安装公网通道组件（cloudflared），复制下方命令安装即可启用', 'Public tunnel component (cloudflared) not installed — copy the command below to install')
-                    : suiteTr('免登录零配置 · 点击启用', 'Zero-Config · Click to enable')));
+                : (isExternalMode
+                    ? suiteTr('外部托管固定域名 · 点击启用', 'External Managed Domain · Click to enable')
+                    : (ch.binaryAvailable === false
+                        ? suiteTr('尚未安装公网通道组件（cloudflared），复制下方命令安装即可启用', 'Public tunnel component (cloudflared) not installed — copy the command below to install')
+                        : suiteTr('免登录零配置 · 点击启用', 'Zero-Config · Click to enable'))));
         return `
           <div id="ag-rp-tunnel-toggle" class="ag-rp-channel ag-rp-check" role="checkbox" tabindex="0" aria-checked="${checked ? 'true' : 'false'}" data-ch="tunnel" data-active="${activeKey === 'tunnel' ? 'true' : 'false'}" data-disabled="${busyAny ? 'true' : 'false'}">
             <span class="ag-rp-ch-check">
@@ -17429,8 +17965,8 @@ function positionHeatPopover(anchorX, anchorY) {
     const tunnelTokenDraft = remoteSettingsState.draftToken || '';
     const hasSavedToken = Boolean(tunnelCh?.hasTunnelToken || tunnelCh?.hasToken || data?.hasTunnelToken);
     const tokenConfiguredHint = hasSavedToken
-      ? suiteTr('（已配置 Token，留空保留原值）', '(Token saved — leave blank to keep)')
-      : suiteTr('（从 Cloudflare Zero Trust → Tunnels 获取）', '(From Cloudflare Zero Trust → Tunnels)');
+      ? suiteTr('（已配置 Token；留空保留原值，或点「仅绑定外部域名」免 Token）', '(Token saved — leave blank to keep, or use External Managed)')
+      : suiteTr('（选填：本机已有外部托管隧道时留空即可；否则从 Cloudflare Zero Trust → Tunnels 获取）', '(Optional: leave blank for external managed tunnel; or paste from Cloudflare Zero Trust → Tunnels)');
 
     const formHtml = remoteSettingsState.tunnelConfigOpen ? `
       <div id="ag-rp-tunnel-form" class="ag-rp-tunnel-form">
@@ -17438,7 +17974,7 @@ function positionHeatPopover(anchorX, anchorY) {
           <span>${escapeSuiteHtml(suiteTr('Cloudflare 固定域名（可选高级配置）', 'Cloudflare Fixed Domain (Optional)'))}</span>
           <a id="ag-rp-cf-get-token" href="https://one.dash.cloudflare.com/?to=/:account/networks/tunnels" target="_blank" rel="noopener noreferrer" style="color:var(--ag-link,var(--ag-custom-token-accent,var(--ag-token-accent-default,#a78bfa)));text-decoration:none;font-weight:500;">${escapeSuiteHtml(suiteTr('前往 Cloudflare 获取 Token →', 'Get Token on Cloudflare →'))}</a>
         </div>
-        <div class="ag-rp-tunnel-sub">${escapeSuiteHtml(suiteTr('免登录临时隧道无需注册即可使用，但域名为一次性地址（电脑热更新、重启或休眠断网后会作废换新）。如需永久固定网址，请在下方绑定自己的 Cloudflare 固定域名。', 'Quick Tunnel works without login, but its URL is one-time and expires after live reload, restart, or sleep. Bind your own Cloudflare fixed domain below for a permanent URL.'))}</div>
+        <div class="ag-rp-tunnel-sub">${escapeSuiteHtml(suiteTr('免登录临时隧道无需注册即可使用，但域名为一次性地址（电脑热更新、重启或休眠断网后会作废换新）。如需永久固定网址，可在下方绑定固定域名：若本机已有外部托管隧道（如系统 cloudflared / tunnel-ctl）反代本服务，仅填域名、留空 Token 即可启用。', 'Quick Tunnel works without login, but its URL is one-time and expires after live reload, restart, or sleep. Bind your fixed domain below: if this machine already proxies the port via an external cloudflared tunnel, enter only the domain and leave Token blank.'))}</div>
         <label style="display:flex;flex-direction:column;gap:4px;">
           <span>${escapeSuiteHtml(suiteTr('自定义域名（例: ag.example.com）', 'Custom Hostname (e.g. ag.example.com)'))}</span>
           <input id="ag-rp-cf-host" class="ag-rp-input" type="text" placeholder="ag.example.com" value="${escapeSuiteHtml(tunnelHostDraft)}" />
@@ -17448,7 +17984,8 @@ function positionHeatPopover(anchorX, anchorY) {
           <input id="ag-rp-cf-token" class="ag-rp-input" type="password" placeholder="eyJ..." value="${escapeSuiteHtml(tunnelTokenDraft)}" />
         </label>
         <div class="ag-rp-form-actions">
-          <button id="ag-rp-cf-save" class="ag-rp-btn primary" type="button" ${busyAny ? 'disabled' : ''}>${remoteSettingsState.pendingAction === 'named' && remoteSettingsState.busy ? '<span class="ag-rp-spin"></span>' : ''}${escapeSuiteHtml(suiteTr('保存并启用', 'Save & Enable'))}</button>
+          <button id="ag-rp-cf-save" class="ag-rp-btn primary" type="button" ${busyAny ? 'disabled' : ''}>${(remoteSettingsState.pendingAction === 'named' || remoteSettingsState.pendingAction === 'external') && remoteSettingsState.busy ? '<span class="ag-rp-spin"></span>' : ''}${escapeSuiteHtml(suiteTr('保存并启用', 'Save & Enable'))}</button>
+          ${hasSavedToken ? `<button id="ag-rp-cf-external" class="ag-rp-btn" type="button" ${busyAny ? 'disabled' : ''}>${remoteSettingsState.pendingAction === 'external' && remoteSettingsState.busy ? '<span class="ag-rp-spin"></span>' : ''}${escapeSuiteHtml(suiteTr('仅绑定外部域名（免 Token）', 'External Managed (No Token)'))}</button>` : ''}
           <button id="ag-rp-cf-quick" class="ag-rp-btn" type="button" ${busyAny ? 'disabled' : ''}>${remoteSettingsState.pendingAction === 'quick' && remoteSettingsState.busy ? '<span class="ag-rp-spin"></span>' : ''}${escapeSuiteHtml(suiteTr('改用免登录临时隧道', 'Use Quick Tunnel'))}</button>
           <button id="ag-rp-cf-cancel" class="ag-rp-btn" type="button">${escapeSuiteHtml(suiteTr('取消', 'Cancel'))}</button>
         </div>
@@ -17456,7 +17993,7 @@ function positionHeatPopover(anchorX, anchorY) {
     ` : '';
 
     const installGuide = resolveCloudflaredInstallGuideForSettings(data);
-    const missingCloudflared = tunnelCh?.binaryAvailable === false;
+    const missingCloudflared = tunnelCh?.mode !== 'external' && tunnelCh?.binaryAvailable === false;
     const copiedInstallRecent = (Date.now() - remoteSettingsState.installCopiedAt) < 2000;
     const platformTabsHtml = [
       ['darwin', 'macOS'],
@@ -17507,6 +18044,7 @@ function positionHeatPopover(anchorX, anchorY) {
     const showQuickTunnelHint = Boolean(
       tunnelCh
       && tunnelCh.mode !== 'named'
+      && tunnelCh.mode !== 'external'
       && (tunnelCh.enabled || tunnelCh.state === 'running' || tunnelCh.state === 'starting')
     );
     const quickTunnelHintHtml = showQuickTunnelHint
@@ -17635,8 +18173,23 @@ function positionHeatPopover(anchorX, anchorY) {
         renderRemoteSettingsChannels();
         return;
       }
-      if (!token && !hasSavedToken) {
-        remoteSettingsState.error = suiteTr('首次配置固定域名请粘贴 Cloudflare Tunnel Token', 'Paste Cloudflare Tunnel Token for fixed domain');
+      const useExternal = !token && (!hasSavedToken || tunnelCh?.mode === 'external');
+      void configureRemoteSettings({
+        enabled: true,
+        enabledChannels: { tunnel: true },
+        tunnelMode: useExternal ? 'external' : 'named',
+        tunnelHostname: hostname,
+        ...(token ? { tunnelToken: token } : {})
+      });
+    });
+
+    root.querySelector('#ag-rp-cf-external')?.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const hostname = String(hostInput?.value ?? remoteSettingsState.draftHost ?? '').trim();
+      remoteSettingsState.draftHost = hostname;
+      remoteSettingsState.draftToken = '';
+      if (!hostname) {
+        remoteSettingsState.error = suiteTr('请先填写自定义域名（如 ag.example.com）', 'Please enter a custom hostname');
         remoteSettingsState.tunnelConfigOpen = true;
         renderRemoteSettingsChannels();
         return;
@@ -17644,9 +18197,9 @@ function positionHeatPopover(anchorX, anchorY) {
       void configureRemoteSettings({
         enabled: true,
         enabledChannels: { tunnel: true },
-        tunnelMode: 'named',
+        tunnelMode: 'external',
         tunnelHostname: hostname,
-        ...(token ? { tunnelToken: token } : {})
+        tunnelToken: ''
       });
     });
 
@@ -17737,7 +18290,9 @@ function positionHeatPopover(anchorX, anchorY) {
     remoteSettingsState.busy = true;
     remoteSettingsState.pendingAction = payload.tunnelMode === 'quick'
       ? 'quick'
-      : (payload.tunnelMode === 'named' ? 'named' : (payload.remoteDisplay ? 'display' : 'toggle'));
+      : (payload.tunnelMode === 'external'
+          ? 'external'
+          : (payload.tunnelMode === 'named' ? 'named' : (payload.remoteDisplay ? 'display' : 'toggle')));
     remoteSettingsState.error = '';
     renderRemoteSettingsChannels();
     try {
@@ -17749,7 +18304,7 @@ function positionHeatPopover(anchorX, anchorY) {
         const chs = Array.isArray(res.data.channels) ? res.data.channels : [];
         const tch = chs.find(c => c.key === 'tunnel');
         const hasErr = Boolean(tch?.error || tch?.state === 'error');
-        if (payload.tunnelMode === 'named' || payload.tunnelMode === 'quick') {
+        if (payload.tunnelMode === 'named' || payload.tunnelMode === 'external' || payload.tunnelMode === 'quick') {
           if (!hasErr) {
             remoteSettingsState.tunnelConfigOpen = false;
             remoteSettingsState.draftHost = null;
@@ -17769,7 +18324,7 @@ function positionHeatPopover(anchorX, anchorY) {
           rawErr || '保存手机远程设置失败，请检查网络或配置后重试',
           (rawErr && !hasCjk) ? rawErr : 'Failed to save remote channel settings; check configuration and retry'
         );
-        if (payload.tunnelMode === 'named' || payload.tunnelMode === 'quick') {
+        if (payload.tunnelMode === 'named' || payload.tunnelMode === 'external' || payload.tunnelMode === 'quick') {
           remoteSettingsState.tunnelConfigOpen = true;
         }
         if (payload.tailscaleCustomHost !== undefined) {
@@ -17778,7 +18333,7 @@ function positionHeatPopover(anchorX, anchorY) {
       }
     } catch {
       remoteSettingsState.error = suiteTr('保存手机远程设置失败，请稍后点击「刷新状态」重试', 'Failed to save remote settings; refresh and try again later');
-      if (payload.tunnelMode === 'named' || payload.tunnelMode === 'quick') {
+      if (payload.tunnelMode === 'named' || payload.tunnelMode === 'external' || payload.tunnelMode === 'quick') {
         remoteSettingsState.tunnelConfigOpen = true;
       }
       if (payload.tailscaleCustomHost !== undefined) {
@@ -18323,6 +18878,24 @@ function positionHeatPopover(anchorX, anchorY) {
     void saveSuiteUiPrefs({ longFold: suiteEnhancerPrefs.longFold });
   });
 
+  el('set-transcript-search')?.addEventListener('change', e => {
+    suiteEnhancerPrefs.transcriptSearch = Boolean(e?.target?.checked);
+    dispatchSuitePrefsChanged();
+    void saveSuiteUiPrefs({ transcriptSearch: suiteEnhancerPrefs.transcriptSearch });
+  });
+
+  el('set-inline-message-edit')?.addEventListener('change', e => {
+    suiteEnhancerPrefs.inlineMessageEdit = Boolean(e?.target?.checked);
+    dispatchSuitePrefsChanged();
+    void saveSuiteUiPrefs({ inlineMessageEdit: suiteEnhancerPrefs.inlineMessageEdit });
+  });
+
+  el('set-turn-footer-stats')?.addEventListener('change', e => {
+    suiteEnhancerPrefs.turnFooterStats = Boolean(e?.target?.checked);
+    dispatchSuitePrefsChanged();
+    void saveSuiteUiPrefs({ turnFooterStats: suiteEnhancerPrefs.turnFooterStats });
+  });
+
   el('set-quick-builtin-autosend')?.addEventListener('change', e => {
     void setSuiteQuickBuiltinAutoSend(Boolean(e?.target?.checked));
   });
@@ -18503,8 +19076,8 @@ function positionHeatPopover(anchorX, anchorY) {
       const res = await invokeHostBridge('/dock-badge-open-ax', {}, 'dockBadgeOpenAx');
       if (res && res.ok) {
         setDockBadgeStatusNote(
-          '已打开「系统设置 → 隐私与安全性 → 辅助功能」，请在列表中为「Antigravity Suite Dock 提醒」开启权限，几秒后自动生效',
-          'Opened System Settings → Privacy & Security → Accessibility. Enable permission for Antigravity Suite Dock 提醒; it takes effect in a few seconds.',
+          '已打开「系统设置 → 隐私与安全性 → 辅助功能」，请在列表中勾选 AntigravityDockOverlay（或 Antigravity），几秒后自动生效',
+          'Opened System Settings → Privacy & Security → Accessibility. Enable AntigravityDockOverlay (or Antigravity); it takes effect in a few seconds.',
           'warn',
           false
         );
@@ -18585,6 +19158,28 @@ function positionHeatPopover(anchorX, anchorY) {
 
   el('btn-reset-feature-toggles')?.addEventListener('click', () => {
     void setSuiteFeatureFlags({ ...DEFAULT_SUITE_FEATURE_FLAGS });
+  });
+
+  ['topbar', 'footer', 'both'].forEach(mode => {
+    el(`set-ctx-pos-${mode}`)?.addEventListener('click', () => {
+      void setContextDisplayPrefs({ contextDisplayMode: mode });
+    });
+  });
+
+  el('set-show-topbar-speed')?.addEventListener('change', e => {
+    void setContextDisplayPrefs({ showTopbarSpeed: Boolean(e?.target?.checked) });
+  });
+
+  el('set-show-api-ref-cost')?.addEventListener('change', e => {
+    void setContextDisplayPrefs({ showApiReferenceCost: Boolean(e?.target?.checked) });
+  });
+
+  el('btn-reset-context-display')?.addEventListener('click', () => {
+    void setContextDisplayPrefs({
+      contextDisplayMode: 'both',
+      showTopbarSpeed: true,
+      showApiReferenceCost: true
+    });
   });
 
   el('btn-toggle-heat-advanced')?.addEventListener('click', () => {
@@ -18720,6 +19315,8 @@ function positionHeatPopover(anchorX, anchorY) {
     toggleQuickPoolItem: (id, opts) => toggleSuiteQuickPoolItem(id, opts),
     getQuickBuiltinAutoSend: () => getSuiteQuickBuiltinAutoSend(),
     setQuickBuiltinAutoSend: (val, opts) => setSuiteQuickBuiltinAutoSend(val, opts),
+    getContextDisplayPrefs: () => getContextDisplayPrefs(),
+    setContextDisplayPrefs: (prefs, opts) => setContextDisplayPrefs(prefs, opts),
     getRemoteDisplayConfig: () => getRemoteDisplayConfig(),
     setRemoteDisplayConfig: cfg => setRemoteDisplayConfig(cfg),
     setHostElevated: flag => syncHostStackingElevation(Boolean(flag)),
@@ -18761,7 +19358,8 @@ function positionHeatPopover(anchorX, anchorY) {
       const curActual = Number(state.latest?.actual ?? state.latest?.used ?? 0) || 0;
       const regrown = Number(compactInfo.compressionAfter || 0) > 0 && compactedUsed > Number(compactInfo.compressionAfter) + 50000;
       if (regrown) return false;
-      if (curActual > 0 && !state.latest?.compressionDetected && curActual <= compactedUsed + 5000) return false;
+      const hasProvenNewerCp = compactCpIdx >= 0 && (curExactStep < 0 || compactCpIdx >= curExactStep);
+      if (curActual > 0 && !state.latest?.compressionDetected && !(hasProvenNewerCp && compactInfo.compressionDetected && compactedUsed < curActual) && curActual <= compactedUsed + 5000) return false;
       const effBudget = Math.round(Number(compactInfo.contextLimit ?? compactInfo.limitTokens ?? state.latest?.budget ?? 512000) || 512000);
       const inTok = Math.max(0, Math.round(Number(compactInfo.inputTokens ?? 0) || 0));
       const cRead = Math.max(0, Math.round(Number(compactInfo.cacheReadTokens ?? 0) || 0));
@@ -18773,8 +19371,8 @@ function positionHeatPopover(anchorX, anchorY) {
         used: compactedUsed, actual: compactedUsed, estimate: compactedUsed, budget: effBudget,
         runtimeBudget: Number(compactInfo.runtimeBudget || state.latest?.runtimeBudget || 0) || null,
         physicalMaxTokens: Number(compactInfo.physicalMaxTokens || state.latest?.physicalMaxTokens || 0) || null,
-        estimated: false, exceeded: false, network: false, error: '',
-        input: totalIn, cached: cRead, uncachedInput: inTok,
+        estimated: false, exceeded: false, network: false, error: '', errorClassification: { kind: 'none' },
+        input: totalIn, cached: cRead, cacheCreation: 0, uncachedInput: inTok,
         cacheHitRate: typeof compactInfo.cacheHitRate === 'number' ? Number(compactInfo.cacheHitRate.toFixed(1)) : (totalIn > 0 ? Number(((cRead / totalIn) * 100).toFixed(1)) : 100),
         output: outTok,
         speed: postTps > 0 ? {
@@ -18782,12 +19380,14 @@ function positionHeatPopover(anchorX, anchorY) {
           ttft: Number(compactInfo.ttftSec || 0) || null, streamingSec: null, outputTokens: outTok, thinkingTokens: 0, responseTokens: outTok
         } : null,
         speedStepIndex: postTps > 0 ? Math.max(0, Number(compactInfo.stepCount || 1) - 1) : -1,
+        speedCreatedAtMs: 0, speedUsageSignature: '',
         metaMaxStepIndex: -1, exactUsageStepIndex: compactCpIdx,
         percent: effBudget > 0 ? (compactedUsed / effBudget) * 100 : null,
         model: compactInfo.modelDisplayName || state.latest?.model || '', modelId: compactInfo.modelId || state.latest?.modelId || null,
         status: 'reported', compressionDetected: true,
         compressionBefore: Number(compactInfo.compressionBefore || curActual || 0) || 0,
         compressionAfter: Number(compactInfo.compressionAfter || compactedUsed) || compactedUsed,
+        compressionDrop: Math.max(0, Number(compactInfo.compressionDrop || ((compactInfo.compressionBefore || curActual || 0) - compactedUsed)) || 0),
         cacheDropDetected: false, cacheCliffRisk: compactedUsed >= 328000 ? 'critical' : (compactedUsed >= 240000 ? 'warn' : 'none'),
         postCompactAtGeneratorCount: state.count, lastCheckpointStepIdx: compactCpIdx,
         stepCount: Number(compactInfo.stepCount || state.latest?.stepCount || 0) || 0,
@@ -18796,6 +19396,8 @@ function positionHeatPopover(anchorX, anchorY) {
       state.postCompactFloor = { route: state.route, generatorCount: state.count, lastCheckpointStepIdx: nextLatest.lastCheckpointStepIdx, latest: nextLatest };
       state.latest = nextLatest;
       state.requestAt = Date.now();
+      state.lastPollOkAt = Date.now();
+      state.requestError = '';
       render();
       return true;
     },
@@ -18811,6 +19413,10 @@ function positionHeatPopover(anchorX, anchorY) {
     snapshot: () => ({ route: state.route, count: state.count, latest: state.latest, scan: state.scan, requestError: state.requestError, scanError: state.scanError, scanBusy: state.scanBusy, layoutMode: state.layoutMode, sessionCalls: state.sessionCalls, sessionCostTotal: state.sessionCostTotal }),
     dispose() {
       state.disposed = true;
+      if (postRecordHistorySyncTimer) {
+        clearTimeout(postRecordHistorySyncTimer);
+        postRecordHistorySyncTimer = null;
+      }
       for (const controller of state.controllers) controller.abort();
       clearInterval(timer);
       if (layoutRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(layoutRaf);

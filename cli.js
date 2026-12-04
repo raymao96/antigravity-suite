@@ -12,16 +12,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const http = require('http');
-const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
-const { loadAsarEngine, getStateDir, isSuiteDisabled, findConflictingLiveSession, getDevToolsPort, resolveActiveCdpTarget, inspectAntigravityHostProcess } = require('./asar-engine');
-const { install, findAsarPath, tryHotInject } = require('./install');
-const { restore } = require('./restore');
+const { readAsarFileReadOnly, getStateDir, isSuiteDisabled, findConflictingLiveSession, getDevToolsPort, resolveActiveCdpTarget, inspectAntigravityHostProcess } = require('./asar-engine');
+const { findAsarPath, tryHotInject, tryHotDispose } = require('./install');
 const { resolvePython } = require('./meter-collector');
-const { analyzeBinary, analyzeBinaryAsync, applyUnlock, restoreUnlock, AUTHOR_INFO } = require('./meter-context-unlock');
-
-const asar = loadAsarEngine();
-const sha = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 async function queryLiveWindow() {
   try {
@@ -72,7 +66,7 @@ async function queryLiveWindow() {
               pulseActive: Boolean(window.__AGY_CTX_CAPSULE_ACTIVE__ === true && document.querySelector('[data-agy-context-capsule="1"]')),
               pulseText: document.querySelector('[data-agy-context-capsule="1"]')?.textContent?.trim() || null,
               version: window.__AGContextMeter?.version || null,
-              hasIpcBridge: Boolean(window.contextMeterAPI?.scan && window.contextMeterAPI?.saveSettings && window.contextMeterAPI?.launchCli && window.contextMeterAPI?.getContextUnlockStatus),
+              hasIpcBridge: Boolean(window.contextMeterAPI?.scan && window.contextMeterAPI?.saveSettings && window.contextMeterAPI?.launchCli),
               hasLiveBridge: Boolean(window.__AGContextMeterLive?.port),
               badgeText: root?.getElementById('amount')?.textContent || null,
               route: s?.route || null,
@@ -114,6 +108,7 @@ async function ensureLiveBridgeIfNeeded(options = {}) {
     'meter-cli-launcher.js',
     'meter-terminals.js',
     'meter-core.js',
+    'meter-search.js',
     'meter-proxy.js',
     'modules-config.js'
   ];
@@ -195,9 +190,9 @@ async function cmdStatus(customPath) {
   let asarPatched = false;
   try {
     asarPath = findAsarPath(customPath);
-    version = JSON.parse(asar.extractFile(asarPath, 'package.json').toString('utf8')).version;
-    const utilsSource = asar.extractFile(asarPath, 'dist/utils.js').toString('utf8');
-    asarPatched = utilsSource.includes('installContextMeter(win)');
+    version = JSON.parse(readAsarFileReadOnly(asarPath, 'package.json').toString('utf8')).version;
+    const utilsSource = readAsarFileReadOnly(asarPath, 'dist/utils.js').toString('utf8');
+    asarPatched = utilsSource.includes('__AGContextMeter') || utilsSource.includes('AG_CONTEXT_METER') || utilsSource.includes('context-meter:');
   } catch {}
 
   const live = await queryLiveWindow();
@@ -218,7 +213,7 @@ async function cmdCheck(customPath) {
   console.log(`  - Node.js 執行環境: ${process.version} (${process.execPath})`);
   try {
     const asarPath = findAsarPath(customPath);
-    const version = JSON.parse(asar.extractFile(asarPath, 'package.json').toString('utf8')).version;
+    const version = JSON.parse(readAsarFileReadOnly(asarPath, 'package.json').toString('utf8')).version;
     console.log(`  - Antigravity 路徑: ${asarPath} (v${version})`);
   } catch (e) {
     console.error(`  ❌ Antigravity 路徑探測失敗: ${e.message}`);
@@ -244,54 +239,9 @@ async function main() {
   const cmd = (wantsHelp && !rawPositional) ? 'help' : (rawPositional || 'live').toLowerCase();
   const pathIdx = args.indexOf('--path');
   const customPath = pathIdx >= 0 ? args[pathIdx + 1] : null;
-  const backupIdx = args.indexOf('--backup');
-  const customBackup = backupIdx >= 0 ? args[backupIdx + 1] : null;
-  const isForce = args.includes('--force');
   const noRemote = args.includes('--no-remote') || process.env.AG_DISABLE_MOBILE_REMOTE === '1';
 
-  const isTestEnv = process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test';
-  const allowAsarPatch = isTestEnv || args.includes('--allow-asar-patch');
-  const ASAR_PATCH_CMDS = new Set([
-    'install', 'restore', 'uninstall',
-    'unlock', 'unlock-restore',
-    'chinese:enable', 'chinese:disable',
-    'proxy:enable', 'proxy:disable', 'proxy:set'
-  ]);
-  if (ASAR_PATCH_CMDS.has(cmd) && !allowAsarPatch) {
-    console.error(`❌ 已停用 '${cmd}'：本套件預設採用 100% 零改包設計（絕不修改 app.asar 或用戶端二進位），請使用 'node cli.js live' 或 'ag-context-meter live'。`);
-    process.exitCode = 1;
-    return;
-  }
-
-  if (cmd === 'install') {
-    const meterVersion = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).version;
-    console.log(`🚀 [Antigravity 對話上下文檢視器 v${meterVersion}] 正在安裝上下文可視化元件...`);
-    await ensureLiveBridgeIfNeeded({ forceFreshBridge: true, noRemote });
-    const manifest = await install({ path: customPath, backup: customBackup, force: isForce });
-    await tryHotInject();
-    console.log(`✅ 外掛 v${manifest.meterVersion} 安裝完成 (Antigravity 宿主 v${manifest.version})`);
-    console.log(`✅ ASAR 持久注入完成: ${manifest.installed} (驗證 ${manifest.originalFilesVerified} 個原始檔案)`);
-    const { loadModulesConfig, inspectDiskModules } = require('./modules-config');
-    const cfg = loadModulesConfig();
-    const disk = inspectDiskModules(manifest.installed);
-    console.log('📦 模組狀態分層報告:');
-    console.log('   - ⚡ 上下文與 Token 監控:');
-    console.log(`     * 設定狀態: [設定: ${cfg.modules.meter.enabled ? '已開啟' : '已關閉'}]`);
-    console.log(`     * 磁碟注入: ${disk.meter ? '✅ 已注入' : '⚪ 未注入'}`);
-    console.log(`     * 執行中載入: ${manifest.liveInjected ? '✅ 已即時掛載生效（無需重新啟動）' : '⏳ 待下次啟動用戶端時生效'}`);
-
-    console.log('   - 🇨🇳 用戶端介面中文化 (桌面用戶端):');
-    console.log(`     * 設定狀態: [設定: ${cfg.modules.chinese.enabled ? '已開啟' : '已關閉'}]`);
-    console.log(`     * 磁碟元件: ${disk.chineseReady ? '✅ 已注入（支援設定限制與離線切換）' : (disk.chinese ? '⚠️ 磁碟注入不完整' : '⚪ 未注入')}`);
-    console.log(`     * 生效說明: ${cfg.modules.chinese.enabled ? '⏳ 重新啟動 Antigravity 用戶端後載入中文' : '⚪ 預設保持官方原生英文，可在用戶端面板中隨時開啟並重新啟動生效'}`);
-
-    console.log('   - 🌐 免 TUN 網路直連 (本機代理):');
-    console.log(`     * 設定狀態: [設定: ${cfg.modules.proxy.enabled ? '已開啟' : '已關閉'}] (代理: ${cfg.modules.proxy.proxyUrl || '未設定'})`);
-    console.log(`     * 磁碟元件: ${disk.proxyReady ? '✅ 已注入（支援 Session 代理與環境變數攔截）' : (disk.proxy ? '⚠️ 磁碟注入不完整' : '⚪ 未注入')}`);
-    console.log(`     * 生效說明: ${cfg.modules.proxy.enabled ? '🔍 需透過 node cli.js proxy:test 測試連通性' : '⚪ 跟隨系統預設網路棧，可在用戶端面板中隨時設定並開啟'}`);
-    console.log(`     * 模型請求驗證: 待透過真實線上工作階段驗證 (分層驗證，未傳送請求前不宣稱生效)`);
-    console.log(`✅ 執行中視窗熱掛載狀態: ${manifest.liveInjected ? '已即時生效（無需重新啟動）' : '將在下次啟動 Antigravity 時自動生效'}`);
-  } else if (cmd === 'live') {
+  if (cmd === 'live') {
     if (isSuiteDisabled()) throw new Error('Suite 已停用，請從 Antigravity 設定開啟，或執行 ag-context-meter suite-on。');
     await ensureLiveBridgeIfNeeded({ forceFreshBridge: true, noRemote });
     if (isSuiteDisabled()) return;
@@ -304,105 +254,11 @@ async function main() {
       throw new Error('未偵測到執行中的 Antigravity 主視窗，請確認啟動時已開啟遠端偵錯連接埠。');
     }
     console.log(`✅ 已透過 CDP 免改包熱注入目前執行的 Antigravity 視窗！${noRemote ? '（已按請求停用手機遠端連接埠）' : ''}`);
-  } else if (cmd === 'restore' || cmd === 'uninstall') {
-    const res = await restore({ path: customPath, force: isForce });
-    console.log(`✅ 已完成解除安裝還原: ${res.restored}`);
-    console.log('📦 模組清理與執行環境狀態說明:');
-    console.log(`   - 磁碟處理方式: ${res.inPlaceCleaned ? '原位手術刀精準解構（保留宿主第三方修改）' : '官方原版備份整包還原'}`);
-    console.log('   - 磁碟清理狀態:');
-    console.log('     * ⚡ 上下文與 Token 監控: 磁碟程式碼已移除');
-    console.log('     * 🇨🇳 用戶端介面中文化: 磁碟注入已移除');
-    console.log('     * 🌐 免 TUN 網路直連: 磁碟代理攔截已移除');
-    console.log('   - 執行中殘留與重新啟動說明:');
-    console.log(`     * 上下文監控: ${res.hotDisposed ? '已透過 CDP 即時銷毀執行實例' : '執行實例需重新啟動用戶端徹底清理'}`);
-    console.log('     * 介面中文化: 執行中已算繪 DOM 受用戶端頁面記憶體快取影響，需完全重新啟動用戶端徹底恢復純淨英文');
-    console.log('     * 代理環境: 執行中處理程序已載入的 process.env 環境變數與 Electron session 代理無法即時熱復原，必須完全重新啟動用戶端以徹底退出代理環境');
-  } else if (cmd === 'unlock-status') {
-    console.log('🔍 正在偵測 Antigravity 後端上下文加長狀態...');
-    const st = await analyzeBinaryAsync(customPath);
-    console.log(`- 目標檔案: ${st.targetPath || '未偵測到'}`);
-    console.log(`- 目標架構: ${st.arch || '未知'} (${st.format || '未知'}, ${st.mode || '未知'})`);
-    console.log(`- 解鎖狀態: [${st.statusText || st.status}] ${st.details || st.reason || ''}`);
-    if (st.backupInfo) {
-      console.log(`- 備份檔案: ${st.backupInfo.backupPath}`);
-    }
-    console.log(`- ${st.author?.credit || AUTHOR_INFO.credit} (${st.author?.url || AUTHOR_INFO.url})`);
-  } else if (cmd === 'unlock') {
-    console.log('⚡ 正在執行 Antigravity 後端上下文加長解鎖...');
-    console.log(`ℹ ${AUTHOR_INFO.credit} (${AUTHOR_INFO.url})`);
-    console.log(`⚠️  ${AUTHOR_INFO.disclaimer}`);
-    const res = applyUnlock({ targetPath: customPath });
-    if (!res.ok) {
-      throw new Error(res.error);
-    }
-    console.log(`✅ ${res.message || '解鎖成功！'}`);
-    if (res.backupPath) console.log(`📁 原版備份已安全儲存至: ${res.backupPath}`);
-  } else if (cmd === 'unlock-restore') {
-    console.log('🔄 正在恢復 Antigravity 官方原版後端二進位...');
-    const res = restoreUnlock({ targetPath: customPath });
-    if (!res.ok) {
-      throw new Error(res.error);
-    }
-    console.log(`✅ ${res.message || '恢復完成！'}`);
-  } else if (cmd === 'modules') {
-    const { loadModulesConfig, detectAndMigrateLegacyConfigs } = require('./modules-config');
-    const cfg = loadModulesConfig();
-    const asarPath = findAsarPath(customPath);
-    let asarUtils = '';
-    let asarPreload = '';
-    try {
-      asarUtils = asar.extractFile(asarPath, 'dist/utils.js').toString('utf8');
-      asarPreload = asar.extractFile(asarPath, 'dist/preload.js').toString('utf8');
-    } catch {}
-
-    console.log('📦 [Antigravity 統一模組狀態總覽]');
-    console.log('1. 上下文與 Token 監控 (ContextMeter):');
-    console.log(`   - 設定狀態: ${cfg.modules.meter.enabled ? '🟢 已啟用' : '⚪ 已停用'}`);
-    console.log(`   - 磁碟注入: ${asarUtils.includes('installContextMeter') ? '✅ 已注入' : '⚪ 未注入'}`);
-
-    console.log('2. 用戶端介面中文化 (Chinese Desktop):');
-    console.log(`   - 設定狀態: ${cfg.modules.chinese.enabled ? '🟢 已啟用' : '⚪ 已停用'}`);
-    console.log(`   - 磁碟注入: ${asarPreload.includes('Antigravity Chinese Localization') ? '✅ 已注入' : '⚪ 未注入'}`);
-    if (cfg.modules.chinese.migratedFrom) {
-      console.log(`   - 遷移來源: ${cfg.modules.chinese.migratedFrom}`);
-    }
-
-    console.log('3. 免 TUN 網路直連 (ProxyNoTun):');
-    console.log(`   - 設定狀態: ${cfg.modules.proxy.enabled ? '🟢 已啟用' : '⚪ 已停用'}`);
-    console.log(`   - 代理位址: ${cfg.modules.proxy.proxyUrl || '未設定'}`);
-    console.log(`   - 繞過清單: ${cfg.modules.proxy.bypassList || '預設'}`);
-    console.log(`   - 磁碟注入: ${asarUtils.includes('Antigravity Proxy NoTun') ? '✅ 已注入' : '⚪ 未注入'}`);
-    if (cfg.modules.proxy.migratedFrom) {
-      console.log(`   - 遷移來源: ${cfg.modules.proxy.migratedFrom}`);
-    }
-  } else if (cmd === 'chinese:enable' || cmd === 'chinese:disable') {
-    const { loadModulesConfig, saveModulesConfig } = require('./modules-config');
-    const cfg = loadModulesConfig();
-    const enable = cmd === 'chinese:enable';
-    cfg.modules.chinese.enabled = enable;
-    cfg.modules.chinese.language = enable ? 'zh-CN' : 'en';
-    saveModulesConfig(cfg);
-    await install({ path: customPath, modules: { chinese: { enabled: enable } } });
-    console.log(`✅ 用戶端介面中文化模組已${enable ? '開啟' : '關閉'}並完成 ASAR 注入同步！`);
-  } else if (cmd === 'proxy:enable' || cmd === 'proxy:disable') {
-    const { loadModulesConfig, saveModulesConfig } = require('./modules-config');
-    const cfg = loadModulesConfig();
-    const enable = cmd === 'proxy:enable';
-    cfg.modules.proxy.enabled = enable;
-    saveModulesConfig(cfg);
-    await install({ path: customPath, modules: { proxy: { enabled: enable } } });
-    console.log(`✅ 免 TUN 網路直連模組已${enable ? '開啟' : '關閉'}並完成 ASAR 注入同步！`);
-  } else if (cmd === 'proxy:set') {
-    const newUrl = args[1] && !args[1].startsWith('-') ? args[1] : args[2];
-    if (!newUrl) throw new Error('請提供有效的代理位址，例如: node cli.js proxy:set http://127.0.0.1:7890');
-    const { loadModulesConfig, saveModulesConfig } = require('./modules-config');
-    const cfg = loadModulesConfig();
-    cfg.modules.proxy.proxyUrl = newUrl;
-    saveModulesConfig(cfg);
-    if (cfg.modules.proxy.enabled) {
-      await install({ path: customPath, modules: { proxy: { proxyUrl: newUrl } } });
-    }
-    console.log(`✅ 代理位址已更新為: ${newUrl}`);
+  } else if (cmd === 'dispose') {
+    const disposedOk = await tryHotDispose();
+    console.log(disposedOk
+      ? '✅ 已透過 CDP 即時卸載目前執行視窗中的熱掛載介面元件（官方安裝包未做任何磁碟修改）。'
+      : 'ℹ️ 未偵測到執行中的 Antigravity 除錯視窗；本套件採用 100% 零改包架構，關閉視窗即自動退出。');
   } else if (cmd === 'proxy:test') {
     const { loadModulesConfig, testProxyHealth } = require('./modules-config');
     const cfg = loadModulesConfig();
@@ -499,15 +355,16 @@ async function main() {
       process.exitCode = 1;
     }
     console.log(`用法 (100% 零改包模式):
-  node cli.js live [--no-remote]            透過 CDP 熱掛載至目前執行中的視窗（預設命令；加 --no-remote 關閉手機遠端監聽）
-  node cli.js update [--no-remote]          從 GitHub 拉取最新程式碼並更新目前開啟的視窗
-  node cli.js status                        顯示執行狀態與官方安裝包簽名完整性
-  node cli.js remote [--tunnel on|off] [--reset-token] [--json]  顯示手機「四通道」融合配對連結與終端機 QR Code
-  node cli.js check                         檢查執行環境
+  node cli.js live [--no-remote]            免改包 CDP 熱掛載到目前執行視窗（預設指令；加 --no-remote 關閉手機遠端監聽）
+  node cli.js dispose                       透過 CDP 熱卸載目前執行視窗中的掛載元件
+  node cli.js update [--no-remote]          從 GitHub 取得最新程式碼並自動熱重新載入目前視窗
+  node cli.js status                        檢視執行狀態與官方安裝包簽章完整性
+  node cli.js remote [--tunnel on|off] [--reset-token] [--json]  顯示手機「四通道」整合配對連結與終端機 QR Code
+  node cli.js check                         執行前置環境健康檢查
   node cli.js upstreams [--json]            檢查參考上游專案更新並與目前基線比對
 
 說明:
-  已預設停用所有修改 app.asar 與二進位補丁命令；可透過環境變數 AG_DISABLE_MOBILE_REMOTE=1 全域關閉手機遠端連接埠。`);
+  本套件採用 100% 零改包架構，不包含任何 app.asar 修改或二進位補丁程式碼；可透過環境變數 AG_DISABLE_MOBILE_REMOTE=1 關閉手機遠端連接埠。`);
   }
 }
 

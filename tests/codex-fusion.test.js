@@ -644,38 +644,59 @@ test('3. Backend scanUserInstalledFonts, codexUi sanitization/persistence, and l
   }
 });
 
-test('4. Electron native context menu Array.prototype.map localization & restoration in antigravity-hans-overlay.js', () => {
+test('4. Electron native context menu interceptor localization & zh-TW/en toggle in antigravity-hans-overlay.js', () => {
   const env = createFusionDomEnv();
   env.sandbox.Node = { ELEMENT_NODE: 1, TEXT_NODE: 3, DOCUMENT_NODE: 9 };
   env.sandbox.NodeFilter = { SHOW_TEXT: 4, SHOW_ELEMENT: 1 };
   env.doc.createTreeWalker = () => ({ nextNode: () => null });
   env.localStorage.setItem('antigravityHansLang', 'zh-TW');
+  const shownTemplates = [];
+  env.win.electronNative = {
+    showContextMenu(template) {
+      shownTemplates.push(template);
+      return Promise.resolve(null);
+    }
+  };
+  const listeners = new Map();
+  env.doc.documentElement.addEventListener = (type, fn) => { listeners.set(type, fn); };
+  env.doc.documentElement.removeEventListener = (type) => { listeners.delete(type); };
   try {
     vm.runInContext(HANS_OVERLAY_SRC, env.sandbox);
-    const menuItems = [
-      { id: 'pin', label: 'Pin', accelerator: '', click() {}, enabled: true },
-      { id: 'copy-path', label: 'Copy Path', accelerator: 'CmdOrCtrl+C', click() {}, enabled: true },
-      { id: 'project-myproj', label: 'My Workspace', accelerator: '', click() {}, enabled: true }
-    ];
-    const mappedTw = vm.runInContext(
-      `([
-        { id: 'pin', label: 'Pin', accelerator: '', click() {}, enabled: true },
-        { id: 'copy-path', label: 'Copy Path', accelerator: 'CmdOrCtrl+C', click() {}, enabled: true },
-        { id: 'project-myproj', label: 'My Workspace', accelerator: '', click() {}, enabled: true }
-      ]).map(x => x)`,
-      env.sandbox
-    );
-    assert.equal(mappedTw[0].label, '釘選');
-    assert.equal(mappedTw[1].label, '複製路徑');
-    assert.equal(mappedTw[2].label, 'My Workspace', 'Dynamic project-* entry must not be translated');
+    const handler = listeners.get('contextmenu');
+    assert.equal(typeof handler, 'function', 'contextmenu interceptor should be mounted');
+    const targetEl = {
+      nodeType: 1,
+      closest: () => null,
+      parentElement: null,
+      __reactFiber$test: {
+        type: 'div',
+        memoizedProps: { onContextMenu() {} },
+        stateNode: { contains: () => true },
+        return: {
+          type: function DkMenu() {},
+          memoizedProps: {
+            items: [
+              { id: 'pin', label: 'Pin', accelerator: '', onClick() {} },
+              { id: 'copy-path', label: 'Copy Path', accelerator: '⌘C', onClick() {} },
+              { id: 'project-myproj', label: 'My Workspace', accelerator: '', onClick() {} }
+            ]
+          },
+          return: null
+        }
+      }
+    };
+    let prevented = false;
+    handler({ target: targetEl, defaultPrevented: false, preventDefault() { prevented = true; }, stopPropagation() {} });
+    assert.equal(prevented, true);
+    assert.equal(shownTemplates.length, 1);
+    assert.equal(shownTemplates[0][0].label, '釘選');
+    assert.equal(shownTemplates[0][1].label, '複製路徑');
+    assert.equal(shownTemplates[0][2].label, 'My Workspace', 'Dynamic project-* entry must not be translated');
 
     env.win.__antigravityZhSetLang('en');
-    const mappedEn = vm.runInContext(
-      `([{ id: 'pin', label: 'Pin', accelerator: '', click() {}, enabled: true }]).map(x => x)`,
-      env.sandbox
-    );
-    assert.equal(mappedEn[0].label, 'Pin', 'Switching to en should restore Array.prototype.map');
-    assert.ok(menuItems.length === 3);
+    let preventedEn = false;
+    handler({ target: targetEl, defaultPrevented: false, preventDefault() { preventedEn = true; }, stopPropagation() {} });
+    assert.equal(preventedEn, false, 'Switching to en should bypass native menu interception');
   } finally {
     env.win.__antigravityZhPatchCleanup?.();
     env.cleanupTimers();
