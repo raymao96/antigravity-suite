@@ -23,7 +23,7 @@ const {
   applyContextUnlock,
   restoreContextUnlock
 } = require('./meter-collector');
-const { getStateDir, findConflictingLiveSession } = require('./asar-engine');
+const { getStateDir, isSuiteDisabled, findConflictingLiveSession } = require('./asar-engine');
 const { safeReadJsonSync, safeWriteJsonSync } = require('./meter-storage');
 const { startMobileRemoteServer, buildRemoteInfo, saveRemoteTunnelConfig, validateTailscaleCustomHost } = require('./mobile-remote');
 const { createMacosDockBadgeManager } = require('./macos-dock-badge');
@@ -1407,10 +1407,12 @@ function isLiveSessionTakenOver(stampPath, myPid, myToken) {
 
 if (require.main === module) {
   (async () => {
+    if (isSuiteDisabled()) return;
     const { tryHotInject } = require('./install');
     const conflict = findConflictingLiveSession(getStateDir());
     if (conflict) throw new Error(`偵測到另一個熱載入程序（PID ${conflict.pid}），已避免重複掛載。`);
     let api = await connect();
+    if (isSuiteDisabled()) return;
     const stamp = path.join(getStateDir(), '.live-session.json');
     const bridge = await startEmbeddedLiveBridge({
       origin: api.origin,
@@ -1438,6 +1440,10 @@ if (require.main === module) {
       if (checking) return;
       checking = true;
       try {
+        if (isSuiteDisabled()) {
+          await shutdownAll();
+          return;
+        }
         if (isLiveSessionTakenOver(stamp, process.pid, bridge.token)) {
           shutdownAll(0, { preserveStamp: true });
           return;
@@ -1454,7 +1460,7 @@ if (require.main === module) {
           api = a;
           bridge.setOrigin(a.origin, a.origins);
         }
-        await tryHotInject({ onlyMissing: true });
+        if (!isSuiteDisabled()) await tryHotInject({ onlyMissing: true });
       } catch {
         if (isLiveSessionTakenOver(stamp, process.pid, bridge.token)) {
           shutdownAll(0, { preserveStamp: true });

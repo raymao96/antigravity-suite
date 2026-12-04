@@ -14,7 +14,7 @@ const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
-const { loadAsarEngine, getStateDir, findConflictingLiveSession, getDevToolsPort, resolveActiveCdpTarget, inspectAntigravityHostProcess } = require('./asar-engine');
+const { loadAsarEngine, getStateDir, isSuiteDisabled, findConflictingLiveSession, getDevToolsPort, resolveActiveCdpTarget, inspectAntigravityHostProcess } = require('./asar-engine');
 const { install, findAsarPath, tryHotInject } = require('./install');
 const { restore } = require('./restore');
 const { resolvePython } = require('./meter-collector');
@@ -91,6 +91,7 @@ async function queryLiveWindow() {
 }
 
 async function ensureLiveBridgeIfNeeded(options = {}) {
+  if (isSuiteDisabled()) return;
   const forceFreshBridge = options.forceFreshBridge === true;
   const noRemote = options.noRemote === true || process.env.AG_DISABLE_MOBILE_REMOTE === '1';
   const live = await queryLiveWindow();
@@ -156,6 +157,7 @@ async function ensureLiveBridgeIfNeeded(options = {}) {
     try { if (fs.existsSync(statePath)) fs.unlinkSync(statePath); } catch {}
     try { if (fs.existsSync(legacyPath)) fs.unlinkSync(legacyPath); } catch {}
 
+    if (isSuiteDisabled()) return;
     const childEnv = { ...process.env };
     if (noRemote) childEnv.AG_DISABLE_MOBILE_REMOTE = '1';
     else delete childEnv.AG_DISABLE_MOBILE_REMOTE;
@@ -290,7 +292,9 @@ async function main() {
     console.log(`     * 模型請求驗證: 待透過真實線上工作階段驗證 (分層驗證，未傳送請求前不宣稱生效)`);
     console.log(`✅ 執行中視窗熱掛載狀態: ${manifest.liveInjected ? '已即時生效（無需重新啟動）' : '將在下次啟動 Antigravity 時自動生效'}`);
   } else if (cmd === 'live') {
+    if (isSuiteDisabled()) throw new Error('Suite 已停用，請從 Antigravity 設定開啟，或執行 ag-context-meter suite-on。');
     await ensureLiveBridgeIfNeeded({ forceFreshBridge: true, noRemote });
+    if (isSuiteDisabled()) return;
     const ok = await tryHotInject();
     if (!ok) {
       const hostProc = inspectAntigravityHostProcess();
@@ -463,10 +467,15 @@ async function main() {
     } else {
       console.log(`✅ 程式碼已更新：${beforeSha} -> ${afterSha} (v${pkgVer})`);
     }
+    if (isSuiteDisabled()) {
+      console.log('ℹ️ Suite 保持停用。');
+      return;
+    }
     const { resolveActiveCdpTarget } = require('./asar-engine');
     const cdpInfo = await resolveActiveCdpTarget({ timeoutMs: 2000 }).catch(() => ({ port: null, targets: [] }));
     if (cdpInfo && cdpInfo.targets && cdpInfo.targets.length > 0) {
       await ensureLiveBridgeIfNeeded({ forceFreshBridge: true, noRemote });
+      if (isSuiteDisabled()) return;
       const ok = await tryHotInject();
       if (ok) {
         console.log(`✅ 已更新目前開啟的 Antigravity 視窗！${noRemote ? '（已停用手機遠端連接埠）' : ''}`);

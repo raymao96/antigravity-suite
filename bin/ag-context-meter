@@ -68,7 +68,9 @@ fi
 
 CURRENT_USER="$(id -un | tr -cd 'a-zA-Z0-9._-')"
 LABEL="${AG_LIVE_LABEL:-com.${CURRENT_USER}.ag-live-helper}"
+LEGACY_THEME_LABEL="com.antigravity.codex-theme"
 PLIST="$HOME/Library/LaunchAgents/${LABEL}.plist"
+SUITE_DISABLED="$HOME/.config/antigravity-context-meter/suite-disabled"
 STATE_FILE="$HOME/Library/Application Support/AntigravityContextMeter/.live-session.json"
 FALLBACK_STATE_FILE="$HOME/.config/antigravity-context-meter/.live-session.json"
 LEGACY_FILE="$APP_DIR/.live-session.json"
@@ -81,6 +83,36 @@ LOG_DIR="$HOME/Library/Logs"
 LOG_FILE="$LOG_DIR/antigravity-hans.log"
 
 cmd="${1:-live}"
+
+if [ -e "$SUITE_DISABLED" ]; then
+  case "$cmd" in
+    start|live|open|launch|restart)
+      echo "Suite 已停用，請從 Antigravity 設定開啟，或執行 ag-context-meter suite-on。" >&2
+      exit 1
+      ;;
+  esac
+fi
+
+unload_launch_agent() {
+  local service="$1" attempt
+  launchctl bootout "$service" 2>/dev/null || true
+  for attempt in {1..20}; do
+    if ! launchctl print "$service" >/dev/null 2>&1; then return 0; fi
+    sleep 0.1
+  done
+  return 1
+}
+
+stop_legacy_theme_service() {
+  local domain="gui/$(id -u)" label="$LEGACY_THEME_LABEL"
+  if [ -f "$HOME/Library/LaunchAgents/$label.plist" ] || launchctl print "$domain/$label" >/dev/null 2>&1; then
+    launchctl disable "$domain/$label" || return 1
+    if ! unload_launch_agent "$domain/$label"; then
+      echo "無法停止獨立的 Codex Theme 背景服務。" >&2
+      return 1
+    fi
+  fi
+}
 
 is_inside_antigravity_agent() {
   [ "${ANTIGRAVITY_AGENT:-}" = "1" ] || [ "${__CFBundleIdentifier:-}" = "com.google.antigravity" ]
@@ -132,10 +164,11 @@ find_antigravity_app() {
 
 relaunch_antigravity_with_cdp() {
   local live_args=()
-  local arg
+  local arg settings_only=0
   for arg in "$@"; do
     case "$arg" in
       --restart|--force|-f) ;;
+      --settings-only) settings_only=1 ;;
       *) live_args+=("$arg") ;;
     esac
   done
@@ -190,7 +223,9 @@ relaunch_antigravity_with_cdp() {
     return 1
   fi
 
-  node "$APP_DIR/cli.js" live ${live_args[@]:+"${live_args[@]}"}
+  if [ "$settings_only" -eq 0 ]; then
+    node "$APP_DIR/cli.js" live ${live_args[@]:+"${live_args[@]}"}
+  fi
 }
 
 install_macos_launcher() {
@@ -297,6 +332,7 @@ has_live_antigravity() {
 try_auto_relaunch_fresh_bare() {
   local bare_pid="${1:-}"
   local bare_elapsed="${2:-}"
+  local mode="${3:-}"
 
   if [ -z "$bare_pid" ] || [ -z "$bare_elapsed" ]; then
     if has_active_cdp_target; then
@@ -340,7 +376,7 @@ try_auto_relaunch_fresh_bare() {
   mkdir -p "$LOG_DIR" "$(dirname "$RELAUNCH_LOCK_FILE")" 2>/dev/null || true
   printf '%s %s\n' "$now_ts" "$bare_pid" > "$RELAUNCH_LOCK_FILE" 2>/dev/null || true
   echo "[$(date '+%Y-%m-%d %H:%M:%S')] [_auto-trigger] 偵測到 Antigravity (PID: $bare_pid, 啟動 ${bare_elapsed}s) 未帶偵錯連接埠，自動補參重拉..." >> "$LOG_FILE"
-  relaunch_antigravity_with_cdp >> "$LOG_FILE" 2>&1 || true
+  relaunch_antigravity_with_cdp ${mode:+"$mode"} >> "$LOG_FILE" 2>&1 || true
   return 10
 }
 
@@ -348,7 +384,8 @@ stop_live() {
   local stopped=0
   local f pid cmdline
 
-  for f in "$STATE_FILE" "$FALLBACK_STATE_FILE" "$LEGACY_FILE"; do
+  local temp_state="${TMPDIR:-/tmp}"
+  for f in "$STATE_FILE" "$FALLBACK_STATE_FILE" "$LEGACY_FILE" "${temp_state%/}/antigravity-context-meter/.live-session.json"; do
     if [ -f "$f" ]; then
       pid=$(node -e "try{const d=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));if(d&&d.pid)console.log(d.pid)}catch{}" "$f" 2>/dev/null || true)
       if [ -n "${pid:-}" ] && kill -0 "$pid" 2>/dev/null; then
@@ -373,7 +410,7 @@ stop_live() {
 
   # 通过 CDP 从当前 Antigravity 窗口卸载前端汉化与上下文看板
   local unload_count=0
-  unload_count=$(APP_DIR="$APP_DIR" node -e '
+  unload_count=$(APP_DIR="$APP_DIR" AG_CLEANUP_LEGACY="${1:-}" node -e '
 const { resolveActiveCdpTarget } = require(process.env.APP_DIR + "/asar-engine");
 (async () => {
   const { targets: pages } = await resolveActiveCdpTarget({ timeoutMs: 2000 });
@@ -386,11 +423,11 @@ const { resolveActiveCdpTarget } = require(process.env.APP_DIR + "/asar-engine")
   for (const page of pages) {
     if (!page.webSocketDebuggerUrl) continue;
     try {
-      await new Promise((resolve) => {
+      await new Promise((resolve, reject) => {
         const ws = new WebSocket(page.webSocketDebuggerUrl);
         const timer = setTimeout(() => {
           try { ws.close(); } catch {}
-          resolve();
+          reject(new Error("等待視窗清理逾時"));
         }, 3000);
 
         ws.addEventListener("open", () => {
@@ -400,6 +437,10 @@ const { resolveActiveCdpTarget } = require(process.env.APP_DIR + "/asar-engine")
               method: "Runtime.evaluate",
               params: {
                 expression: [
+                  ...(process.env.AG_CLEANUP_LEGACY === "legacy" ? [
+                    "for (const cleanup of (window.__ag_cleanup_fns || []).splice(0)) { try { cleanup(); } catch {} }"
+                  ] : []),
+                  "try { window.__AGCodexOverlay?.dispose?.(); } catch {}",
                   "try { window.__AGEnhancer?.dispose?.(); } catch {}",
                   "try { delete window.__AGEnhancer; } catch {}",
                   "try { window.__AGY_CTX_CAPSULE_DISPOSE__?.(); } catch {}",
@@ -409,7 +450,7 @@ const { resolveActiveCdpTarget } = require(process.env.APP_DIR + "/asar-engine")
                   "try { window.__AGContextMeter?.dispose?.(); } catch {}",
                   "try { delete window.__AGContextMeter; } catch {}",
                   "try { delete window.__AGContextMeterLive; } catch {}",
-                  "void 0",
+                  "Boolean(window.__AGCodexOverlay?.isAlive?.() || document.getElementById(\"ag-settings-pane\") || document.getElementById(\"ag-settings-nav-wrap\") || window.__AGEnhancer?.isAlive?.() || window.__AGContextMeter || window.__AGContextMeterLive || window.__antigravityZhPatchInstalled || window.__AGY_CTX_CAPSULE_ACTIVE__)",
                 ].join("; "),
                 returnByValue: true,
               },
@@ -422,27 +463,34 @@ const { resolveActiveCdpTarget } = require(process.env.APP_DIR + "/asar-engine")
             const msg = JSON.parse(String(ev.data));
             if (msg.id === 1) {
               clearTimeout(timer);
-              count += 1;
               try { ws.close(); } catch {}
-              resolve();
+              if (msg.result?.result?.value === false) {
+                count += 1;
+                resolve();
+              } else {
+                reject(new Error("視窗仍有 Suite 介面殘留"));
+              }
             }
           } catch {}
         });
 
         ws.addEventListener("error", () => {
           clearTimeout(timer);
-          resolve();
+          reject(new Error("無法連線清理 Antigravity 視窗"));
         });
       });
-    } catch {}
+    } catch (error) {
+      console.error(error.message);
+    }
   }
 
   console.log(String(count));
+  if (count !== pages.filter(page => page.webSocketDebuggerUrl).length) process.exitCode = 1;
 })();
-' 2>/dev/null || echo "0")
+') || return 1
 
   if [ "${unload_count:-0}" -gt 0 ] 2>/dev/null; then
-    echo "已從目前視窗解除安裝中文介面與上下文面板（已恢復英文原樣）"
+    echo "已從目前視窗卸除 Suite 介面增強"
   fi
 }
 
@@ -571,16 +619,70 @@ case "$cmd" in
   install-launcher)
     install_macos_launcher
     ;;
+  install-settings-control)
+    if [ "${AG_DISABLE_MOBILE_REMOTE:-}" = 1 ] || [ "$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:AG_DISABLE_MOBILE_REMOTE' "$PLIST" 2>/dev/null || true)" = 1 ]; then
+      set -- "$@" --no-remote
+    fi
+    exec bash "$APP_DIR/scripts/install-macos-settings-control.sh" "$APP_DIR/bin/ag-context-meter" "${@:2}"
+    ;;
+  _settings-control)
+    exec node "$APP_DIR/scripts/macos-suite-settings-control.js" "$APP_DIR/bin/ag-context-meter" "${@:2}"
+    ;;
+  _settings-prepare-window)
+    # The normal auto-loader owns startup while it is registered.
+    if [ ! -e "$SUITE_DISABLED" ] && launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
+      exit 0
+    fi
+    observed_info="$(get_bare_antigravity_info)"
+    if [ -n "$observed_info" ]; then
+      read -r observed_pid observed_elapsed <<< "$observed_info"
+      try_auto_relaunch_fresh_bare "$observed_pid" "$observed_elapsed" --settings-only || true
+    fi
+    ;;
+  suite-state)
+    domain="gui/$(id -u)"
+    if { [ ! -e "$SUITE_DISABLED" ] && { launchctl print "$domain/$LABEL" >/dev/null 2>&1 || is_live_host_running; }; } ||
+       node "$APP_DIR/cli.js" status --json 2>/dev/null | node -e '
+         try {
+           const { liveWindow: w } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+           process.exit(w && (w.active || w.hansActive || w.enhancerActive || w.pulseActive || w.codexActive || w.sidebarQuotaActive || w.hasLiveBridge) ? 0 : 1);
+         } catch { process.exit(1); }
+       '; then
+      echo on
+    else
+      echo off
+    fi
+    ;;
   stop)
     stop_live
     ;;
-  auto-on)
+  auto-on|suite-on)
+    defer_attach=0
+    if [ "$cmd" = suite-on ] && [ "${2:-}" = --defer-attach ]; then
+      defer_attach=1
+      set -- "$1" "${@:3}"
+    fi
+    if [ "$cmd" = suite-on ]; then
+      stop_legacy_theme_service
+      if [ ! -f "$PLIST" ]; then
+        bash "$APP_DIR/scripts/setup-macos-cdp.sh" --prepare-auto "${@:2}"
+      fi
+    fi
     if [ ! -f "$PLIST" ]; then
       echo "未找到 LaunchAgent 設定檔: $PLIST" >&2
       exit 1
     fi
+    if [ "$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:AG_DISABLE_MOBILE_REMOTE' "$PLIST" 2>/dev/null || true)" = 1 ]; then
+      set -- "$@" --no-remote
+    fi
+    defer_no_remote=0
+    if [ "$defer_attach" -eq 1 ]; then
+      for arg in "${@:2}"; do
+        if [ "$arg" = --no-remote ]; then defer_no_remote=1; fi
+      done
+    fi
     node_bin_dir="$(resolve_real_node_bin_dir)"
-    upgraded_msg="$(PLIST_PATH="$PLIST" SOCKET_PATH="$SOCKET_FILE" NODE_BIN_DIR="$node_bin_dir" node -e '
+    upgraded_msg="$(PLIST_PATH="$PLIST" SOCKET_PATH="$SOCKET_FILE" NODE_BIN_DIR="$node_bin_dir" DEFER_NO_REMOTE="$defer_no_remote" node -e '
 const fs = require("fs");
 const p = process.env.PLIST_PATH;
 const sock = process.env.SOCKET_PATH;
@@ -637,10 +739,21 @@ if (/<key>EnvironmentVariables<\/key>\s*<dict>/.test(xml)) {
   }
 } else {
   const envBlock = `  <key>EnvironmentVariables</key>\n  <dict>\n    <key>PATH</key>\n    <string>${escXml(fullPath)}</string>\n  </dict>\n`;
-  const next = xml.replace(/(^[ \t]*<key>RunAtLoad<\/key>)/m, `${envBlock}$1`);
+  const next = xml.replace(/([ \t]*<key>RunAtLoad<\/key>)/, `${envBlock}$1`);
   if (next !== xml) {
     xml = next;
     notes.push("已新增 EnvironmentVariables.PATH");
+  }
+}
+
+if (process.env.DEFER_NO_REMOTE === "1") {
+  const flag = /(<key>AG_DISABLE_MOBILE_REMOTE<\/key>\s*)<string>[^<]*<\/string>/;
+  const next = flag.test(xml)
+    ? xml.replace(flag, "$1<string>1</string>")
+    : xml.replace(/(<key>EnvironmentVariables<\/key>\s*<dict>)/, "$1\n    <key>AG_DISABLE_MOBILE_REMOTE</key>\n    <string>1</string>");
+  if (next !== xml) {
+    xml = next;
+    notes.push("自動載入時停用手機遠端連線");
   }
 }
 
@@ -678,6 +791,7 @@ if (/<key>ThrottleInterval<\/key>\s*<integer>(\d+)<\/integer>/.test(xml)) {
 }
 
 if (notes.length > 0) {
+  fs.copyFileSync(p, p + ".bak");
   fs.writeFileSync(p, xml, "utf8");
   console.log(notes.join("；"));
 }
@@ -686,26 +800,83 @@ if (notes.length > 0) {
       echo "✅ 已升級 LaunchAgent 設定（${upgraded_msg}）"
     fi
     uid="$(id -u)"
-    launchctl bootout "gui/$uid/$LABEL" 2>/dev/null || true
-    launchctl bootstrap "gui/$uid" "$PLIST"
+    /usr/bin/plutil -lint "$PLIST" >/dev/null
+    if [ "$defer_attach" -eq 1 ]; then
+      if ! unload_launch_agent "gui/$uid/$LABEL"; then
+        echo "無法重新啟動 Suite 自動載入服務。" >&2
+        exit 1
+      fi
+    else
+      launchctl bootout "gui/$uid/$LABEL" 2>/dev/null || true
+    fi
+    launchctl enable "gui/$uid/$LABEL"
+    if [ "$defer_attach" -eq 1 ]; then
+      was_disabled=0
+      if [ -e "$SUITE_DISABLED" ]; then
+        was_disabled=1
+        rm -f "$SUITE_DISABLED"
+      fi
+      if ! launchctl bootstrap "gui/$uid" "$PLIST"; then
+        if [ "$was_disabled" -eq 1 ]; then touch "$SUITE_DISABLED"; fi
+        exit 1
+      fi
+      exit 0
+    fi
+    if [ "$cmd" = auto-on ]; then
+      launchctl bootstrap "gui/$uid" "$PLIST"
+    fi
+    if [ -e "$SUITE_DISABLED" ]; then
+      rm -f "$SUITE_DISABLED"
+    fi
+    attach_status=0
     if has_active_cdp_target; then
-      node "$APP_DIR/cli.js" live "${@:2}" || echo "提示：目前未能立即掛載，下次啟動 Antigravity 時將自動掛載。"
+      if ! node "$APP_DIR/cli.js" live "${@:2}"; then
+        echo "目前未能立即掛載，下次啟動 Antigravity 時將自動掛載。" >&2
+        attach_status=1
+      fi
     elif [ -n "$(get_bare_antigravity_info || true)" ]; then
       if is_inside_antigravity_agent; then
         echo "提示：已開啟 v2.33.0+ 自動啟動服務；目前視窗未開啟偵錯連接埠且正在工作階段中，按 ⌘Q 重新點開 Antigravity 或在外部終端機執行 ag-context-meter restart 後外掛將自動恢復。"
       else
-        relaunch_antigravity_with_cdp "${@:2}" || echo "提示：未能自動重新啟動，請退出後重新點開 Antigravity。"
+        if ! relaunch_antigravity_with_cdp "${@:2}"; then
+          echo "未能自動重新啟動，請退出後重新點開 Antigravity。" >&2
+          attach_status=1
+        fi
       fi
     else
       echo "提示：目前未偵測到執行中的 Antigravity 視窗，待下次啟動用戶端時將自動掛載。"
     fi
+    if [ "$cmd" = suite-on ]; then
+      if ! launchctl bootstrap "gui/$uid" "$PLIST"; then
+        mkdir -p "$(dirname "$SUITE_DISABLED")"
+        touch "$SUITE_DISABLED"
+        stop_live legacy
+        exit 1
+      fi
+    fi
     echo "已開啟“啟動 Antigravity 時自動載入”"
+    if [ "$cmd" = suite-on ]; then exit "$attach_status"; fi
     ;;
-  auto-off)
+  auto-off|suite-off)
     uid="$(id -u)"
-    launchctl bootout "gui/$uid/$LABEL" 2>/dev/null || true
+    return_status=0
+    if [ "$cmd" = suite-off ]; then
+      mkdir -p "$(dirname "$SUITE_DISABLED")"
+      touch "$SUITE_DISABLED"
+      launchctl disable "gui/$uid/$LABEL" || return_status=1
+    fi
+    if ! unload_launch_agent "gui/$uid/$LABEL"; then
+      echo "無法卸載 Suite 自動載入服務。" >&2
+      return_status=1
+    fi
     echo "已關閉“啟動 Antigravity 時自動載入”"
-    stop_live
+    if [ "$cmd" = suite-off ]; then
+      stop_legacy_theme_service || return_status=1
+      stop_live legacy || return_status=1
+    else
+      stop_live || return_status=1
+    fi
+    exit "$return_status"
     ;;
   status)
     if [ "${2:-}" = "--json" ]; then
@@ -777,6 +948,7 @@ console.log(remoteDisabled ? "手機遠端操作：⚪ 已透過 --no-remote / A
     exec node "$APP_DIR/mobile-remote.js" --print-info "${@:2}"
     ;;
   _auto-trigger)
+    if [ -e "$SUITE_DISABLED" ]; then exit 0; fi
     host_line="$(get_host_ps_line)"
     if [ -z "$host_line" ]; then
       if ! is_shipit_running; then
@@ -853,7 +1025,9 @@ console.log(remoteDisabled ? "手機遠端操作：⚪ 已透過 --no-remote / A
   start / live   免改包熱掛載「中文介面 + 上下文面板」到目前視窗（預設；加 --no-remote 可停用手機遠端連接埠）
   open / restart 開啟遠端偵錯連接埠並啟動或平滑重新啟動 Antigravity（支援 v2.33.0+）並熱注入外掛
   install-launcher [選用] 在 ~/Applications 建立獨立的「Antigravity 增強啟動器」（適合 --no-auto 無守護場景）
-  stop           停止背景服務，並移除目前視窗的中文介面與上下文面板（恢復英文原樣）
+  install-settings-control 在 macOS Antigravity 設定中安裝 Suite 總開關
+  suite-on / suite-off 開啟 Suite 或持續停用並切回原生介面
+  stop           暫時停止橋接並移除目前視窗的所有 Suite 介面
   auto-on        開啟“啟動 Antigravity 時自動載入”（含 v2.33.0+ 偵錯參數自動補啟動）並立即嘗試掛載
   auto-off       關閉“啟動 Antigravity 時自動載入”，並停止/解除安裝目前掛載
   status         顯示目前各項核心狀態（加 --json 可輸出原始 JSON 資料）

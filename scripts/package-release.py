@@ -45,11 +45,29 @@ COMMON_FILES = [
     "LICENSE",
 ]
 
+MAC_SCRIPTS = [
+    ("scripts/install.sh", "install.sh"),
+    ("scripts/uninstall.sh", "uninstall.sh"),
+    "bin/ag-context-meter",
+    "scripts/setup-macos-cdp.sh",
+    "scripts/install-macos-settings-control.sh",
+    "scripts/macos-suite-settings-control.js",
+    "scripts/suite-settings-switch.js",
+    "scripts/macos-dock-overlay.swift",
+    "macos-dock-badge.js",
+    "mobile-remote.js",
+    "remote-web-push.js",
+    "ag-codex-overlay.js",
+    "ag-enhancer-overlay.js",
+    "antigravity-hans-overlay.js",
+    "pulse-capsule-overlay.js",
+]
+
 PLATFORMS = [
     {"name": "windows_amd64", "scripts": [("scripts/install.bat", "install.bat"), ("scripts/uninstall.bat", "uninstall.bat"), "scripts/cli-window-helper.exe"]},
     {"name": "windows_arm64", "scripts": [("scripts/install.bat", "install.bat"), ("scripts/uninstall.bat", "uninstall.bat"), "scripts/cli-window-helper.exe"]},
-    {"name": "darwin_amd64", "scripts": [("scripts/install.sh", "install.sh"), ("scripts/uninstall.sh", "uninstall.sh")]},
-    {"name": "darwin_arm64", "scripts": [("scripts/install.sh", "install.sh"), ("scripts/uninstall.sh", "uninstall.sh")]},
+    {"name": "darwin_amd64", "scripts": MAC_SCRIPTS},
+    {"name": "darwin_arm64", "scripts": MAC_SCRIPTS},
     {"name": "linux_amd64", "scripts": [("scripts/install.sh", "install.sh"), ("scripts/uninstall.sh", "uninstall.sh")]},
     {"name": "linux_arm64", "scripts": [("scripts/install.sh", "install.sh"), ("scripts/uninstall.sh", "uninstall.sh")]},
 ]

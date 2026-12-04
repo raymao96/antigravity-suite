@@ -51,11 +51,26 @@ const COMMON_FILES = [
   'LICENSE'
 ];
 
+const MAC_SCRIPTS = [
+  { src: 'scripts/install.sh', dest: 'install.sh' },
+  { src: 'scripts/uninstall.sh', dest: 'uninstall.sh' },
+  'bin/ag-context-meter',
+  'scripts/setup-macos-cdp.sh',
+  'scripts/install-macos-settings-control.sh',
+  'scripts/macos-suite-settings-control.js',
+  'scripts/suite-settings-switch.js',
+  'scripts/macos-dock-overlay.swift',
+  'ag-codex-overlay.js',
+  'ag-enhancer-overlay.js',
+  'antigravity-hans-overlay.js',
+  'pulse-capsule-overlay.js'
+];
+
 const PLATFORMS = [
   { name: 'windows_amd64', scripts: [{ src: 'scripts/install.bat', dest: 'install.bat' }, { src: 'scripts/uninstall.bat', dest: 'uninstall.bat' }, 'scripts/cli-window-helper.exe'] },
   { name: 'windows_arm64', scripts: [{ src: 'scripts/install.bat', dest: 'install.bat' }, { src: 'scripts/uninstall.bat', dest: 'uninstall.bat' }, 'scripts/cli-window-helper.exe'] },
-  { name: 'darwin_amd64', scripts: [{ src: 'scripts/install.sh', dest: 'install.sh' }, { src: 'scripts/uninstall.sh', dest: 'uninstall.sh' }, 'scripts/macos-dock-overlay.swift'] },
-  { name: 'darwin_arm64', scripts: [{ src: 'scripts/install.sh', dest: 'install.sh' }, { src: 'scripts/uninstall.sh', dest: 'uninstall.sh' }, 'scripts/macos-dock-overlay.swift'] },
+  { name: 'darwin_amd64', scripts: MAC_SCRIPTS },
+  { name: 'darwin_arm64', scripts: MAC_SCRIPTS },
   { name: 'linux_amd64', scripts: [{ src: 'scripts/install.sh', dest: 'install.sh' }, { src: 'scripts/uninstall.sh', dest: 'uninstall.sh' }] },
   { name: 'linux_arm64', scripts: [{ src: 'scripts/install.sh', dest: 'install.sh' }, { src: 'scripts/uninstall.sh', dest: 'uninstall.sh' }] }
 ];

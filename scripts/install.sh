@@ -10,4 +10,7 @@ else
   exit 1
 fi
 cd "$ROOT_DIR"
+if [ "$(uname -s)" = Darwin ]; then
+  exec bash "$ROOT_DIR/scripts/setup-macos-cdp.sh" "$@"
+fi
 node cli.js live "$@"

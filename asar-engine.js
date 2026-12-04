@@ -221,6 +221,10 @@ function findConflictingLiveSession(stateDir, options = {}) {
   return null;
 }
 
+function isSuiteDisabled() {
+  return process.platform === 'darwin' && fs.existsSync(path.join(os.homedir(), '.config', 'antigravity-context-meter', 'suite-disabled'));
+}
+
 function getStateDir() {
   const envStateDir = process.env.AG_METER_STATE_DIR || process.env.AG_CONTEXT_METER_STATE_DIR;
   if (envStateDir) {
@@ -480,6 +484,7 @@ module.exports = {
   loadAsarEngine,
   builtinAsar,
   getStateDir,
+  isSuiteDisabled,
   findConflictingLiveSession,
   findAsarPath,
   discoverDevToolsPorts,

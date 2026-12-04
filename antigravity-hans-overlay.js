@@ -7238,7 +7238,7 @@
     optionsMenu.style.top = top + 'px';
   }
 
-  // 语言切换已统一迁移至 Antigravity Suite 统一设置面板中的下拉菜单，不再渲染独立悬浮圆形图标
+  // 语言切换入口在 Antigravity Suite 功能设置的下拉菜单。
   function mountToggleUI() {
     try {
       document.querySelectorAll?.('[data-agy-hans-ui]')?.forEach?.((node) => node.remove());

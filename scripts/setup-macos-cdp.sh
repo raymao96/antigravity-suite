@@ -19,6 +19,7 @@ SOCKET_FILE="$HOME/Library/Application Support/Antigravity/SingletonSocket"
 
 ENABLE_AUTO=1
 DISABLE_REMOTE=0
+PREPARE_AUTO=0
 for arg in "$@"; do
   case "$arg" in
     --no-auto)
@@ -26,6 +27,9 @@ for arg in "$@"; do
       ;;
     --no-remote)
       DISABLE_REMOTE=1
+      ;;
+    --prepare-auto)
+      PREPARE_AUTO=1
       ;;
     -h|--help)
       cat <<'EOF'
@@ -125,6 +129,9 @@ console.log(escXml(Array.from(new Set(items.filter(Boolean))).join(":")));
 ${REMOTE_ENV_ENTRY}  </dict>
 "
   mkdir -p "$LAUNCH_AGENTS_DIR" "$HOME/Library/Logs"
+  if [ -f "$PLIST_PATH" ]; then
+    cp -p "$PLIST_PATH" "$PLIST_PATH.bak"
+  fi
   cat > "$PLIST_PATH" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -155,10 +162,18 @@ ${ENV_BLOCK}  <key>RunAtLoad</key>
 </dict>
 </plist>
 EOF
+  /usr/bin/plutil -lint "$PLIST_PATH" >/dev/null
   echo "✅ 已寫入 LaunchAgent 設定檔: $PLIST_PATH"
-  "$BIN_DEST" auto-on ${AUTO_ARGS[@]:+"${AUTO_ARGS[@]}"}
+  if [ "$PREPARE_AUTO" -eq 0 ] && [ ! -e "$HOME/.config/antigravity-context-meter/suite-disabled" ]; then
+    "$BIN_DEST" auto-on ${AUTO_ARGS[@]:+"${AUTO_ARGS[@]}"}
+  fi
 else
   echo "⚪ 已略過 LaunchAgent 自動啟動設定 (--no-auto)，可隨時手動執行：ag-context-meter live${DISABLE_REMOTE:+ --no-remote}"
+fi
+
+if [ "$ENABLE_AUTO" -eq 1 ] && [ "$PREPARE_AUTO" -eq 0 ] && [ "$(uname -s)" = Darwin ]; then
+  "$BIN_DEST" install-settings-control ${AUTO_ARGS[@]:+"${AUTO_ARGS[@]}"} ||
+    echo "⚠️ Suite 總開關尚未安裝，可稍後執行 ag-context-meter install-settings-control。" >&2
 fi
 
 echo ""

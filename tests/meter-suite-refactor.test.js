@@ -1655,7 +1655,7 @@ test('需求 5d: 移除独立汉化悬浮图标，设置下拉框同步切换 an
   assert.equal(env.win.__antigravityZhGetLang?.(), 'en');
   assert.equal(env.doc.documentElement.getAttribute('data-ag-hans-lang'), 'en');
   assert.equal(textNode.nodeValue, 'Turbo', '设置面板切换到 English 应立即还原原文');
-  assert.ok(settingsPanel.querySelector('.panel-title')?.textContent?.includes('Antigravity Suite Settings'), '#panel-settings 标题应实时切换为英文');
+  assert.ok(settingsPanel.querySelector('.panel-title')?.textContent?.includes('Antigravity Suite Feature Settings'), '#panel-settings 标题应实时切换为英文');
   assert.equal(appearanceTabBtn.textContent.trim(), '🌐 Language & Appearance', '首页分页按钮应实时切换为英文');
   assert.equal(networkTabBtn.textContent.trim(), '🧰 Terminal & Network', '终端与网络分页按钮应实时切换为英文');
   assert.deepEqual(getTokenCardPairs(), [
@@ -1669,7 +1669,7 @@ test('需求 5d: 移除独立汉化悬浮图标，设置下拉框同步切换 an
   assert.equal(env.win.__antigravityZhGetLang?.(), 'zh');
   assert.equal(env.doc.documentElement.getAttribute('data-ag-hans-lang'), 'zh');
   assert.equal(textNode.nodeValue, '无限', '切回 zh-CN 应重新应用中文译文');
-  assert.ok(settingsPanel.querySelector('.panel-title')?.textContent?.includes('Antigravity Suite 统一设置'), '#panel-settings 标题应实时恢复为中文');
+  assert.ok(settingsPanel.querySelector('.panel-title')?.textContent?.includes('Antigravity Suite 功能设置'), '#panel-settings 标题应实时恢复为中文');
   assert.equal(appearanceTabBtn.textContent.trim(), '🌐 语言与外观', '首页分页按钮应实时恢复为中文');
   assert.equal(networkTabBtn.textContent.trim(), '🧰 终端与网络', '终端与网络分页按钮应实时恢复为中文');
   assert.deepEqual(getTokenCardPairs(), [
@@ -29006,7 +29006,7 @@ test('繁體中文（台灣用語 / zh-TW）轉換器、設定面板切換、各
   const appearanceTabBtn = shadow.getElementById('settings-tab-btn-appearance');
   const networkTabBtn = shadow.getElementById('settings-tab-btn-network');
   const settingsTitle = shadow.querySelector('#panel-settings .panel-title')?.textContent || '';
-  assert.ok(settingsTitle.includes('Antigravity Suite 統一設定'), `標題應切換為繁體中文，實際=${settingsTitle}`);
+  assert.ok(settingsTitle.includes('Antigravity Suite 功能設定'), `標題應切換為繁體中文，實際=${settingsTitle}`);
   assert.equal(appearanceTabBtn.textContent.trim(), '🌐 語言與外觀');
   assert.equal(networkTabBtn.textContent.trim(), '🧰 終端機與網路');
 

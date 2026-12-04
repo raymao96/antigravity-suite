@@ -584,178 +584,34 @@
       quotaActive: '目前',
       quotaIdle: '未在使用',
       quotaClickRefresh: '點選立即更新額度',
-      navTitle: 'Suite 外觀與額度',
-      pageTitle: 'Suite 外觀與額度',
-      openFullSettings: '開啟完整 Suite 設定中心',
+      navTitle: 'Antigravity Suite',
+      pageTitle: 'Antigravity Suite',
+      openFullSettings: '開啟 Antigravity Suite 功能設定',
       savedBadge: '已儲存',
-      subtitle: '自訂側邊欄模型額度、Codex 主題、字型與快速鍵。所有設定會即時同步至 Suite 設定檔。',
-      secQuota: '側邊欄模型額度',
-      quotaSidebarLbl: '側邊欄模型額度',
+      quotaSidebarLbl: '啟用側邊欄模型額度顯示',
       quotaSidebarDesc: '在「系統設定」上方顯示模型群組的 5h / 7d 剩餘額度；摺疊側邊欄時隱藏',
-      quotaPoolFilterLbl: '顯示範圍',
-      quotaPoolFilterDesc: '選擇自動跟隨目前模型，或固定只顯示單一模型池',
-      poolAll: '自動跟隨目前模型',
-      poolGemini: '僅顯示 Gemini',
-      poolClaude: '僅顯示 Claude·GPT',
-      quotaStyleLbl: '目前模型群組',
-      quotaStyleHint: '顯示目前模型群組的剩餘額度與重設倒數',
-      quotaOtherLbl: '其他模型群組',
-      quotaOtherHint: '可搭配不同樣式或隱藏（固定顯示單一群組時自動隱藏）',
-      qStyleSegments: '五段格',
-      qStyleBar: '連續進度條',
-      qStyleRings: '雙圓環',
-      qStyleGauge: '儀表板',
-      qStyleDots: '點陣',
-      qStyleCompact: '精簡刻度',
-      qOtherLines: '進度細線',
-      qOtherText: '純文字',
-      qOtherSegments: '迷你五段',
-      qOtherRings: '迷你圓環',
-      qOtherRows: '雙列橫條',
-      qOtherHidden: '隱藏',
-      secSuite: '外觀與互動增強',
-      topbarQuotaLbl: '頂欄配額膠囊 (G4 · C)',
-      topbarQuotaDesc: '在右下角狀態列顯示精簡配額膠囊，點選可顯示各模型明細',
-      codexThemeLbl: 'Codex 純白／炭黑主題',
-      codexThemeDesc: '套用高對比純白與中性炭黑配色，隨 IDE 淺色／深色模式自動切換',
-      deadlockHealerLbl: '避免設定視窗卡住',
-      deadlockHealerDesc: '開啟系統設定前自動清除卡住的 URL 查詢狀態，避免無法開啟設定視窗',
-      zoomShortcutsLblMac: '⌘ + -/=/0 畫面縮放',
-      zoomShortcutsLblOther: 'Ctrl + -/=/0 畫面縮放',
-      zoomShortcutsDesc: '支援使用快速鍵放大、縮小與重設 Antigravity 視窗比例',
-      secFonts: '自訂本機字型',
-      fontsResetBtn: '還原預設值',
-      fontsModeLbl: '字型套用範圍',
-      fontsModeDesc: '可統一套用一種字型，或分別指定介面、對話與程式碼字型',
-      fontsModeGlobal: '全域',
-      fontsModeSplit: '分別設定（介面／對話／程式碼）',
-      fontGlobalLbl: '全域正文字型',
-      fontGlobalDesc: '套用於介面與對話，並保留程式碼等寬字型',
-      fontUiLbl: '介面字型',
-      fontUiDesc: '側邊欄、按鈕、選單與設定面板',
-      fontChatLbl: '對話字型',
-      fontChatDesc: 'AI 回覆、使用者訊息與輸入欄',
-      fontCodeLbl: '程式碼與等寬字型',
-      fontCodeDesc: '程式碼區塊、行內程式碼、編輯器與等寬數值',
-      fontDefault: '跟隨主題預設'
     },
     'zh-CN': {
       quotaActive: '当前',
       quotaIdle: '未在使用',
       quotaClickRefresh: '点击立即更新额度',
-      navTitle: 'Suite 外观与额度',
-      pageTitle: 'Suite 外观与额度',
-      openFullSettings: '打开完整 Suite 设置中心',
+      navTitle: 'Antigravity Suite',
+      pageTitle: 'Antigravity Suite',
+      openFullSettings: '打开 Antigravity Suite 功能设置',
       savedBadge: '已保存',
-      subtitle: '自定义侧边栏模型额度、Codex 主题、字体与快捷键。所有设置将实时同步至 Suite 配置文件。',
-      secQuota: '侧边栏模型额度',
-      quotaSidebarLbl: '侧边栏模型额度',
+      quotaSidebarLbl: '启用侧边栏模型额度显示',
       quotaSidebarDesc: '在「系统设置」上方显示模型分组的 5h / 7d 剩余额度；收起侧边栏时隐藏',
-      quotaPoolFilterLbl: '显示范围',
-      quotaPoolFilterDesc: '选择自动跟随当前模型，或固定仅显示单个模型池',
-      poolAll: '自动跟随当前模型',
-      poolGemini: '仅显示 Gemini',
-      poolClaude: '仅显示 Claude·GPT',
-      quotaStyleLbl: '当前模型分组',
-      quotaStyleHint: '显示当前模型分组的剩余额度与重置倒计时',
-      quotaOtherLbl: '其他模型分组',
-      quotaOtherHint: '可搭配不同样式或隐藏（固定显示单个分组时自动隐藏）',
-      qStyleSegments: '五段格',
-      qStyleBar: '连续进度条',
-      qStyleRings: '双圆环',
-      qStyleGauge: '仪表板',
-      qStyleDots: '点阵',
-      qStyleCompact: '精简刻度',
-      qOtherLines: '进度细线',
-      qOtherText: '纯文字',
-      qOtherSegments: '迷你五段',
-      qOtherRings: '迷你圆环',
-      qOtherRows: '双列横条',
-      qOtherHidden: '隐藏',
-      secSuite: '外观与交互增强',
-      topbarQuotaLbl: '顶栏配额胶囊 (G4 · C)',
-      topbarQuotaDesc: '在右下角状态栏显示精简配额胶囊，点击可展开各模型明细',
-      codexThemeLbl: 'Codex 纯白／炭黑主题',
-      codexThemeDesc: '应用高对比纯白与中性炭黑配色，随 IDE 浅色／深色模式自动切换',
-      deadlockHealerLbl: '设置弹窗防卡死',
-      deadlockHealerDesc: '打开系统设置前自动清理卡住的 URL 查询状态，避免无法打开弹窗',
-      zoomShortcutsLblMac: '⌘ + -/=/0 页面缩放',
-      zoomShortcutsLblOther: 'Ctrl + -/=/0 页面缩放',
-      zoomShortcutsDesc: '支持使用快捷键放大、缩小与重置 Antigravity 窗口比例',
-      secFonts: '自定义本地字体',
-      fontsResetBtn: '恢复默认值',
-      fontsModeLbl: '字体应用范围',
-      fontsModeDesc: '可统一应用一种字体，或分别指定界面、对话与代码字体',
-      fontsModeGlobal: '全局',
-      fontsModeSplit: '分别设置（界面／对话／代码）',
-      fontGlobalLbl: '全局正文字体',
-      fontGlobalDesc: '应用于界面与对话，并保留代码等宽字体',
-      fontUiLbl: '界面字体',
-      fontUiDesc: '侧边栏、按钮、菜单与设置面板',
-      fontChatLbl: '对话字体',
-      fontChatDesc: 'AI 回复、用户消息与输入框',
-      fontCodeLbl: '代码与等宽字体',
-      fontCodeDesc: '代码块、行内代码、编辑器与等宽数值',
-      fontDefault: '跟随主题默认'
     },
     en: {
       quotaActive: 'Active',
       quotaIdle: 'Idle',
       quotaClickRefresh: 'Click to refresh quota',
-      navTitle: 'Suite UI & Quota',
-      pageTitle: 'Suite UI & Quota',
-      openFullSettings: 'Open Full Suite Settings',
+      navTitle: 'Antigravity Suite',
+      pageTitle: 'Antigravity Suite',
+      openFullSettings: 'Open Antigravity Suite Feature Settings',
       savedBadge: 'Saved',
-      subtitle: 'Customize sidebar model quota, Codex theme, local fonts, and shortcuts. Changes sync directly to Suite preferences.',
-      secQuota: 'Sidebar Model Quota',
-      quotaSidebarLbl: 'Model Quota (Sidebar)',
+      quotaSidebarLbl: 'Show Sidebar Model Quota',
       quotaSidebarDesc: 'Shows 5h / 7d remaining quota above Settings; hidden when the sidebar collapses',
-      quotaPoolFilterLbl: 'Display Scope',
-      quotaPoolFilterDesc: 'Follow the active model automatically or pin a single model pool',
-      poolAll: 'Auto (Follow Active)',
-      poolGemini: 'Gemini Only',
-      poolClaude: 'Claude·GPT Only',
-      quotaStyleLbl: 'Active Pool',
-      quotaStyleHint: 'The active model pool with exact percentage and reset countdown',
-      quotaOtherLbl: 'Other Pools',
-      quotaOtherHint: 'Mix styles or hide (hidden automatically when pinned to one pool)',
-      qStyleSegments: 'Segments',
-      qStyleBar: 'Bar',
-      qStyleRings: 'Rings',
-      qStyleGauge: 'Gauge',
-      qStyleDots: 'Dots',
-      qStyleCompact: 'Compact',
-      qOtherLines: 'Lines',
-      qOtherText: 'Text',
-      qOtherSegments: 'Mini Segs',
-      qOtherRings: 'Mini Rings',
-      qOtherRows: 'Rows',
-      qOtherHidden: 'Hidden',
-      secSuite: 'Appearance & Guards',
-      topbarQuotaLbl: 'Topbar Quota Capsule (G4 · C)',
-      topbarQuotaDesc: 'Displays the compact quota capsule in the bottom bar with expandable pool details',
-      codexThemeLbl: 'Codex Light & Dark Theme',
-      codexThemeDesc: 'Pure white light and neutral charcoal dark palettes syncing with IDE appearance',
-      deadlockHealerLbl: 'Settings Modal Deadlock Healer',
-      deadlockHealerDesc: 'Clears stale settingsOpen URL query state before opening Settings to avoid lockups',
-      zoomShortcutsLblMac: '⌘ + -/=/0 Zoom Shortcuts',
-      zoomShortcutsLblOther: 'Ctrl + -/=/0 Zoom Shortcuts',
-      zoomShortcutsDesc: 'Enable keyboard zoom in, zoom out, and reset shortcuts for the window',
-      secFonts: 'Custom Local Fonts',
-      fontsResetBtn: 'Reset Defaults',
-      fontsModeLbl: 'Font Scope',
-      fontsModeDesc: 'Apply one font globally or customize UI, Chat, and Code separately',
-      fontsModeGlobal: 'Global',
-      fontsModeSplit: 'Split (UI / Chat / Code)',
-      fontGlobalLbl: 'Global Font',
-      fontGlobalDesc: 'Applies to UI chrome and chat messages while preserving monospace code',
-      fontUiLbl: 'UI Font',
-      fontUiDesc: 'Sidebar, buttons, menus, and settings panel',
-      fontChatLbl: 'Chat Font',
-      fontChatDesc: 'Assistant replies, user bubbles, and composer',
-      fontCodeLbl: 'Code & Monospace Font',
-      fontCodeDesc: 'Code blocks, inline code, editors, and monospace numbers',
-      fontDefault: 'Follow Theme Default'
     }
   };
 
@@ -1432,8 +1288,7 @@ body[data-agy-theme][data-newux-theme="onyx"].dark .surface-composer > .surface-
   const SETTINGS_CSS = `
 /* 45-settings-ui.css (scoped, zero forbidden colors) */
 #ag-settings-nav-wrap,
-#ag-settings-pane,
-#ag-settings-font-menu {
+#ag-settings-pane {
   --ag-s-bg: var(--background, #FFFFFF);
   --ag-s-sidebar: var(--sidebar, #FAFAFA);
   --ag-s-selected: var(--sidebar-secondary, var(--secondary, rgba(0, 0, 0, 0.06)));
@@ -1459,12 +1314,12 @@ body[data-agy-theme][data-newux-theme="onyx"].dark .surface-composer > .surface-
   --ag-s-font: var(--font-sans, Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", system-ui, sans-serif);
   --ag-s-mono: var(--font-mono, "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
 }
-:is(html.dark body, body.dark, body.theme-dark, body[data-agy-theme].dark) :is(#ag-settings-nav-wrap, #ag-settings-pane, #ag-settings-font-menu) {
+:is(html.dark body, body.dark, body.theme-dark, body[data-agy-theme].dark) :is(#ag-settings-nav-wrap, #ag-settings-pane) {
   --ag-s-switch-off: rgba(255, 255, 255, 0.22);
   --ag-s-seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   --ag-s-dropdown-shadow: 0 20px 44px -6px rgba(0, 0, 0, 0.72), 0 4px 12px rgba(0, 0, 0, 0.42);
 }
-html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-settings-nav-wrap, #ag-settings-pane, #ag-settings-font-menu) {
+html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-settings-nav-wrap, #ag-settings-pane) {
   --ag-s-bg: var(--background, #FFFFFF);
   --ag-s-sidebar: var(--sidebar, #F9F9F9);
   --ag-s-selected: var(--sidebar-secondary, #EFEFEF);
@@ -1487,7 +1342,7 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
   --ag-s-seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
   --ag-s-badge-bg: #F3F4F6;
 }
-:is(html[data-ag-preset][data-ag-theme-mode="dark"] body, html[data-ag-preset].dark body, html[data-ag-preset] body.dark, html[data-ag-preset] body.theme-dark, html[data-ag-preset] body[data-agy-theme].dark) :is(#ag-settings-nav-wrap, #ag-settings-pane, #ag-settings-font-menu) {
+:is(html[data-ag-preset][data-ag-theme-mode="dark"] body, html[data-ag-preset].dark body, html[data-ag-preset] body.dark, html[data-ag-preset] body.theme-dark, html[data-ag-preset] body[data-agy-theme].dark) :is(#ag-settings-nav-wrap, #ag-settings-pane) {
   --ag-s-bg: var(--background, #181818);
   --ag-s-sidebar: var(--sidebar, #232323);
   --ag-s-selected: var(--sidebar-secondary, #353535);
@@ -1526,7 +1381,6 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
 }
 #ag-settings-nav-btn:hover { background-color: var(--ag-s-hover) !important; color: var(--ag-s-fg) !important; }
 #ag-settings-nav-btn:focus-visible { outline: 2px solid var(--ag-s-focus); outline-offset: -2px; }
-#ag-settings-nav-btn .ag-s-nav-left { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
 #ag-settings-nav-btn .ag-s-nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-ag-codex-settings-open="1"] #ag-settings-nav-btn {
   background-color: var(--ag-s-selected) !important; color: var(--ag-s-fg) !important; font-weight: 500 !important;
@@ -1543,7 +1397,7 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
   font-family: var(--ag-s-font) !important; -webkit-font-smoothing: antialiased;
 }
 [data-ag-codex-settings-open="1"] #ag-settings-pane { display: block; }
-#ag-settings-pane *, #ag-settings-font-menu * { box-sizing: border-box; }
+#ag-settings-pane * { box-sizing: border-box; }
 #ag-settings-pane .ag-s-header { width: 100%; max-width: 624px; margin: 0 auto 24px auto; padding-right: 0; }
 @media (max-width: 900px) { #ag-settings-pane .ag-s-header { padding-right: 32px; } }
 #ag-settings-pane .ag-s-title-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
@@ -1565,24 +1419,13 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
   font-size: 11px !important; line-height: 16px !important; transition: opacity 160ms ease;
 }
 #ag-settings-pane .ag-s-hot-badge[hidden] { display: none !important; }
-#ag-settings-pane .ag-s-subtitle { margin: 10px 0 0 0 !important; font-size: 12px !important; line-height: 18px !important; color: var(--ag-s-fg-3) !important; }
 #ag-settings-pane .ag-s-sections { display: flex; flex-direction: column; gap: 22px; width: 100%; max-width: 624px; margin: 0 auto; }
-#ag-settings-pane .ag-s-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-#ag-settings-pane .ag-s-section-title { font-size: 13px !important; line-height: 18px !important; font-weight: 600 !important; color: var(--ag-s-fg) !important; }
 #ag-settings-pane .ag-s-card { border-radius: 12px; background-color: var(--ag-s-card); border: 1px solid var(--ag-s-border); overflow: visible; }
 #ag-settings-pane .ag-s-row { padding: 12px 16px; }
-#ag-settings-pane .ag-s-row + .ag-s-row { border-top: 1px solid var(--ag-s-hairline); }
 #ag-settings-pane .ag-s-row-main { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 #ag-settings-pane .ag-s-row-info { min-width: 0; flex: 1 1 auto; }
 #ag-settings-pane .ag-s-row-label { display: block; font-size: 13px !important; line-height: 19px !important; font-weight: 500 !important; color: var(--ag-s-fg) !important; cursor: pointer; }
 #ag-settings-pane .ag-s-row-desc { margin-top: 2px; font-size: 12px !important; line-height: 17px !important; color: var(--ag-s-fg-3) !important; }
-#ag-settings-pane .ag-s-subrow {
-  margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--ag-s-hairline);
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-}
-#ag-settings-pane .ag-s-subrow[hidden] { display: none !important; }
-#ag-settings-pane .ag-s-sub-label { font-size: 12px !important; line-height: 17px !important; font-weight: 500 !important; color: var(--ag-s-fg) !important; }
-#ag-settings-pane .ag-s-sub-desc { margin-top: 2px; font-size: 11px !important; line-height: 16px !important; color: var(--ag-s-fg-3) !important; }
 #ag-settings-pane input.ag-s-switch {
   -webkit-appearance: none; appearance: none; position: relative; display: inline-flex; align-items: center;
   width: 36px; height: 20px; margin: 0; padding: 0; border: none; border-radius: 999px;
@@ -1597,78 +1440,6 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
 #ag-settings-pane input.ag-s-switch:checked { background-color: var(--ag-s-primary) !important; }
 #ag-settings-pane input.ag-s-switch:checked::before { transform: translateX(16px); }
 #ag-settings-pane input.ag-s-switch:focus-visible { outline: 2px solid var(--ag-s-focus); outline-offset: 3px; }
-#ag-settings-pane .ag-s-seg { display: inline-flex; padding: 2px; border-radius: 8px; background-color: var(--ag-s-seg-bg); flex-shrink: 0; flex-wrap: wrap; }
-#ag-settings-pane .ag-s-seg-btn {
-  padding: 4px 10px; border: none; border-radius: 6px; background: transparent;
-  color: var(--ag-s-fg-3) !important; font-family: var(--ag-s-font) !important; font-size: 12px !important;
-  line-height: 16px !important; font-weight: 500; cursor: pointer; white-space: nowrap;
-  transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
-}
-#ag-settings-pane .ag-s-seg-btn[aria-pressed="true"] {
-  background-color: var(--ag-s-seg-active) !important; color: var(--ag-s-fg) !important; box-shadow: var(--ag-s-seg-shadow);
-}
-#ag-settings-pane .ag-s-seg-btn:focus-visible { outline: 2px solid var(--ag-s-focus); outline-offset: 1px; }
-#ag-settings-pane .ag-s-qstyle-subrow { flex-direction: column; align-items: stretch; gap: 8px; }
-#ag-settings-pane .ag-s-qstyle-subrow[hidden] { display: none !important; }
-#ag-settings-pane .ag-s-qstyle-hdr { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-#ag-settings-pane .ag-s-qstyle-hint { font-size: 11px !important; color: var(--ag-s-fg-3) !important; }
-#ag-settings-pane .ag-s-qstyle-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; width: 100%; }
-@media (max-width: 720px) { #ag-settings-pane .ag-s-qstyle-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-#ag-settings-pane .ag-s-qstyle-card {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-  padding: 8px 6px 7px; border-radius: 8px; border: 1px solid var(--ag-s-border);
-  background-color: var(--ag-s-surface) !important; color: var(--ag-s-fg-2) !important;
-  font-family: var(--ag-s-font) !important; font-size: 11px !important; line-height: 14px !important; font-weight: 500;
-  cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
-}
-#ag-settings-pane .ag-s-qstyle-card:hover { background-color: var(--ag-s-selected) !important; color: var(--ag-s-fg) !important; }
-#ag-settings-pane .ag-s-qstyle-card[aria-pressed="true"] {
-  background-color: var(--ag-s-seg-active) !important; border-color: var(--ag-s-fg) !important;
-  color: var(--ag-s-fg) !important; box-shadow: var(--ag-s-seg-shadow);
-}
-#ag-settings-pane .ag-s-qstyle-card:focus-visible { outline: 2px solid var(--ag-s-focus); outline-offset: 1px; }
-#ag-settings-pane .ag-s-qstyle-prev { display: flex; align-items: center; justify-content: center; width: 44px; height: 20px; color: var(--ag-s-fg); }
-#ag-settings-pane .ag-s-qstyle-block-disabled { opacity: 0.45; pointer-events: none; }
-#ag-settings-pane .ag-s-link-btn {
-  padding: 0; border: none; background: transparent; color: var(--ag-s-fg-3) !important;
-  font-family: var(--ag-s-font) !important; font-size: 12px !important; line-height: 16px !important; cursor: pointer;
-  transition: color 120ms ease;
-}
-#ag-settings-pane .ag-s-link-btn:hover { color: var(--ag-s-fg) !important; }
-#ag-settings-pane .ag-s-pill-trigger {
-  display: inline-flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 5px 12px; border-radius: 999px; background-color: var(--ag-s-surface) !important;
-  color: var(--ag-s-fg) !important; border: 1px solid var(--ag-s-border) !important;
-  font-family: var(--ag-s-font) !important; font-size: 13px !important; line-height: 19px !important;
-  cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease;
-}
-#ag-settings-pane .ag-s-pill-trigger:hover,
-#ag-settings-pane .ag-s-pill-trigger[aria-expanded="true"] { background-color: var(--ag-s-selected) !important; }
-#ag-settings-pane .ag-s-pill-trigger:focus-visible { outline: 2px solid var(--ag-s-focus); outline-offset: 2px; }
-#ag-settings-pane .ag-s-font-trigger { min-width: 136px; max-width: 224px; }
-#ag-settings-pane .ag-s-font-trigger-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#ag-settings-font-menu {
-  padding: 6px; border-radius: 12px; background-color: var(--ag-s-card) !important;
-  border: 1px solid var(--ag-s-border) !important; box-shadow: var(--ag-s-dropdown-shadow);
-  color: var(--ag-s-fg) !important; font-family: var(--ag-s-font) !important; font-size: 13px !important; line-height: 19px !important;
-  overflow-y: auto; width: min(228px, calc(100vw - 24px)); max-height: min(248px, calc(100vh - 24px));
-}
-#ag-settings-font-menu[data-js-pos="1"] { position: fixed; inset: auto; margin: 0; }
-#ag-settings-font-menu .ag-s-menu-list { display: flex; flex-direction: column; gap: 2px; }
-#ag-settings-font-menu .ag-s-menu-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
-  padding: 6px 10px; border: none; border-radius: 8px; background: transparent;
-  color: var(--ag-s-fg) !important; font-family: var(--ag-s-font) !important; font-size: 13px !important; line-height: 19px !important;
-  text-align: left; cursor: pointer; outline: none; transition: background-color 100ms ease;
-}
-#ag-settings-font-menu .ag-s-menu-row:hover,
-#ag-settings-font-menu .ag-s-menu-row[data-hovered="true"] { background-color: var(--ag-s-selected) !important; }
-#ag-settings-font-menu .ag-s-menu-row:focus-visible { background-color: var(--ag-s-selected) !important; outline: 2px solid var(--ag-s-focus); outline-offset: -2px; }
-#ag-settings-font-menu .ag-s-menu-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#ag-settings-font-menu .ag-s-menu-row[data-selected="true"] .ag-s-menu-row-name,
-#ag-settings-font-menu .ag-s-menu-row[aria-checked="true"] { font-weight: 500 !important; }
-#ag-settings-font-menu .ag-s-menu-row-right { display: inline-flex; align-items: center; color: var(--ag-s-fg-3) !important; flex-shrink: 0; }
-#ag-settings-font-menu .ag-s-menu-row-check { color: var(--ag-s-fg) !important; }
 `;
 
   /* ============================================================================
@@ -1707,24 +1478,6 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
       }
     } catch {}
     return true;
-  }
-
-  function readAllFeatureFlags() {
-    let flags = {};
-    try {
-      const raw = win.localStorage?.getItem?.(STORAGE_KEY_FEATURE_FLAGS);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') flags = Object.assign({}, parsed);
-      }
-    } catch {}
-    try {
-      const hostFlags = win.__AGContextMeterSettings?.uiPreferences?.featureFlags;
-      if (hostFlags && typeof hostFlags === 'object') {
-        flags = Object.assign({}, flags, hostFlags);
-      }
-    } catch {}
-    return flags;
   }
 
   let currentConfig = normalizeCodexConfig(
@@ -1841,22 +1594,6 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
       } catch {}
     }
     return getConfig();
-  }
-
-  function toggleTopbarQuotaFlag(checked) {
-    const nextVal = Boolean(checked);
-    currentShowTopbarQuota = nextVal;
-    const nextFlags = Object.assign({}, readAllFeatureFlags(), { showTopbarQuota: nextVal });
-    try {
-      win.localStorage?.setItem?.(STORAGE_KEY_FEATURE_FLAGS, JSON.stringify(nextFlags));
-    } catch {}
-    writeHostSettingsCache({ featureFlags: nextFlags });
-    void callHostBridge('/save-settings', { uiPreferences: { featureFlags: nextFlags } }, 'saveSettings');
-    try {
-      if (typeof win.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
-        win.dispatchEvent(new CustomEvent('ag-suite-prefs-changed', { detail: { featureFlags: nextFlags } }));
-      }
-    } catch {}
   }
 
   function onSuitePrefsChanged(ev) {
@@ -3013,9 +2750,6 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
    * 9. Embedded Native Settings Tab (Part 75, adapted for Suite Codex UI)
    * ============================================================================ */
 
-  const SUPPORTS_POPOVER =
-    typeof HTMLElement !== 'undefined' && Object.hasOwn(HTMLElement.prototype, 'popover');
-
   let scanTimer = null;
   let saveBadgeTimer = null;
   let savedUntil = 0;
@@ -3026,11 +2760,8 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
   let settingsScrollTop = 0;
   let settingsObserver = null;
 
-  let activeFontSlot = '';
-  let activeFontTrigger = null;
   let cachedDetectedFonts = null;
-  let installedHostFonts = null;
-  let fetchingHostFonts = false;
+  let settingsFontsRequest = null;
 
   function detectAvailableFonts() {
     if (cachedDetectedFonts) return cachedDetectedFonts;
@@ -3129,94 +2860,21 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
     return cachedDetectedFonts;
   }
 
-  async function ensureInstalledHostFonts() {
-    if (installedHostFonts || fetchingHostFonts) return;
-    fetchingHostFonts = true;
-    try {
-      const res = await callHostBridge('/list-fonts', {}, 'listFonts');
-      if (!disposed && res && (Array.isArray(res.sans) || Array.isArray(res.mono) || Array.isArray(res.fonts))) {
-        const sans = Array.isArray(res.sans) ? res.sans : (Array.isArray(res.fonts) ? res.fonts : []);
-        const mono = Array.isArray(res.mono) ? res.mono : [];
-        installedHostFonts = { sans, mono };
-      }
-    } catch {} finally {
-      fetchingHostFonts = false;
+  function listSettingsFonts() {
+    if (!settingsFontsRequest) {
+      const detected = detectAvailableFonts();
+      const unique = (names) => Array.from(new Map(
+        names.filter(Boolean).map((name) => [String(name).toLowerCase(), String(name)])
+      ).values());
+      settingsFontsRequest = callHostBridge('/list-fonts', {}, 'listFonts').then((installed) => ({
+        sans: unique(detected.sans.concat(installed?.sans || installed?.fonts || [])),
+        mono: unique(detected.mono.concat(installed?.mono || []))
+      }));
+      void settingsFontsRequest.then(() => {
+        if (!win.__AGContextMeterLive && !win.contextMeterAPI) settingsFontsRequest = null;
+      });
     }
-  }
-
-  function isPopoverOpen(el) {
-    if (!el) return false;
-    if (SUPPORTS_POPOVER) {
-      try { return el.matches(':popover-open'); } catch { return false; }
-    }
-    return !el.hidden;
-  }
-
-  function positionFontMenuInModal(menu, anchorEl) {
-    if (!menu || !anchorEl || !doc) return;
-    menu.setAttribute('data-js-pos', '1');
-    const ar = anchorEl.getBoundingClientRect();
-    const vw = win.innerWidth || 1280;
-    const vh = win.innerHeight || 800;
-    const boundsEl =
-      activeDlg ||
-      (anchorEl.closest && anchorEl.closest('.settings-modal-container, [role="dialog"]')) ||
-      doc.getElementById('ag-settings-pane');
-    const br = boundsEl ? boundsEl.getBoundingClientRect() : { top: 0, bottom: vh, left: 0, right: vw };
-    const pad = 10;
-    const minTop = Math.max(12, br.top + pad);
-    const maxBottom = Math.min(vh - 12, br.bottom - pad);
-    const minLeft = Math.max(12, br.left + pad);
-    const maxRight = Math.min(vw - 12, br.right - pad);
-
-    menu.style.maxHeight = '';
-    const ow = menu.offsetWidth || 228;
-    const naturalH = Math.max(44, Math.min(248, (menu.scrollHeight || 180) + 4));
-    const spaceBelow = Math.max(0, maxBottom - (ar.bottom + 6));
-    const spaceAbove = Math.max(0, ar.top - 6 - minTop);
-
-    const openAbove = spaceBelow < naturalH && spaceAbove > spaceBelow;
-    const availH = openAbove ? spaceAbove : spaceBelow;
-    const maxH = Math.max(88, Math.min(248, availH));
-    menu.style.maxHeight = Math.floor(maxH) + 'px';
-
-    const actualH = Math.min(menu.offsetHeight || naturalH, maxH);
-    let top = openAbove ? ar.top - actualH - 6 : ar.bottom + 6;
-    if (top + actualH > maxBottom) top = maxBottom - actualH;
-    if (top < minTop) top = minTop;
-
-    let left = ar.right - ow;
-    if (left + ow > maxRight) left = maxRight - ow;
-    if (left < minLeft) left = minLeft;
-
-    menu.style.left = Math.round(left) + 'px';
-    menu.style.top = Math.round(top) + 'px';
-  }
-
-  function hideFontMenu({ restoreFocus = false, fromPointer = false } = {}) {
-    if (!doc) return;
-    const menu = doc.getElementById('ag-settings-font-menu');
-    if (menu) {
-      if (SUPPORTS_POPOVER) {
-        try {
-          if (menu.matches(':popover-open')) menu.hidePopover();
-        } catch {}
-      } else {
-        menu.hidden = true;
-      }
-    }
-    if (activeFontTrigger) {
-      activeFontTrigger.setAttribute('aria-expanded', 'false');
-      if (restoreFocus) {
-        try {
-          activeFontTrigger.focus({ focusVisible: !fromPointer });
-        } catch {
-          try { activeFontTrigger.focus(); } catch {}
-        }
-      }
-    }
-    activeFontSlot = '';
-    activeFontTrigger = null;
+    return settingsFontsRequest;
   }
 
   function flashSavedBadge() {
@@ -3239,125 +2897,6 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
     savedUntil = Date.now() + 1800;
     updateConfig(patch, { persist: true, broadcast: true });
     flashSavedBadge();
-  }
-
-  function ensureFontMenu() {
-    if (!doc || !doc.body) return null;
-    let menu = doc.getElementById('ag-settings-font-menu');
-    if (menu) return menu;
-
-    menu = doc.createElement('div');
-    menu.id = 'ag-settings-font-menu';
-    menu.setAttribute('data-ag-enhancer', 'codex');
-    menu.setAttribute('data-js-pos', '1');
-    if (SUPPORTS_POPOVER) {
-      menu.setAttribute('popover', 'auto');
-    } else {
-      menu.hidden = true;
-    }
-    menu.innerHTML = '<div class="ag-s-menu-list" role="menu"></div>';
-    doc.body.appendChild(menu);
-
-    menu.addEventListener('toggle', (ev) => {
-      if (ev.newState !== 'open') {
-        if (activeFontTrigger) activeFontTrigger.setAttribute('aria-expanded', 'false');
-        activeFontSlot = '';
-        activeFontTrigger = null;
-      }
-    });
-
-    menu.addEventListener('click', (ev) => {
-      const row = ev.target && ev.target.closest ? ev.target.closest('[data-pick-font]') : null;
-      if (!row || !activeFontSlot) return;
-      const slot = activeFontSlot;
-      const val = row.getAttribute('data-pick-font') || '';
-      hideFontMenu({ restoreFocus: true, fromPointer: ev.detail !== 0 });
-      if ((currentConfig.fonts[slot] || '') !== val) {
-        commitSettingsUpdate({ fonts: { [slot]: val } });
-      }
-    });
-
-    return menu;
-  }
-
-  function toggleFontMenu(slot, triggerBtn, fromKeyboard) {
-    const menu = ensureFontMenu();
-    if (!menu) return;
-    if (isPopoverOpen(menu) && activeFontSlot === slot) {
-      hideFontMenu({ restoreFocus: fromKeyboard, fromPointer: !fromKeyboard });
-      return;
-    }
-    if (activeFontTrigger && activeFontTrigger !== triggerBtn) {
-      activeFontTrigger.setAttribute('aria-expanded', 'false');
-    }
-    activeFontSlot = slot;
-    activeFontTrigger = triggerBtn;
-
-    const s = getStrings();
-    const curVal = (currentConfig.fonts && currentConfig.fonts[slot]) || '';
-    const detected = detectAvailableFonts();
-    const scanned = installedHostFonts || { sans: [], mono: [] };
-    const isMono = slot === 'code';
-    const items = [{ value: '', label: s.fontDefault, preview: '' }];
-    const seen = new Set(['']);
-
-    const mergedList = (isMono ? detected.mono : detected.sans).concat(
-      isMono ? scanned.mono || [] : scanned.sans || []
-    );
-    for (let i = 0; i < mergedList.length; i++) {
-      const name = mergedList[i];
-      if (!name) continue;
-      const key = String(name).toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      items.push({ value: name, label: name, preview: name });
-    }
-    if (curVal && !seen.has(curVal.toLowerCase())) {
-      items.splice(1, 0, { value: curVal, label: curVal, preview: curVal });
-    }
-
-    const listEl = menu.querySelector('.ag-s-menu-list');
-    if (listEl) {
-      listEl.innerHTML = items
-        .map((it) => {
-          const isSel = curVal.toLowerCase() === it.value.toLowerCase();
-          const prevStack = it.preview ? buildFontStack(it.preview, isMono ? 'mono' : 'sans') : '';
-          return (
-            '<button type="button" class="ag-s-menu-row" role="menuitemradio" aria-checked="' +
-            (isSel ? 'true' : 'false') +
-            '" data-selected="' +
-            (isSel ? 'true' : 'false') +
-            '" data-pick-font="' +
-            escHtml(it.value) +
-            '">' +
-            '<span class="ag-s-menu-row-name"' +
-            (prevStack ? ' style="font-family:' + escHtml(prevStack) + ' !important"' : '') +
-            '>' +
-            escHtml(it.label) +
-            '</span>' +
-            '<span class="ag-s-menu-row-right" aria-hidden="true">' +
-            (isSel
-              ? '<svg class="ag-s-menu-row-check" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-6.5"/></svg>'
-              : '') +
-            '</span>' +
-            '</button>'
-          );
-        })
-        .join('');
-    }
-
-    if (SUPPORTS_POPOVER) {
-      try { menu.showPopover(); } catch {}
-    } else {
-      menu.hidden = false;
-    }
-    positionFontMenuInModal(menu, triggerBtn);
-    triggerBtn.setAttribute('aria-expanded', 'true');
-
-    if (fromKeyboard && listEl) {
-      const target = listEl.querySelector('button[aria-checked="true"]') || listEl.querySelector('button');
-      if (target) target.focus();
-    }
   }
 
   function openFullSuiteSettings() {
@@ -3401,204 +2940,9 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
     if (!pane) return;
 
     const cfg = currentConfig;
-    const curQuotaStyle = cfg.quotaStyle;
-    const curQuotaOther = cfg.quotaOtherStyle;
     const quotaSidebarOn = cfg.quotaSidebar !== false;
-    const isPinnedPool = cfg.quotaPoolFilter !== 'all';
     const savedActive = Boolean(savedUntil && Date.now() < savedUntil);
     const prevScroll = pane.scrollTop || settingsScrollTop || 0;
-
-    const quotaStyleCardsHtml = [
-      {
-        id: 'segments',
-        label: s.qStyleSegments,
-        svg:
-          '<svg width="42" height="16" viewBox="0 0 42 16" fill="none" aria-hidden="true">' +
-          '<rect x="1" y="3" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
-          '<rect x="9.3" y="3" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
-          '<rect x="17.6" y="3" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
-          '<rect x="25.9" y="3" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
-          '<rect x="34.2" y="3" width="6.5" height="2.6" rx="1.3" fill="currentColor" opacity="0.22"/>' +
-          '<rect x="1" y="10" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
-          '<rect x="9.3" y="10" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
-          '<rect x="17.6" y="10" width="6.5" height="2.6" rx="1.3" fill="currentColor" opacity="0.22"/>' +
-          '<rect x="25.9" y="10" width="6.5" height="2.6" rx="1.3" fill="currentColor" opacity="0.22"/>' +
-          '<rect x="34.2" y="10" width="6.5" height="2.6" rx="1.3" fill="currentColor" opacity="0.22"/>' +
-          '</svg>'
-      },
-      {
-        id: 'bar',
-        label: s.qStyleBar,
-        svg:
-          '<svg width="42" height="16" viewBox="0 0 42 16" fill="none" aria-hidden="true">' +
-          '<rect x="1" y="3" width="40" height="2.6" rx="1.3" fill="currentColor" opacity="0.2"/>' +
-          '<rect x="1" y="3" width="32" height="2.6" rx="1.3" fill="currentColor"/>' +
-          '<rect x="1" y="10" width="40" height="2.6" rx="1.3" fill="currentColor" opacity="0.2"/>' +
-          '<rect x="1" y="10" width="18" height="2.6" rx="1.3" fill="currentColor"/>' +
-          '</svg>'
-      },
-      {
-        id: 'rings',
-        label: s.qStyleRings,
-        svg:
-          '<svg width="42" height="18" viewBox="0 0 42 18" fill="none" aria-hidden="true">' +
-          '<circle cx="12" cy="9" r="6" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.2"/>' +
-          '<circle cx="12" cy="9" r="6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="29 38" transform="rotate(-90 12 9)"/>' +
-          '<circle cx="30" cy="9" r="6" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.2"/>' +
-          '<circle cx="30" cy="9" r="6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="18 38" transform="rotate(-90 30 9)"/>' +
-          '</svg>'
-      },
-      {
-        id: 'gauge',
-        label: s.qStyleGauge,
-        svg:
-          '<svg width="42" height="18" viewBox="0 0 42 18" fill="none" aria-hidden="true">' +
-          '<path d="M3 14 A7.5 7.5 0 0 1 18 14" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.3" stroke-linecap="round"/>' +
-          '<path d="M3 14 A7.5 7.5 0 0 1 18 14" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="19 24"/>' +
-          '<path d="M24 14 A7.5 7.5 0 0 1 39 14" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.3" stroke-linecap="round"/>' +
-          '<path d="M24 14 A7.5 7.5 0 0 1 39 14" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="11 24"/>' +
-          '</svg>'
-      },
-      {
-        id: 'dots',
-        label: s.qStyleDots,
-        svg:
-          '<svg width="42" height="16" viewBox="0 0 42 16" fill="none" aria-hidden="true">' +
-          '<circle cx="4" cy="4.5" r="2" fill="currentColor"/><circle cx="11" cy="4.5" r="2" fill="currentColor"/><circle cx="18" cy="4.5" r="2" fill="currentColor"/><circle cx="25" cy="4.5" r="2" fill="currentColor"/><circle cx="32" cy="4.5" r="2" fill="currentColor" opacity="0.45"/><circle cx="39" cy="4.5" r="2" fill="currentColor" opacity="0.2"/>' +
-          '<circle cx="4" cy="11.5" r="2" fill="currentColor"/><circle cx="11" cy="11.5" r="2" fill="currentColor"/><circle cx="18" cy="11.5" r="2" fill="currentColor"/><circle cx="25" cy="11.5" r="2" fill="currentColor" opacity="0.2"/><circle cx="32" cy="11.5" r="2" fill="currentColor" opacity="0.2"/><circle cx="39" cy="11.5" r="2" fill="currentColor" opacity="0.2"/>' +
-          '</svg>'
-      },
-      {
-        id: 'compact',
-        label: s.qStyleCompact,
-        svg:
-          '<svg width="42" height="16" viewBox="0 0 42 16" fill="none" aria-hidden="true">' +
-          '<rect x="2" y="4" width="2.4" height="8" rx="0.8" fill="currentColor"/>' +
-          '<rect x="5.8" y="4" width="2.4" height="8" rx="0.8" fill="currentColor"/>' +
-          '<rect x="9.6" y="4" width="2.4" height="8" rx="0.8" fill="currentColor"/>' +
-          '<rect x="13.4" y="4" width="2.4" height="8" rx="0.8" fill="currentColor" opacity="0.22"/>' +
-          '<rect x="20.5" y="3.5" width="1" height="9" fill="currentColor" opacity="0.22"/>' +
-          '<rect x="26" y="4" width="2.4" height="8" rx="0.8" fill="currentColor"/>' +
-          '<rect x="29.8" y="4" width="2.4" height="8" rx="0.8" fill="currentColor"/>' +
-          '<rect x="33.6" y="4" width="2.4" height="8" rx="0.8" fill="currentColor" opacity="0.22"/>' +
-          '<rect x="37.4" y="4" width="2.4" height="8" rx="0.8" fill="currentColor" opacity="0.22"/>' +
-          '</svg>'
-      }
-    ]
-      .map(
-        (opt) =>
-          '<button type="button" class="ag-s-qstyle-card" data-quota-style="' +
-          opt.id +
-          '" aria-pressed="' +
-          (curQuotaStyle === opt.id ? 'true' : 'false') +
-          '">' +
-          '<span class="ag-s-qstyle-prev">' +
-          opt.svg +
-          '</span><span>' +
-          escHtml(opt.label) +
-          '</span></button>'
-      )
-      .join('');
-
-    const qWl = (x, t) =>
-      '<rect x="' + x + '" y="' + (t - 3.5) + '" width="9" height="7" rx="1.6" fill="currentColor" opacity="0.18"/>';
-    const quotaOtherCardsHtml = [
-      {
-        id: 'lines',
-        label: s.qOtherLines,
-        svg:
-          '<svg width="44" height="16" viewBox="0 0 44 16" fill="none" aria-hidden="true">' + qWl(1, 8) +
-          '<rect x="12" y="7.2" width="9" height="1.6" rx="0.8" fill="currentColor"/>' + qWl(24, 8) +
-          '<rect x="35" y="7.2" width="8" height="1.6" rx="0.8" fill="currentColor" opacity="0.2"/>' +
-          '<rect x="35" y="7.2" width="5" height="1.6" rx="0.8" fill="currentColor"/></svg>'
-      },
-      {
-        id: 'text',
-        label: s.qOtherText,
-        svg:
-          '<svg width="44" height="16" viewBox="0 0 44 16" fill="none" aria-hidden="true">' + qWl(1, 8) +
-          '<rect x="12" y="6" width="9" height="4" rx="1" fill="currentColor"/>' + qWl(24, 8) +
-          '<rect x="35" y="6" width="8" height="4" rx="1" fill="currentColor"/></svg>'
-      },
-      {
-        id: 'segments',
-        label: s.qOtherSegments,
-        svg:
-          '<svg width="44" height="16" viewBox="0 0 44 16" fill="none" aria-hidden="true">' + qWl(1, 8) +
-          [12, 15, 18].map((x) => '<rect x="' + x + '" y="5.5" width="2.2" height="5" rx="0.6" fill="currentColor"/>').join('') +
-          qWl(24, 8) +
-          [35, 38].map((x) => '<rect x="' + x + '" y="5.5" width="2.2" height="5" rx="0.6" fill="currentColor"/>').join('') +
-          '<rect x="41" y="5.5" width="2.2" height="5" rx="0.6" fill="currentColor" opacity="0.2"/></svg>'
-      },
-      {
-        id: 'rings',
-        label: s.qOtherRings,
-        svg:
-          '<svg width="44" height="16" viewBox="0 0 44 16" fill="none" aria-hidden="true">' +
-          '<circle cx="7" cy="8" r="4.5" stroke="currentColor" stroke-width="1.8"/>' + qWl(13, 8) +
-          '<circle cx="29" cy="8" r="4.5" stroke="currentColor" stroke-opacity="0.2" stroke-width="1.8"/>' +
-          '<circle cx="29" cy="8" r="4.5" stroke="currentColor" stroke-width="1.8" stroke-dasharray="20 29" transform="rotate(-90 29 8)"/>' +
-          qWl(35, 8) + '</svg>'
-      },
-      {
-        id: 'rows',
-        label: s.qOtherRows,
-        svg:
-          '<svg width="44" height="18" viewBox="0 0 44 18" fill="none" aria-hidden="true">' + qWl(1, 5) +
-          '<rect x="13" y="4.2" width="30" height="1.6" rx="0.8" fill="currentColor"/>' + qWl(1, 13) +
-          '<rect x="13" y="12.2" width="30" height="1.6" rx="0.8" fill="currentColor" opacity="0.2"/>' +
-          '<rect x="13" y="12.2" width="22" height="1.6" rx="0.8" fill="currentColor"/></svg>'
-      },
-      {
-        id: 'hidden',
-        label: s.qOtherHidden,
-        svg:
-          '<svg width="44" height="16" viewBox="0 0 44 16" fill="none" aria-hidden="true">' +
-          '<rect x="6" y="5" width="32" height="6" rx="3" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="2.5 2.5"/>' +
-          '<path d="M18 13 L26 3" stroke="currentColor" stroke-opacity="0.5" stroke-width="1.4" stroke-linecap="round"/></svg>'
-      }
-    ]
-      .map(
-        (opt) =>
-          '<button type="button" class="ag-s-qstyle-card" data-quota-other-style="' +
-          opt.id +
-          '" aria-pressed="' +
-          (curQuotaOther === opt.id ? 'true' : 'false') +
-          '">' +
-          '<span class="ag-s-qstyle-prev">' +
-          opt.svg +
-          '</span><span>' +
-          escHtml(opt.label) +
-          '</span></button>'
-      )
-      .join('');
-
-    const f = normalizeFontsConfig(cfg.fonts);
-    const isSplit = f.mode === 'split';
-    const hasCustomFont = Boolean(f.global || f.ui || f.chat || f.code);
-    const mkFontRow = (slot, lbl, desc) => {
-      const cur = f[slot] || '';
-      const display = cur || s.fontDefault;
-      return (
-        '<div class="ag-s-row"><div class="ag-s-row-main">' +
-        '<div class="ag-s-row-info"><div class="ag-s-row-label">' +
-        escHtml(lbl) +
-        '</div><div class="ag-s-row-desc">' +
-        escHtml(desc) +
-        '</div></div>' +
-        '<button type="button" class="ag-s-pill-trigger ag-s-font-trigger" data-font-trigger="' +
-        slot +
-        '" aria-haspopup="menu" aria-expanded="false">' +
-        '<span class="ag-s-font-trigger-name">' +
-        escHtml(display) +
-        '</span>' +
-        '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity:0.6;flex-shrink:0"><path d="M4 6l4 4 4-4"/></svg>' +
-        '</button>' +
-        '</div></div>'
-      );
-    };
-
-    const zoomLabel = detectedOs === 'darwin' ? s.zoomShortcutsLblMac : s.zoomShortcutsLblOther;
 
     pane.innerHTML =
       '<div class="ag-s-header">' +
@@ -3620,16 +2964,8 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
       '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h7v7M13 3L6 10"/></svg>' +
       '</button>' +
       '</div>' +
-      '<p class="ag-s-subtitle">' +
-      escHtml(s.subtitle) +
-      '</p>' +
       '</div>' +
       '<div class="ag-s-sections">' +
-      // Section 1: Sidebar Quota
-      '<div>' +
-      '<div class="ag-s-section-head"><span class="ag-s-section-title">' +
-      escHtml(s.secQuota) +
-      '</span></div>' +
       '<div class="ag-s-card">' +
       '<div class="ag-s-row">' +
       '<div class="ag-s-row-main">' +
@@ -3638,155 +2974,11 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
       '</label><div class="ag-s-row-desc">' +
       escHtml(s.quotaSidebarDesc) +
       '</div></div>' +
-      '<input id="ag-s-sw-quota-sidebar" type="checkbox" switch role="switch" class="ag-s-switch" data-bind-cfg="quotaSidebar" aria-label="' +
+      '<input id="ag-s-sw-quota-sidebar" type="checkbox" switch role="switch" class="ag-s-switch" aria-label="' +
       escHtml(s.quotaSidebarLbl) +
       '" ' +
       (quotaSidebarOn ? 'checked' : '') +
-      ' />' +
-      '</div>' +
-      '<div class="ag-s-subrow"' +
-      (quotaSidebarOn ? '' : ' hidden') +
-      '>' +
-      '<div><div class="ag-s-sub-label">' +
-      escHtml(s.quotaPoolFilterLbl) +
-      '</div><div class="ag-s-sub-desc">' +
-      escHtml(s.quotaPoolFilterDesc) +
-      '</div></div>' +
-      '<div class="ag-s-seg" role="group" aria-label="' +
-      escHtml(s.quotaPoolFilterLbl) +
-      '">' +
-      '<button type="button" class="ag-s-seg-btn" data-pool-filter="all" aria-pressed="' +
-      (cfg.quotaPoolFilter === 'all' ? 'true' : 'false') +
-      '">' +
-      escHtml(s.poolAll) +
-      '</button>' +
-      '<button type="button" class="ag-s-seg-btn" data-pool-filter="gemini-only" aria-pressed="' +
-      (cfg.quotaPoolFilter === 'gemini-only' ? 'true' : 'false') +
-      '">' +
-      escHtml(s.poolGemini) +
-      '</button>' +
-      '<button type="button" class="ag-s-seg-btn" data-pool-filter="claude-only" aria-pressed="' +
-      (cfg.quotaPoolFilter === 'claude-only' ? 'true' : 'false') +
-      '">' +
-      escHtml(s.poolClaude) +
-      '</button>' +
-      '</div>' +
-      '</div>' +
-      '<div class="ag-s-subrow ag-s-qstyle-subrow"' +
-      (quotaSidebarOn ? '' : ' hidden') +
-      '>' +
-      '<div class="ag-s-qstyle-hdr"><span class="ag-s-sub-label">' +
-      escHtml(s.quotaStyleLbl) +
-      '</span><span class="ag-s-qstyle-hint">' +
-      escHtml(s.quotaStyleHint) +
-      '</span></div>' +
-      '<div class="ag-s-qstyle-grid" role="group" aria-label="' +
-      escHtml(s.quotaStyleLbl) +
-      '">' +
-      quotaStyleCardsHtml +
-      '</div>' +
-      '<div class="' +
-      (isPinnedPool ? 'ag-s-qstyle-block-disabled' : '') +
-      '" style="display:flex;flex-direction:column;gap:8px;margin-top:6px">' +
-      '<div class="ag-s-qstyle-hdr"><span class="ag-s-sub-label">' +
-      escHtml(s.quotaOtherLbl) +
-      '</span><span class="ag-s-qstyle-hint">' +
-      escHtml(s.quotaOtherHint) +
-      '</span></div>' +
-      '<div class="ag-s-qstyle-grid" role="group" aria-label="' +
-      escHtml(s.quotaOtherLbl) +
-      '">' +
-      quotaOtherCardsHtml +
-      '</div>' +
-      '</div>' +
-      '</div>' +
-      '</div>' +
-      '</div>' +
-      '</div>' +
-      // Section 2: Appearance & Guards
-      '<div>' +
-      '<div class="ag-s-section-head"><span class="ag-s-section-title">' +
-      escHtml(s.secSuite) +
-      '</span></div>' +
-      '<div class="ag-s-card">' +
-      '<div class="ag-s-row"><div class="ag-s-row-main">' +
-      '<div class="ag-s-row-info"><label class="ag-s-row-label" for="ag-s-sw-codex-theme">' +
-      escHtml(s.codexThemeLbl) +
-      '</label><div class="ag-s-row-desc">' +
-      escHtml(s.codexThemeDesc) +
-      '</div></div>' +
-      '<input id="ag-s-sw-codex-theme" type="checkbox" switch role="switch" class="ag-s-switch" data-bind-cfg="codexTheme" aria-label="' +
-      escHtml(s.codexThemeLbl) +
-      '" ' +
-      (cfg.codexTheme ? 'checked' : '') +
-      ' />' +
-      '</div></div>' +
-      '<div class="ag-s-row"><div class="ag-s-row-main">' +
-      '<div class="ag-s-row-info"><label class="ag-s-row-label" for="ag-s-sw-deadlock">' +
-      escHtml(s.deadlockHealerLbl) +
-      '</label><div class="ag-s-row-desc">' +
-      escHtml(s.deadlockHealerDesc) +
-      '</div></div>' +
-      '<input id="ag-s-sw-deadlock" type="checkbox" switch role="switch" class="ag-s-switch" data-bind-cfg="deadlockHealer" aria-label="' +
-      escHtml(s.deadlockHealerLbl) +
-      '" ' +
-      (cfg.deadlockHealer !== false ? 'checked' : '') +
-      ' />' +
-      '</div></div>' +
-      '<div class="ag-s-row"><div class="ag-s-row-main">' +
-      '<div class="ag-s-row-info"><label class="ag-s-row-label" for="ag-s-sw-zoom">' +
-      escHtml(zoomLabel) +
-      '</label><div class="ag-s-row-desc">' +
-      escHtml(s.zoomShortcutsDesc) +
-      '</div></div>' +
-      '<input id="ag-s-sw-zoom" type="checkbox" switch role="switch" class="ag-s-switch" data-bind-cfg="zoomShortcuts" aria-label="' +
-      escHtml(zoomLabel) +
-      '" ' +
-      (cfg.zoomShortcuts !== false ? 'checked' : '') +
-      ' />' +
-      '</div></div>' +
-      '</div>' +
-      '</div>' +
-      // Section 3: Custom Fonts
-      '<div>' +
-      '<div class="ag-s-section-head">' +
-      '<span class="ag-s-section-title">' +
-      escHtml(s.secFonts) +
-      '</span>' +
-      (hasCustomFont
-        ? '<button type="button" id="ag-s-fonts-reset" class="ag-s-link-btn">' + escHtml(s.fontsResetBtn) + '</button>'
-        : '') +
-      '</div>' +
-      '<div class="ag-s-card">' +
-      '<div class="ag-s-row"><div class="ag-s-row-main">' +
-      '<div class="ag-s-row-info"><div class="ag-s-row-label">' +
-      escHtml(s.fontsModeLbl) +
-      '</div><div class="ag-s-row-desc">' +
-      escHtml(s.fontsModeDesc) +
-      '</div></div>' +
-      '<div class="ag-s-seg" role="group" aria-label="' +
-      escHtml(s.fontsModeLbl) +
-      '">' +
-      '<button type="button" class="ag-s-seg-btn" data-font-mode="global" aria-pressed="' +
-      (!isSplit ? 'true' : 'false') +
-      '">' +
-      escHtml(s.fontsModeGlobal) +
-      '</button>' +
-      '<button type="button" class="ag-s-seg-btn" data-font-mode="split" aria-pressed="' +
-      (isSplit ? 'true' : 'false') +
-      '">' +
-      escHtml(s.fontsModeSplit) +
-      '</button>' +
-      '</div>' +
-      '</div></div>' +
-      (isSplit
-        ? mkFontRow('ui', s.fontUiLbl, s.fontUiDesc) +
-          mkFontRow('chat', s.fontChatLbl, s.fontChatDesc) +
-          mkFontRow('code', s.fontCodeLbl, s.fontCodeDesc)
-        : mkFontRow('global', s.fontGlobalLbl, s.fontGlobalDesc)) +
-      '</div>' +
-      '</div>' +
-      '</div>';
+      ' /></div></div></div></div>';
 
     if (prevScroll > 0) pane.scrollTop = prevScroll;
 
@@ -3810,108 +3002,19 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
         activeDlg.removeAttribute('data-ag-codex-settings-open');
       }
     }
-    if (open) {
-      void ensureInstalledHostFonts();
-      renderPane();
-    } else {
-      hideFontMenu({ restoreFocus: false });
-    }
+    if (open) renderPane();
   }
 
   function bindPaneEvents(pane) {
-    pane.addEventListener(
-      'scroll',
-      () => {
-        if (activeFontSlot) hideFontMenu({ restoreFocus: false });
-      },
-      { passive: true }
-    );
-
     pane.addEventListener('change', (ev) => {
-      const swCfg = ev.target && ev.target.closest ? ev.target.closest('input.ag-s-switch[data-bind-cfg]') : null;
-      if (swCfg) {
-        const key = swCfg.getAttribute('data-bind-cfg');
-        if (key) commitSettingsUpdate({ [key]: Boolean(swCfg.checked) });
-        return;
-      }
-      const swFlag = ev.target && ev.target.closest ? ev.target.closest('input.ag-s-switch[data-bind-flag]') : null;
-      if (swFlag) {
-        const key = swFlag.getAttribute('data-bind-flag');
-        if (key === 'showTopbarQuota') {
-          toggleTopbarQuotaFlag(Boolean(swFlag.checked));
-          flashSavedBadge();
-        }
-      }
+      const control = ev.target?.closest?.('#ag-s-sw-quota-sidebar');
+      if (control) commitSettingsUpdate({ quotaSidebar: Boolean(control.checked) });
     });
-
     pane.addEventListener('click', (ev) => {
-      if (ev.target && ev.target.closest && ev.target.closest('#ag-s-open-suite')) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        openFullSuiteSettings();
-        return;
-      }
-
-      const poolBtn = ev.target && ev.target.closest ? ev.target.closest('[data-pool-filter]') : null;
-      if (poolBtn) {
-        const val = poolBtn.getAttribute('data-pool-filter');
-        if (val && currentConfig.quotaPoolFilter !== val) {
-          commitSettingsUpdate({ quotaPoolFilter: val });
-        }
-        return;
-      }
-
-      const qoCard = ev.target && ev.target.closest ? ev.target.closest('[data-quota-other-style]') : null;
-      if (qoCard) {
-        const val = qoCard.getAttribute('data-quota-other-style');
-        if (val && currentConfig.quotaOtherStyle !== val) {
-          commitSettingsUpdate({ quotaOtherStyle: val });
-        }
-        return;
-      }
-
-      const qCard = ev.target && ev.target.closest ? ev.target.closest('[data-quota-style]') : null;
-      if (qCard) {
-        const val = qCard.getAttribute('data-quota-style');
-        if (val && currentConfig.quotaStyle !== val) {
-          commitSettingsUpdate({ quotaStyle: val });
-        }
-        return;
-      }
-
-      const fMode = ev.target && ev.target.closest ? ev.target.closest('[data-font-mode]') : null;
-      if (fMode) {
-        const mode = fMode.getAttribute('data-font-mode');
-        if ((mode === 'global' || mode === 'split') && currentConfig.fonts.mode !== mode) {
-          hideFontMenu({ restoreFocus: false });
-          commitSettingsUpdate({ fonts: { mode } });
-        }
-        return;
-      }
-
-      const fTrig = ev.target && ev.target.closest ? ev.target.closest('[data-font-trigger]') : null;
-      if (fTrig) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const slot = fTrig.getAttribute('data-font-trigger');
-        if (slot) toggleFontMenu(slot, fTrig, ev.detail === 0);
-        return;
-      }
-
-      if (ev.target && ev.target.closest && ev.target.closest('#ag-s-fonts-reset')) {
-        hideFontMenu({ restoreFocus: false });
-        commitSettingsUpdate({ fonts: { global: '', ui: '', chat: '', code: '' } });
-      }
-    });
-
-    pane.addEventListener('keydown', (ev) => {
-      const fTrig = ev.target && ev.target.closest ? ev.target.closest('[data-font-trigger]') : null;
-      if (fTrig && ev.key === 'ArrowDown') {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const slot = fTrig.getAttribute('data-font-trigger');
-        if (slot) toggleFontMenu(slot, fTrig, true);
-      }
+      if (!ev.target?.closest?.('#ag-s-open-suite')) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      openFullSuiteSettings();
     });
   }
 
@@ -3930,7 +3033,6 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
         boundSidebarClick = null;
         settingsTabOpen = false;
         settingsScrollTop = 0;
-        hideFontMenu({ restoreFocus: false });
       }
       return;
     }
@@ -3987,14 +3089,7 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
       btn.id = 'ag-settings-nav-btn';
       btn.type = 'button';
       btn.setAttribute('data-testid', 'settings-nav-item-CodexTheme');
-      btn.innerHTML =
-        '<span class="ag-s-nav-left">' +
-        '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85;flex-shrink:0" aria-hidden="true">' +
-        '<circle cx="8" cy="8" r="5.5"></circle>' +
-        '<path d="M8 2.5a5.5 5.5 0 0 0 0 11Z" fill="currentColor" stroke="none"></path>' +
-        '</svg>' +
-        '<span class="ag-s-nav-label"></span>' +
-        '</span>';
+      btn.innerHTML = '<span class="ag-s-nav-label"></span>';
       btn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -4043,19 +3138,6 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
 
   function onSettingsDocClick(ev) {
     if (disposed || !doc) return;
-    if (!SUPPORTS_POPOVER) {
-      const fontMenu = doc.getElementById('ag-settings-font-menu');
-      if (
-        fontMenu &&
-        !fontMenu.hidden &&
-        ev.target &&
-        ev.target.closest &&
-        !ev.target.closest('#ag-settings-font-menu') &&
-        !ev.target.closest('[data-font-trigger]')
-      ) {
-        hideFontMenu({ restoreFocus: false });
-      }
-    }
     if (ev.target && ev.target.closest && ev.target.closest('[data-testid="settings-button"]')) {
       scheduleSettingsScan(40);
       setTimeout(() => { if (!disposed) tryMountInSettingsModal(); }, 160);
@@ -4073,7 +3155,6 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
         'ag-settings-nav-divider',
         'ag-settings-nav-wrap',
         'ag-settings-pane',
-        'ag-settings-font-menu',
         'ag-codex-settings-style'
       ]) {
         const el = doc.getElementById(id);
@@ -4224,11 +3305,12 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
   }
 
   const api = (globalThis.__AGCodexOverlay = {
-    version: '1.0.1',
+    version: '1.0.4',
     isAlive: () => !disposed,
     dispose,
     getConfig,
     updateConfig,
+    listSettingsFonts,
     refreshQuota: (force) => fetchQuota(Boolean(force), { manual: true }),
     helpers: {
       normalizeQuotaStyle,

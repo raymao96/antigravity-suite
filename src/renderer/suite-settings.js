@@ -15,8 +15,7 @@
   let uiCodexQuotaOtherDropdown = null;
 
   const SUITE_EN_UI_DICT = {
-    'Antigravity Suite 统一设置': 'Antigravity Suite Settings',
-    '套件统一设置': 'Suite Settings',
+    'Antigravity Suite 功能设置': 'Antigravity Suite Feature Settings',
     '关闭设置': 'Close Settings',
     '设置分类': 'Settings Categories',
     '🌐 语言与外观': '🌐 Language & Appearance',
@@ -312,7 +311,6 @@
     '注：按日聚合按基础档估算，未拆分长上下文分档，结果偏下限。有逐请求记录时优先精确入账。': 'Note: Daily aggregates use base-tier pricing without long-context splits (lower-bound estimate). Per-request records use exact pricing when available.',
     '点击或悬浮格子查看当日详细 Token 构成': 'Click or hover cells for daily breakdown',
     '启动 CLI 终端': 'Launch CLI Terminal',
-    '套件设置': 'Suite Settings',
     '配置': 'Settings',
     '上下文窗口：': 'Context Window:',
     '⬆️ 一键更新': '⬆️ Update Now',
@@ -320,8 +318,8 @@
     '⏳ 正在更新…': '⏳ Updating…',
     '当前版本状态': 'Current Version Status',
     '拉取最新提交并免重启热生效': 'Pull latest commits and hot-reload without restart',
-    '打开 Antigravity Suite 统一设置面板': 'Open Antigravity Suite Settings',
-    '发现新版本，点击打开设置一键更新': 'Update available — click to open Settings and update',
+    '打开 Antigravity Suite 功能设置': 'Open Antigravity Suite Feature Settings',
+    '发现新版本，打开 Antigravity Suite 功能设置更新': 'Update available. Open Antigravity Suite Feature Settings to update.',
     '远程通道与隧道': 'Remote Channels & Tunnel',
     '刷新状态': 'Refresh',
     '重置令牌': 'Reset Token',
@@ -439,7 +437,21 @@
     '迷你五段': 'Mini Segments',
     '迷你圆环': 'Mini Rings',
     '双列横条': 'Dual Rows',
-    '提示：SVG 视觉样式预览以及界面 / 对话 / 代码三区自定义本地字体，也可在 Antigravity 原生「设置 → Suite 外观与额度」中直接配置。': 'Tip: SVG style previews and custom local fonts (UI / Chat / Code) can also be configured directly in Antigravity Settings → Suite Appearance & Quota.'
+    '自定义本地字体': 'Custom Local Fonts',
+    '恢复默认字体': 'Reset Fonts',
+    '字体应用范围': 'Font Scope',
+    '全局': 'Global',
+    '分别设置（界面 / 对话 / 代码）': 'Separate (UI / Chat / Code)',
+    '全局正文字体': 'Global Text Font',
+    '界面字体': 'UI Font',
+    '对话字体': 'Chat Font',
+    '代码字体': 'Code Font',
+    '跟随主题默认': 'Theme Default',
+    '界面操作': 'Interface Controls',
+    '避免设置窗口卡住': 'Prevent Settings Lockups',
+    '打开系统设置前清除卡住的 URL 查询状态': 'Clear stale URL state before opening Settings',
+    '画面缩放快捷键': 'Zoom Shortcuts',
+    '使用 Cmd / Ctrl 加上 +、− 或 0 调整或重置 Antigravity 窗口缩放': 'Use Cmd / Ctrl with +, −, or 0 to adjust or reset zoom',
   };
 
   function translateSuiteDynamicFragmentEn(fragment) {
@@ -508,8 +520,24 @@
   };
 
   const SUITE_ZH_TW_UI_DICT = {
-    'Antigravity Suite 统一设置': 'Antigravity Suite 統一設定',
-    '套件统一设置': '套件統一設定',
+    'Antigravity Suite 功能设置': 'Antigravity Suite 功能設定',
+    '打开 Antigravity Suite 功能设置': '開啟 Antigravity Suite 功能設定',
+    '发现新版本，打开 Antigravity Suite 功能设置更新': '有新版本，開啟 Antigravity Suite 功能設定進行更新。',
+    '自定义本地字体': '自訂本機字型',
+    '恢复默认字体': '恢復預設字型',
+    '字体应用范围': '字型套用範圍',
+    '全局': '全域',
+    '分别设置（界面 / 对话 / 代码）': '分別設定（介面 / 對話 / 程式碼）',
+    '全局正文字体': '全域正文字型',
+    '界面字体': '介面字型',
+    '对话字体': '對話字型',
+    '代码字体': '程式碼字型',
+    '跟随主题默认': '跟隨主題預設',
+    '界面操作': '介面操作',
+    '避免设置窗口卡住': '避免設定視窗卡住',
+    '打开系统设置前清除卡住的 URL 查询状态': '開啟系統設定前清除卡住的 URL 查詢狀態',
+    '画面缩放快捷键': '畫面縮放快速鍵',
+    '使用 Cmd / Ctrl 加上 +、− 或 0 调整或重置 Antigravity 窗口缩放': '使用 Cmd / Ctrl 搭配 +、− 或 0 調整或重設 Antigravity 視窗縮放',
     '关闭设置': '關閉設定',
     '设置分类': '設定分類',
     '🌐 语言与外观': '🌐 語言與外觀',
@@ -581,6 +609,130 @@
   };
   let suiteFeatureFlags = { ...DEFAULT_SUITE_FEATURE_FLAGS };
 
+  const quotaWindowPreview = (x, t) =>
+    '<rect x="' + x + '" y="' + (t - 3.5) + '" width="9" height="7" rx="1.6" fill="currentColor" opacity="0.18"/>';
+  const CODEX_QUOTA_PREVIEWS = new Map([
+    {
+      id: 'segments',
+      svg:
+        '<svg width="42" height="16" viewBox="0 0 42 16" fill="none" aria-hidden="true">' +
+        '<rect x="1" y="3" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
+        '<rect x="9.3" y="3" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
+        '<rect x="17.6" y="3" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
+        '<rect x="25.9" y="3" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
+        '<rect x="34.2" y="3" width="6.5" height="2.6" rx="1.3" fill="currentColor" opacity="0.22"/>' +
+        '<rect x="1" y="10" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
+        '<rect x="9.3" y="10" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
+        '<rect x="17.6" y="10" width="6.5" height="2.6" rx="1.3" fill="currentColor" opacity="0.22"/>' +
+        '<rect x="25.9" y="10" width="6.5" height="2.6" rx="1.3" fill="currentColor" opacity="0.22"/>' +
+        '<rect x="34.2" y="10" width="6.5" height="2.6" rx="1.3" fill="currentColor" opacity="0.22"/>' +
+        '</svg>'
+    },
+    {
+      id: 'bar',
+      svg:
+        '<svg width="42" height="16" viewBox="0 0 42 16" fill="none" aria-hidden="true">' +
+        '<rect x="1" y="3" width="40" height="2.6" rx="1.3" fill="currentColor" opacity="0.2"/>' +
+        '<rect x="1" y="3" width="32" height="2.6" rx="1.3" fill="currentColor"/>' +
+        '<rect x="1" y="10" width="40" height="2.6" rx="1.3" fill="currentColor" opacity="0.2"/>' +
+        '<rect x="1" y="10" width="18" height="2.6" rx="1.3" fill="currentColor"/>' +
+        '</svg>'
+    },
+    {
+      id: 'rings',
+      svg:
+        '<svg width="42" height="18" viewBox="0 0 42 18" fill="none" aria-hidden="true">' +
+        '<circle cx="12" cy="9" r="6" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.2"/>' +
+        '<circle cx="12" cy="9" r="6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="29 38" transform="rotate(-90 12 9)"/>' +
+        '<circle cx="30" cy="9" r="6" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.2"/>' +
+        '<circle cx="30" cy="9" r="6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="18 38" transform="rotate(-90 30 9)"/>' +
+        '</svg>'
+    },
+    {
+      id: 'gauge',
+      svg:
+        '<svg width="42" height="18" viewBox="0 0 42 18" fill="none" aria-hidden="true">' +
+        '<path d="M3 14 A7.5 7.5 0 0 1 18 14" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.3" stroke-linecap="round"/>' +
+        '<path d="M3 14 A7.5 7.5 0 0 1 18 14" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="19 24"/>' +
+        '<path d="M24 14 A7.5 7.5 0 0 1 39 14" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.3" stroke-linecap="round"/>' +
+        '<path d="M24 14 A7.5 7.5 0 0 1 39 14" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="11 24"/>' +
+        '</svg>'
+    },
+    {
+      id: 'dots',
+      svg:
+        '<svg width="42" height="16" viewBox="0 0 42 16" fill="none" aria-hidden="true">' +
+        '<circle cx="4" cy="4.5" r="2" fill="currentColor"/><circle cx="11" cy="4.5" r="2" fill="currentColor"/><circle cx="18" cy="4.5" r="2" fill="currentColor"/><circle cx="25" cy="4.5" r="2" fill="currentColor"/><circle cx="32" cy="4.5" r="2" fill="currentColor" opacity="0.45"/><circle cx="39" cy="4.5" r="2" fill="currentColor" opacity="0.2"/>' +
+        '<circle cx="4" cy="11.5" r="2" fill="currentColor"/><circle cx="11" cy="11.5" r="2" fill="currentColor"/><circle cx="18" cy="11.5" r="2" fill="currentColor"/><circle cx="25" cy="11.5" r="2" fill="currentColor" opacity="0.2"/><circle cx="32" cy="11.5" r="2" fill="currentColor" opacity="0.2"/><circle cx="39" cy="11.5" r="2" fill="currentColor" opacity="0.2"/>' +
+        '</svg>'
+    },
+    {
+      id: 'compact',
+      svg:
+        '<svg width="42" height="16" viewBox="0 0 42 16" fill="none" aria-hidden="true">' +
+        '<rect x="2" y="4" width="2.4" height="8" rx="0.8" fill="currentColor"/>' +
+        '<rect x="5.8" y="4" width="2.4" height="8" rx="0.8" fill="currentColor"/>' +
+        '<rect x="9.6" y="4" width="2.4" height="8" rx="0.8" fill="currentColor"/>' +
+        '<rect x="13.4" y="4" width="2.4" height="8" rx="0.8" fill="currentColor" opacity="0.22"/>' +
+        '<rect x="20.5" y="3.5" width="1" height="9" fill="currentColor" opacity="0.22"/>' +
+        '<rect x="26" y="4" width="2.4" height="8" rx="0.8" fill="currentColor"/>' +
+        '<rect x="29.8" y="4" width="2.4" height="8" rx="0.8" fill="currentColor"/>' +
+        '<rect x="33.6" y="4" width="2.4" height="8" rx="0.8" fill="currentColor" opacity="0.22"/>' +
+        '<rect x="37.4" y="4" width="2.4" height="8" rx="0.8" fill="currentColor" opacity="0.22"/>' +
+        '</svg>'
+    }
+  ].map(({ id, svg }) => [id, svg]));
+  const CODEX_OTHER_QUOTA_PREVIEWS = new Map([
+    {
+      id: 'lines',
+      svg:
+        '<svg width="44" height="16" viewBox="0 0 44 16" fill="none" aria-hidden="true">' + quotaWindowPreview(1, 8) +
+        '<rect x="12" y="7.2" width="9" height="1.6" rx="0.8" fill="currentColor"/>' + quotaWindowPreview(24, 8) +
+        '<rect x="35" y="7.2" width="8" height="1.6" rx="0.8" fill="currentColor" opacity="0.2"/>' +
+        '<rect x="35" y="7.2" width="5" height="1.6" rx="0.8" fill="currentColor"/></svg>'
+    },
+    {
+      id: 'text',
+      svg:
+        '<svg width="44" height="16" viewBox="0 0 44 16" fill="none" aria-hidden="true">' + quotaWindowPreview(1, 8) +
+        '<rect x="12" y="6" width="9" height="4" rx="1" fill="currentColor"/>' + quotaWindowPreview(24, 8) +
+        '<rect x="35" y="6" width="8" height="4" rx="1" fill="currentColor"/></svg>'
+    },
+    {
+      id: 'segments',
+      svg:
+        '<svg width="44" height="16" viewBox="0 0 44 16" fill="none" aria-hidden="true">' + quotaWindowPreview(1, 8) +
+        [12, 15, 18].map((x) => '<rect x="' + x + '" y="5.5" width="2.2" height="5" rx="0.6" fill="currentColor"/>').join('') +
+        quotaWindowPreview(24, 8) +
+        [35, 38].map((x) => '<rect x="' + x + '" y="5.5" width="2.2" height="5" rx="0.6" fill="currentColor"/>').join('') +
+        '<rect x="41" y="5.5" width="2.2" height="5" rx="0.6" fill="currentColor" opacity="0.2"/></svg>'
+    },
+    {
+      id: 'rings',
+      svg:
+        '<svg width="44" height="16" viewBox="0 0 44 16" fill="none" aria-hidden="true">' +
+        '<circle cx="7" cy="8" r="4.5" stroke="currentColor" stroke-width="1.8"/>' + quotaWindowPreview(13, 8) +
+        '<circle cx="29" cy="8" r="4.5" stroke="currentColor" stroke-opacity="0.2" stroke-width="1.8"/>' +
+        '<circle cx="29" cy="8" r="4.5" stroke="currentColor" stroke-width="1.8" stroke-dasharray="20 29" transform="rotate(-90 29 8)"/>' +
+        quotaWindowPreview(35, 8) + '</svg>'
+    },
+    {
+      id: 'rows',
+      svg:
+        '<svg width="44" height="18" viewBox="0 0 44 18" fill="none" aria-hidden="true">' + quotaWindowPreview(1, 5) +
+        '<rect x="13" y="4.2" width="30" height="1.6" rx="0.8" fill="currentColor"/>' + quotaWindowPreview(1, 13) +
+        '<rect x="13" y="12.2" width="30" height="1.6" rx="0.8" fill="currentColor" opacity="0.2"/>' +
+        '<rect x="13" y="12.2" width="22" height="1.6" rx="0.8" fill="currentColor"/></svg>'
+    },
+    {
+      id: 'hidden',
+      svg:
+        '<svg width="44" height="16" viewBox="0 0 44 16" fill="none" aria-hidden="true">' +
+        '<rect x="6" y="5" width="32" height="6" rx="3" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="2.5 2.5"/>' +
+        '<path d="M18 13 L26 3" stroke="currentColor" stroke-opacity="0.5" stroke-width="1.4" stroke-linecap="round"/></svg>'
+    }
+  ].map(({ id, svg }) => [id, svg]));
+
   const CODEX_QUOTA_STYLES = ['segments', 'bar', 'rings', 'gauge', 'dots', 'compact'];
   const CODEX_QUOTA_OTHER_STYLES = ['lines', 'text', 'segments', 'rings', 'rows', 'hidden'];
   const CODEX_QUOTA_POOL_FILTERS = ['all', 'gemini-only', 'claude-only'];
@@ -631,6 +783,9 @@
   }
 
   let suiteCodexUi = cloneCodexUiConfig(DEFAULT_CODEX_UI);
+  const SUITE_FONT_SLOTS = ['global', 'ui', 'chat', 'code'];
+  let suiteFontChoices = null;
+  let suiteFontRequest = null;
 
   const QUICK_POOL_GROUPS = [
     { id: 'daily', title: '🔥 日常高频与上下文', titleEn: '🔥 Daily & Context' },
@@ -1952,10 +2107,12 @@
   }
 
   function syncCodexUiControls() {
-    const chkSidebar = el('set-feat-sidebar-quota');
-    if (chkSidebar) chkSidebar.checked = suiteCodexUi.quotaSidebar !== false;
     const chkTheme = el('set-codex-theme');
     if (chkTheme) chkTheme.checked = Boolean(suiteCodexUi.codexTheme);
+    const settingsGuard = el('set-suite-settings-guard');
+    if (settingsGuard) settingsGuard.checked = suiteCodexUi.deadlockHealer;
+    const zoom = el('set-suite-zoom-shortcuts');
+    if (zoom) zoom.checked = suiteCodexUi.zoomShortcuts;
 
     const selPool = el('set-codex-pool-filter');
     if (selPool) {
@@ -1967,6 +2124,8 @@
       selStyle.value = suiteCodexUi.quotaStyle || 'bar';
       try { uiCodexQuotaStyleDropdown?.refresh?.(); } catch {}
     }
+    const preview = el('codex-quota-style-preview');
+    if (preview) preview.innerHTML = CODEX_QUOTA_PREVIEWS.get(suiteCodexUi.quotaStyle) || '';
     const isPinned = (suiteCodexUi.quotaPoolFilter || 'all') !== 'all';
     const otherRow = el('codex-quota-other-row');
     if (otherRow) {
@@ -1982,6 +2141,42 @@
       }
       try { uiCodexQuotaOtherDropdown?.refresh?.(); } catch {}
     }
+    const otherPreview = el('codex-quota-other-preview');
+    if (otherPreview) otherPreview.innerHTML = CODEX_OTHER_QUOTA_PREVIEWS.get(suiteCodexUi.quotaOtherStyle) || '';
+    syncSuiteFontControls();
+  }
+
+  function syncSuiteFontControls() {
+    const fonts = suiteCodexUi.fonts;
+    const mode = el('set-suite-font-mode');
+    if (mode) mode.value = fonts.mode;
+    shadow?.querySelectorAll?.('[data-suite-font-mode]').forEach((row) => {
+      row.hidden = row.getAttribute('data-suite-font-mode') !== fonts.mode;
+    });
+    for (const slot of SUITE_FONT_SLOTS) {
+      const select = el(`set-suite-font-${slot}`);
+      if (!select) continue;
+      const names = suiteFontChoices?.[slot === 'code' ? 'mono' : 'sans'] || [];
+      const existing = new Set(Array.from(select.options || [], (option) => option.value));
+      for (const name of new Set([...names, fonts[slot]])) {
+        if (!name || existing.has(name)) continue;
+        const option = document.createElement('option');
+        option.value = name;
+        option.textContent = name;
+        option.style.fontFamily = JSON.stringify(name);
+        select.appendChild(option);
+      }
+      select.value = fonts[slot];
+    }
+  }
+
+  function loadSuiteFontChoices() {
+    const api = window?.__AGCodexOverlay;
+    if (suiteFontChoices || suiteFontRequest || typeof api?.listSettingsFonts !== 'function') return;
+    suiteFontRequest = api.listSettingsFonts().then((choices) => {
+      suiteFontChoices = choices;
+      syncSuiteFontControls();
+    }).catch(() => {}).finally(() => { suiteFontRequest = null; });
   }
 
   async function setSuiteCodexUi(partialCodex = {}, opts = {}) {
@@ -3915,6 +4110,7 @@
       syncEnhancerPrefControls();
       applySuiteFeatureFlags();
       syncDockBadgeControls();
+      loadSuiteFontChoices();
       void refreshDockBadgeStatus();
     } else if (target === 'remote') {
       renderRemoteSettingsChannels();
@@ -3977,7 +4173,7 @@
       }
       if (settingsBtn) {
         settingsBtn.setAttribute('data-has-update', 'true');
-        settingsBtn.setAttribute('title', '发现新版本，点击打开设置一键更新');
+        settingsBtn.setAttribute('title', '发现新版本，打开 Antigravity Suite 功能设置更新');
       }
     } else if (info.isGitRepo === false) {
       if (verEl) {
@@ -3988,7 +4184,7 @@
       if (applyBtn) applyBtn.hidden = true;
       if (settingsBtn) {
         settingsBtn.removeAttribute('data-has-update');
-        settingsBtn.setAttribute('title', '打开 Antigravity Suite 统一设置面板');
+        settingsBtn.setAttribute('title', '打开 Antigravity Suite 功能设置');
       }
     } else {
       if (verEl) {
@@ -4001,7 +4197,7 @@
       if (applyBtn) applyBtn.hidden = true;
       if (settingsBtn) {
         settingsBtn.removeAttribute('data-has-update');
-        settingsBtn.setAttribute('title', '打开 Antigravity Suite 统一设置面板');
+        settingsBtn.setAttribute('title', '打开 Antigravity Suite 功能设置');
       }
     }
     applySuiteShadowLocale();
@@ -4062,7 +4258,7 @@
         if (applyBtn) applyBtn.hidden = true;
         if (settingsBtn) {
           settingsBtn.removeAttribute('data-has-update');
-          settingsBtn.setAttribute('title', '打开 Antigravity Suite 统一设置面板');
+          settingsBtn.setAttribute('title', '打开 Antigravity Suite 功能设置');
         }
         applySuiteShadowLocale();
         return res;
@@ -4639,10 +4835,6 @@
     });
   });
 
-  el('set-feat-sidebar-quota')?.addEventListener('change', e => {
-    void setSuiteCodexUi({ quotaSidebar: Boolean(e?.target?.checked) });
-  });
-
   el('set-codex-theme')?.addEventListener('change', e => {
     void setSuiteCodexUi({ codexTheme: Boolean(e?.target?.checked) });
   });
@@ -4662,13 +4854,25 @@
     void setSuiteCodexUi({ quotaOtherStyle: val });
   });
 
+  for (const [id, key] of [
+    ['set-suite-settings-guard', 'deadlockHealer'],
+    ['set-suite-zoom-shortcuts', 'zoomShortcuts']
+  ]) {
+    el(id)?.addEventListener('change', (event) => {
+      void setSuiteCodexUi({ [key]: Boolean(event.target.checked) });
+    });
+  }
+  for (const slot of ['mode', ...SUITE_FONT_SLOTS]) {
+    el(`set-suite-font-${slot}`)?.addEventListener('change', (event) => {
+      void setSuiteCodexUi({ fonts: { [slot]: event.target.value } });
+    });
+  }
+  el('reset-suite-fonts')?.addEventListener('click', () => {
+    void setSuiteCodexUi({ fonts: DEFAULT_CODEX_UI.fonts });
+  });
+
   el('btn-reset-feature-toggles')?.addEventListener('click', () => {
     void setSuiteFeatureFlags({ ...DEFAULT_SUITE_FEATURE_FLAGS });
-    if (suiteCodexUi.quotaSidebar !== true) {
-      void setSuiteCodexUi({ quotaSidebar: true });
-    } else {
-      syncCodexUiControls();
-    }
   });
 
   el('btn-toggle-heat-advanced')?.addEventListener('click', () => {

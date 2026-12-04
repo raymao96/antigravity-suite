@@ -2644,6 +2644,23 @@
     .settings-select-wrap .ag-dropdown-wrapper{
       width:100%;
     }
+    .settings-select-wrap.settings-quota-preview-control{
+      display:flex;
+      align-items:center;
+      gap:8px;
+    }
+    .settings-quota-preview-control > span{
+      display:flex;
+      flex:0 0 44px;
+      color:var(--ag-text-secondary);
+    }
+    .settings-quota-preview-control > :is(.settings-select,.ag-dropdown-wrapper){
+      min-width:0;
+      flex:1 1 auto;
+    }
+    .settings-pref-row[data-suite-font-mode][hidden]{
+      display:none;
+    }
     .settings-select-wrap .ag-dropdown-menu{
       left:auto;
       right:0;
@@ -3420,7 +3437,7 @@
   </button>
 
   <!-- 顶部基本单元 4B: 套件统一设置入口 -->
-  <button id="badge-settings" class="ag-unit" type="button" aria-label="套件设置" aria-expanded="false" title="打开 Antigravity Suite 统一设置面板"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.82 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.69 0-1.25.4-1.51 1z"/></svg></button>
+  <button id="badge-settings" class="ag-unit" type="button" aria-label="Antigravity Suite 功能设置" aria-expanded="false" title="打开 Antigravity Suite 功能设置"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.82 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.69 0-1.25.4-1.51 1z"/></svg></button>
 
   <!-- 顶部基本单元 5: 窄屏溢出菜单按钮 -->
   <button id="badge-overflow" class="ag-unit" type="button" aria-label="更多统计指标" aria-expanded="false">
@@ -3456,7 +3473,7 @@
       <span id="overflow-cli-val" class="overflow-item-val">agy</span>
     </button>
     <button id="overflow-settings-btn" class="overflow-item" type="button">
-      <span class="overflow-item-label"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.82 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.69 0-1.25.4-1.51 1z"/></svg><span>套件设置</span></span>
+      <span class="overflow-item-label"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.82 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.69 0-1.25.4-1.51 1z"/></svg><span>Antigravity Suite 功能设置</span></span>
       <span class="overflow-item-val">配置</span>
     </button>
   </div>
@@ -4462,12 +4479,12 @@
     <div class="pop-val" id="heat-pop-val">2.47亿 个 Token</div>
     <div class="pop-det" id="heat-pop-det"></div>
   </div>
-<!-- 弹出式面板 3: Antigravity Suite 统一设置面板 (#panel-settings, 640px) -->
-  <section id="panel-settings" class="ag-panel" hidden aria-label="套件统一设置">
+<!-- Antigravity Suite 功能设置 (#panel-settings, 640px) -->
+  <section id="panel-settings" class="ag-panel" hidden aria-label="Antigravity Suite 功能设置">
     <div class="panel-header-bar">
       <div class="panel-title">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;color:var(--ag-custom-token-accent,var(--ag-token-accent-default))"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.82 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.69 0-1.25.4-1.51 1z"/></svg>
-        <span style="font-size:14.5px;font-weight:600;color:var(--ag-text-primary)">Antigravity Suite 统一设置</span>
+        <span style="font-size:14.5px;font-weight:600;color:var(--ag-text-primary)">Antigravity Suite 功能设置</span>
       </div>
       <div class="panel-header-actions">
         <span id="suite-ver-status" class="key-pill pill-muted" title="当前版本状态">v0.9.0</span>
@@ -4594,10 +4611,6 @@
               <input id="set-feat-cli" type="checkbox" class="settings-checkbox" checked />
             </label>
             <label class="settings-feature-item">
-              <span class="settings-feature-name">侧栏：模型额度卡</span>
-              <input id="set-feat-sidebar-quota" type="checkbox" class="settings-checkbox" checked />
-            </label>
-            <label class="settings-feature-item">
               <span class="settings-feature-name">顶部：手机远程入口</span>
               <input id="set-feat-remote" type="checkbox" class="settings-checkbox" checked />
             </label>
@@ -4642,7 +4655,8 @@
                 <span class="settings-pref-name">当前模型组样式</span>
                 <span class="settings-pref-desc">切换当前正在使用模型池的进度条与仪表样式</span>
               </div>
-              <div class="settings-select-wrap">
+              <div class="settings-select-wrap settings-quota-preview-control">
+                <span id="codex-quota-style-preview" aria-hidden="true"></span>
                 <select id="set-codex-quota-style" class="settings-select" aria-label="当前模型组样式">
                   <option value="bar">连续进度条</option>
                   <option value="segments">五段格</option>
@@ -4658,7 +4672,8 @@
                 <span class="settings-pref-name">其他模型组样式</span>
                 <span class="settings-pref-desc">设置未在使用中模型池的展示方式或将其隐藏</span>
               </div>
-              <div class="settings-select-wrap">
+              <div class="settings-select-wrap settings-quota-preview-control">
+                <span id="codex-quota-other-preview" aria-hidden="true"></span>
                 <select id="set-codex-quota-other" class="settings-select" aria-label="其他模型组样式">
                   <option value="hidden">隐藏</option>
                   <option value="lines">进度细线</option>
@@ -4670,7 +4685,60 @@
               </div>
             </div>
           </div>
-          <div class="settings-status-note">提示：SVG 视觉样式预览以及界面 / 对话 / 代码三区自定义本地字体，也可在 Antigravity 原生「设置 → Suite 外观与额度」中直接配置。</div>
+        </div>
+
+        <div class="settings-card-box">
+          <div class="settings-card-hdr">
+            <span class="settings-card-title">自定义本地字体</span>
+            <button id="reset-suite-fonts" class="switch-pill-btn" type="button">恢复默认字体</button>
+          </div>
+          <div class="settings-pref-list">
+            <label class="settings-pref-row">
+              <span class="settings-pref-name">字体应用范围</span>
+              <span class="settings-select-wrap">
+                <select id="set-suite-font-mode" class="settings-select">
+                  <option value="global">全局</option>
+                  <option value="split">分别设置（界面 / 对话 / 代码）</option>
+                </select>
+              </span>
+            </label>
+            <label class="settings-pref-row" data-suite-font-mode="global">
+              <span class="settings-pref-name">全局正文字体</span>
+              <span class="settings-select-wrap"><select id="set-suite-font-global" class="settings-select"><option value="">跟随主题默认</option></select></span>
+            </label>
+            <label class="settings-pref-row" data-suite-font-mode="split" hidden>
+              <span class="settings-pref-name">界面字体</span>
+              <span class="settings-select-wrap"><select id="set-suite-font-ui" class="settings-select"><option value="">跟随主题默认</option></select></span>
+            </label>
+            <label class="settings-pref-row" data-suite-font-mode="split" hidden>
+              <span class="settings-pref-name">对话字体</span>
+              <span class="settings-select-wrap"><select id="set-suite-font-chat" class="settings-select"><option value="">跟随主题默认</option></select></span>
+            </label>
+            <label class="settings-pref-row" data-suite-font-mode="split" hidden>
+              <span class="settings-pref-name">代码字体</span>
+              <span class="settings-select-wrap"><select id="set-suite-font-code" class="settings-select"><option value="">跟随主题默认</option></select></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-card-box">
+          <div class="settings-card-hdr"><span class="settings-card-title">界面操作</span></div>
+          <div class="settings-pref-list">
+            <label class="settings-pref-row settings-pref-check">
+              <div class="settings-pref-meta">
+                <span class="settings-pref-name">避免设置窗口卡住</span>
+                <span class="settings-pref-desc">打开系统设置前清除卡住的 URL 查询状态</span>
+              </div>
+              <input id="set-suite-settings-guard" type="checkbox" class="settings-checkbox" />
+            </label>
+            <label class="settings-pref-row settings-pref-check">
+              <div class="settings-pref-meta">
+                <span class="settings-pref-name">画面缩放快捷键</span>
+                <span class="settings-pref-desc">使用 Cmd / Ctrl 加上 +、− 或 0 调整或重置 Antigravity 窗口缩放</span>
+              </div>
+              <input id="set-suite-zoom-shortcuts" type="checkbox" class="settings-checkbox" />
+            </label>
+          </div>
         </div>
 
         <div class="settings-card-box">
@@ -13659,8 +13727,7 @@ function positionHeatPopover(anchorX, anchorY) {
   let uiCodexQuotaOtherDropdown = null;
 
   const SUITE_EN_UI_DICT = {
-    'Antigravity Suite 统一设置': 'Antigravity Suite Settings',
-    '套件统一设置': 'Suite Settings',
+    'Antigravity Suite 功能设置': 'Antigravity Suite Feature Settings',
     '关闭设置': 'Close Settings',
     '设置分类': 'Settings Categories',
     '🌐 语言与外观': '🌐 Language & Appearance',
@@ -13956,7 +14023,6 @@ function positionHeatPopover(anchorX, anchorY) {
     '注：按日聚合按基础档估算，未拆分长上下文分档，结果偏下限。有逐请求记录时优先精确入账。': 'Note: Daily aggregates use base-tier pricing without long-context splits (lower-bound estimate). Per-request records use exact pricing when available.',
     '点击或悬浮格子查看当日详细 Token 构成': 'Click or hover cells for daily breakdown',
     '启动 CLI 终端': 'Launch CLI Terminal',
-    '套件设置': 'Suite Settings',
     '配置': 'Settings',
     '上下文窗口：': 'Context Window:',
     '⬆️ 一键更新': '⬆️ Update Now',
@@ -13964,8 +14030,8 @@ function positionHeatPopover(anchorX, anchorY) {
     '⏳ 正在更新…': '⏳ Updating…',
     '当前版本状态': 'Current Version Status',
     '拉取最新提交并免重启热生效': 'Pull latest commits and hot-reload without restart',
-    '打开 Antigravity Suite 统一设置面板': 'Open Antigravity Suite Settings',
-    '发现新版本，点击打开设置一键更新': 'Update available — click to open Settings and update',
+    '打开 Antigravity Suite 功能设置': 'Open Antigravity Suite Feature Settings',
+    '发现新版本，打开 Antigravity Suite 功能设置更新': 'Update available. Open Antigravity Suite Feature Settings to update.',
     '远程通道与隧道': 'Remote Channels & Tunnel',
     '刷新状态': 'Refresh',
     '重置令牌': 'Reset Token',
@@ -14083,7 +14149,21 @@ function positionHeatPopover(anchorX, anchorY) {
     '迷你五段': 'Mini Segments',
     '迷你圆环': 'Mini Rings',
     '双列横条': 'Dual Rows',
-    '提示：SVG 视觉样式预览以及界面 / 对话 / 代码三区自定义本地字体，也可在 Antigravity 原生「设置 → Suite 外观与额度」中直接配置。': 'Tip: SVG style previews and custom local fonts (UI / Chat / Code) can also be configured directly in Antigravity Settings → Suite Appearance & Quota.'
+    '自定义本地字体': 'Custom Local Fonts',
+    '恢复默认字体': 'Reset Fonts',
+    '字体应用范围': 'Font Scope',
+    '全局': 'Global',
+    '分别设置（界面 / 对话 / 代码）': 'Separate (UI / Chat / Code)',
+    '全局正文字体': 'Global Text Font',
+    '界面字体': 'UI Font',
+    '对话字体': 'Chat Font',
+    '代码字体': 'Code Font',
+    '跟随主题默认': 'Theme Default',
+    '界面操作': 'Interface Controls',
+    '避免设置窗口卡住': 'Prevent Settings Lockups',
+    '打开系统设置前清除卡住的 URL 查询状态': 'Clear stale URL state before opening Settings',
+    '画面缩放快捷键': 'Zoom Shortcuts',
+    '使用 Cmd / Ctrl 加上 +、− 或 0 调整或重置 Antigravity 窗口缩放': 'Use Cmd / Ctrl with +, −, or 0 to adjust or reset zoom',
   };
 
   function translateSuiteDynamicFragmentEn(fragment) {
@@ -14152,8 +14232,24 @@ function positionHeatPopover(anchorX, anchorY) {
   };
 
   const SUITE_ZH_TW_UI_DICT = {
-    'Antigravity Suite 统一设置': 'Antigravity Suite 統一設定',
-    '套件统一设置': '套件統一設定',
+    'Antigravity Suite 功能设置': 'Antigravity Suite 功能設定',
+    '打开 Antigravity Suite 功能设置': '開啟 Antigravity Suite 功能設定',
+    '发现新版本，打开 Antigravity Suite 功能设置更新': '有新版本，開啟 Antigravity Suite 功能設定進行更新。',
+    '自定义本地字体': '自訂本機字型',
+    '恢复默认字体': '恢復預設字型',
+    '字体应用范围': '字型套用範圍',
+    '全局': '全域',
+    '分别设置（界面 / 对话 / 代码）': '分別設定（介面 / 對話 / 程式碼）',
+    '全局正文字体': '全域正文字型',
+    '界面字体': '介面字型',
+    '对话字体': '對話字型',
+    '代码字体': '程式碼字型',
+    '跟随主题默认': '跟隨主題預設',
+    '界面操作': '介面操作',
+    '避免设置窗口卡住': '避免設定視窗卡住',
+    '打开系统设置前清除卡住的 URL 查询状态': '開啟系統設定前清除卡住的 URL 查詢狀態',
+    '画面缩放快捷键': '畫面縮放快速鍵',
+    '使用 Cmd / Ctrl 加上 +、− 或 0 调整或重置 Antigravity 窗口缩放': '使用 Cmd / Ctrl 搭配 +、− 或 0 調整或重設 Antigravity 視窗縮放',
     '关闭设置': '關閉設定',
     '设置分类': '設定分類',
     '🌐 语言与外观': '🌐 語言與外觀',
@@ -14225,6 +14321,130 @@ function positionHeatPopover(anchorX, anchorY) {
   };
   let suiteFeatureFlags = { ...DEFAULT_SUITE_FEATURE_FLAGS };
 
+  const quotaWindowPreview = (x, t) =>
+    '<rect x="' + x + '" y="' + (t - 3.5) + '" width="9" height="7" rx="1.6" fill="currentColor" opacity="0.18"/>';
+  const CODEX_QUOTA_PREVIEWS = new Map([
+    {
+      id: 'segments',
+      svg:
+        '<svg width="42" height="16" viewBox="0 0 42 16" fill="none" aria-hidden="true">' +
+        '<rect x="1" y="3" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
+        '<rect x="9.3" y="3" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
+        '<rect x="17.6" y="3" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
+        '<rect x="25.9" y="3" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
+        '<rect x="34.2" y="3" width="6.5" height="2.6" rx="1.3" fill="currentColor" opacity="0.22"/>' +
+        '<rect x="1" y="10" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
+        '<rect x="9.3" y="10" width="6.5" height="2.6" rx="1.3" fill="currentColor"/>' +
+        '<rect x="17.6" y="10" width="6.5" height="2.6" rx="1.3" fill="currentColor" opacity="0.22"/>' +
+        '<rect x="25.9" y="10" width="6.5" height="2.6" rx="1.3" fill="currentColor" opacity="0.22"/>' +
+        '<rect x="34.2" y="10" width="6.5" height="2.6" rx="1.3" fill="currentColor" opacity="0.22"/>' +
+        '</svg>'
+    },
+    {
+      id: 'bar',
+      svg:
+        '<svg width="42" height="16" viewBox="0 0 42 16" fill="none" aria-hidden="true">' +
+        '<rect x="1" y="3" width="40" height="2.6" rx="1.3" fill="currentColor" opacity="0.2"/>' +
+        '<rect x="1" y="3" width="32" height="2.6" rx="1.3" fill="currentColor"/>' +
+        '<rect x="1" y="10" width="40" height="2.6" rx="1.3" fill="currentColor" opacity="0.2"/>' +
+        '<rect x="1" y="10" width="18" height="2.6" rx="1.3" fill="currentColor"/>' +
+        '</svg>'
+    },
+    {
+      id: 'rings',
+      svg:
+        '<svg width="42" height="18" viewBox="0 0 42 18" fill="none" aria-hidden="true">' +
+        '<circle cx="12" cy="9" r="6" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.2"/>' +
+        '<circle cx="12" cy="9" r="6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="29 38" transform="rotate(-90 12 9)"/>' +
+        '<circle cx="30" cy="9" r="6" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.2"/>' +
+        '<circle cx="30" cy="9" r="6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="18 38" transform="rotate(-90 30 9)"/>' +
+        '</svg>'
+    },
+    {
+      id: 'gauge',
+      svg:
+        '<svg width="42" height="18" viewBox="0 0 42 18" fill="none" aria-hidden="true">' +
+        '<path d="M3 14 A7.5 7.5 0 0 1 18 14" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.3" stroke-linecap="round"/>' +
+        '<path d="M3 14 A7.5 7.5 0 0 1 18 14" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="19 24"/>' +
+        '<path d="M24 14 A7.5 7.5 0 0 1 39 14" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.3" stroke-linecap="round"/>' +
+        '<path d="M24 14 A7.5 7.5 0 0 1 39 14" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="11 24"/>' +
+        '</svg>'
+    },
+    {
+      id: 'dots',
+      svg:
+        '<svg width="42" height="16" viewBox="0 0 42 16" fill="none" aria-hidden="true">' +
+        '<circle cx="4" cy="4.5" r="2" fill="currentColor"/><circle cx="11" cy="4.5" r="2" fill="currentColor"/><circle cx="18" cy="4.5" r="2" fill="currentColor"/><circle cx="25" cy="4.5" r="2" fill="currentColor"/><circle cx="32" cy="4.5" r="2" fill="currentColor" opacity="0.45"/><circle cx="39" cy="4.5" r="2" fill="currentColor" opacity="0.2"/>' +
+        '<circle cx="4" cy="11.5" r="2" fill="currentColor"/><circle cx="11" cy="11.5" r="2" fill="currentColor"/><circle cx="18" cy="11.5" r="2" fill="currentColor"/><circle cx="25" cy="11.5" r="2" fill="currentColor" opacity="0.2"/><circle cx="32" cy="11.5" r="2" fill="currentColor" opacity="0.2"/><circle cx="39" cy="11.5" r="2" fill="currentColor" opacity="0.2"/>' +
+        '</svg>'
+    },
+    {
+      id: 'compact',
+      svg:
+        '<svg width="42" height="16" viewBox="0 0 42 16" fill="none" aria-hidden="true">' +
+        '<rect x="2" y="4" width="2.4" height="8" rx="0.8" fill="currentColor"/>' +
+        '<rect x="5.8" y="4" width="2.4" height="8" rx="0.8" fill="currentColor"/>' +
+        '<rect x="9.6" y="4" width="2.4" height="8" rx="0.8" fill="currentColor"/>' +
+        '<rect x="13.4" y="4" width="2.4" height="8" rx="0.8" fill="currentColor" opacity="0.22"/>' +
+        '<rect x="20.5" y="3.5" width="1" height="9" fill="currentColor" opacity="0.22"/>' +
+        '<rect x="26" y="4" width="2.4" height="8" rx="0.8" fill="currentColor"/>' +
+        '<rect x="29.8" y="4" width="2.4" height="8" rx="0.8" fill="currentColor"/>' +
+        '<rect x="33.6" y="4" width="2.4" height="8" rx="0.8" fill="currentColor" opacity="0.22"/>' +
+        '<rect x="37.4" y="4" width="2.4" height="8" rx="0.8" fill="currentColor" opacity="0.22"/>' +
+        '</svg>'
+    }
+  ].map(({ id, svg }) => [id, svg]));
+  const CODEX_OTHER_QUOTA_PREVIEWS = new Map([
+    {
+      id: 'lines',
+      svg:
+        '<svg width="44" height="16" viewBox="0 0 44 16" fill="none" aria-hidden="true">' + quotaWindowPreview(1, 8) +
+        '<rect x="12" y="7.2" width="9" height="1.6" rx="0.8" fill="currentColor"/>' + quotaWindowPreview(24, 8) +
+        '<rect x="35" y="7.2" width="8" height="1.6" rx="0.8" fill="currentColor" opacity="0.2"/>' +
+        '<rect x="35" y="7.2" width="5" height="1.6" rx="0.8" fill="currentColor"/></svg>'
+    },
+    {
+      id: 'text',
+      svg:
+        '<svg width="44" height="16" viewBox="0 0 44 16" fill="none" aria-hidden="true">' + quotaWindowPreview(1, 8) +
+        '<rect x="12" y="6" width="9" height="4" rx="1" fill="currentColor"/>' + quotaWindowPreview(24, 8) +
+        '<rect x="35" y="6" width="8" height="4" rx="1" fill="currentColor"/></svg>'
+    },
+    {
+      id: 'segments',
+      svg:
+        '<svg width="44" height="16" viewBox="0 0 44 16" fill="none" aria-hidden="true">' + quotaWindowPreview(1, 8) +
+        [12, 15, 18].map((x) => '<rect x="' + x + '" y="5.5" width="2.2" height="5" rx="0.6" fill="currentColor"/>').join('') +
+        quotaWindowPreview(24, 8) +
+        [35, 38].map((x) => '<rect x="' + x + '" y="5.5" width="2.2" height="5" rx="0.6" fill="currentColor"/>').join('') +
+        '<rect x="41" y="5.5" width="2.2" height="5" rx="0.6" fill="currentColor" opacity="0.2"/></svg>'
+    },
+    {
+      id: 'rings',
+      svg:
+        '<svg width="44" height="16" viewBox="0 0 44 16" fill="none" aria-hidden="true">' +
+        '<circle cx="7" cy="8" r="4.5" stroke="currentColor" stroke-width="1.8"/>' + quotaWindowPreview(13, 8) +
+        '<circle cx="29" cy="8" r="4.5" stroke="currentColor" stroke-opacity="0.2" stroke-width="1.8"/>' +
+        '<circle cx="29" cy="8" r="4.5" stroke="currentColor" stroke-width="1.8" stroke-dasharray="20 29" transform="rotate(-90 29 8)"/>' +
+        quotaWindowPreview(35, 8) + '</svg>'
+    },
+    {
+      id: 'rows',
+      svg:
+        '<svg width="44" height="18" viewBox="0 0 44 18" fill="none" aria-hidden="true">' + quotaWindowPreview(1, 5) +
+        '<rect x="13" y="4.2" width="30" height="1.6" rx="0.8" fill="currentColor"/>' + quotaWindowPreview(1, 13) +
+        '<rect x="13" y="12.2" width="30" height="1.6" rx="0.8" fill="currentColor" opacity="0.2"/>' +
+        '<rect x="13" y="12.2" width="22" height="1.6" rx="0.8" fill="currentColor"/></svg>'
+    },
+    {
+      id: 'hidden',
+      svg:
+        '<svg width="44" height="16" viewBox="0 0 44 16" fill="none" aria-hidden="true">' +
+        '<rect x="6" y="5" width="32" height="6" rx="3" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="2.5 2.5"/>' +
+        '<path d="M18 13 L26 3" stroke="currentColor" stroke-opacity="0.5" stroke-width="1.4" stroke-linecap="round"/></svg>'
+    }
+  ].map(({ id, svg }) => [id, svg]));
+
   const CODEX_QUOTA_STYLES = ['segments', 'bar', 'rings', 'gauge', 'dots', 'compact'];
   const CODEX_QUOTA_OTHER_STYLES = ['lines', 'text', 'segments', 'rings', 'rows', 'hidden'];
   const CODEX_QUOTA_POOL_FILTERS = ['all', 'gemini-only', 'claude-only'];
@@ -14275,6 +14495,9 @@ function positionHeatPopover(anchorX, anchorY) {
   }
 
   let suiteCodexUi = cloneCodexUiConfig(DEFAULT_CODEX_UI);
+  const SUITE_FONT_SLOTS = ['global', 'ui', 'chat', 'code'];
+  let suiteFontChoices = null;
+  let suiteFontRequest = null;
 
   const QUICK_POOL_GROUPS = [
     { id: 'daily', title: '🔥 日常高频与上下文', titleEn: '🔥 Daily & Context' },
@@ -15596,10 +15819,12 @@ function positionHeatPopover(anchorX, anchorY) {
   }
 
   function syncCodexUiControls() {
-    const chkSidebar = el('set-feat-sidebar-quota');
-    if (chkSidebar) chkSidebar.checked = suiteCodexUi.quotaSidebar !== false;
     const chkTheme = el('set-codex-theme');
     if (chkTheme) chkTheme.checked = Boolean(suiteCodexUi.codexTheme);
+    const settingsGuard = el('set-suite-settings-guard');
+    if (settingsGuard) settingsGuard.checked = suiteCodexUi.deadlockHealer;
+    const zoom = el('set-suite-zoom-shortcuts');
+    if (zoom) zoom.checked = suiteCodexUi.zoomShortcuts;
 
     const selPool = el('set-codex-pool-filter');
     if (selPool) {
@@ -15611,6 +15836,8 @@ function positionHeatPopover(anchorX, anchorY) {
       selStyle.value = suiteCodexUi.quotaStyle || 'bar';
       try { uiCodexQuotaStyleDropdown?.refresh?.(); } catch {}
     }
+    const preview = el('codex-quota-style-preview');
+    if (preview) preview.innerHTML = CODEX_QUOTA_PREVIEWS.get(suiteCodexUi.quotaStyle) || '';
     const isPinned = (suiteCodexUi.quotaPoolFilter || 'all') !== 'all';
     const otherRow = el('codex-quota-other-row');
     if (otherRow) {
@@ -15626,6 +15853,42 @@ function positionHeatPopover(anchorX, anchorY) {
       }
       try { uiCodexQuotaOtherDropdown?.refresh?.(); } catch {}
     }
+    const otherPreview = el('codex-quota-other-preview');
+    if (otherPreview) otherPreview.innerHTML = CODEX_OTHER_QUOTA_PREVIEWS.get(suiteCodexUi.quotaOtherStyle) || '';
+    syncSuiteFontControls();
+  }
+
+  function syncSuiteFontControls() {
+    const fonts = suiteCodexUi.fonts;
+    const mode = el('set-suite-font-mode');
+    if (mode) mode.value = fonts.mode;
+    shadow?.querySelectorAll?.('[data-suite-font-mode]').forEach((row) => {
+      row.hidden = row.getAttribute('data-suite-font-mode') !== fonts.mode;
+    });
+    for (const slot of SUITE_FONT_SLOTS) {
+      const select = el(`set-suite-font-${slot}`);
+      if (!select) continue;
+      const names = suiteFontChoices?.[slot === 'code' ? 'mono' : 'sans'] || [];
+      const existing = new Set(Array.from(select.options || [], (option) => option.value));
+      for (const name of new Set([...names, fonts[slot]])) {
+        if (!name || existing.has(name)) continue;
+        const option = document.createElement('option');
+        option.value = name;
+        option.textContent = name;
+        option.style.fontFamily = JSON.stringify(name);
+        select.appendChild(option);
+      }
+      select.value = fonts[slot];
+    }
+  }
+
+  function loadSuiteFontChoices() {
+    const api = window?.__AGCodexOverlay;
+    if (suiteFontChoices || suiteFontRequest || typeof api?.listSettingsFonts !== 'function') return;
+    suiteFontRequest = api.listSettingsFonts().then((choices) => {
+      suiteFontChoices = choices;
+      syncSuiteFontControls();
+    }).catch(() => {}).finally(() => { suiteFontRequest = null; });
   }
 
   async function setSuiteCodexUi(partialCodex = {}, opts = {}) {
@@ -17559,6 +17822,7 @@ function positionHeatPopover(anchorX, anchorY) {
       syncEnhancerPrefControls();
       applySuiteFeatureFlags();
       syncDockBadgeControls();
+      loadSuiteFontChoices();
       void refreshDockBadgeStatus();
     } else if (target === 'remote') {
       renderRemoteSettingsChannels();
@@ -17621,7 +17885,7 @@ function positionHeatPopover(anchorX, anchorY) {
       }
       if (settingsBtn) {
         settingsBtn.setAttribute('data-has-update', 'true');
-        settingsBtn.setAttribute('title', '发现新版本，点击打开设置一键更新');
+        settingsBtn.setAttribute('title', '发现新版本，打开 Antigravity Suite 功能设置更新');
       }
     } else if (info.isGitRepo === false) {
       if (verEl) {
@@ -17632,7 +17896,7 @@ function positionHeatPopover(anchorX, anchorY) {
       if (applyBtn) applyBtn.hidden = true;
       if (settingsBtn) {
         settingsBtn.removeAttribute('data-has-update');
-        settingsBtn.setAttribute('title', '打开 Antigravity Suite 统一设置面板');
+        settingsBtn.setAttribute('title', '打开 Antigravity Suite 功能设置');
       }
     } else {
       if (verEl) {
@@ -17645,7 +17909,7 @@ function positionHeatPopover(anchorX, anchorY) {
       if (applyBtn) applyBtn.hidden = true;
       if (settingsBtn) {
         settingsBtn.removeAttribute('data-has-update');
-        settingsBtn.setAttribute('title', '打开 Antigravity Suite 统一设置面板');
+        settingsBtn.setAttribute('title', '打开 Antigravity Suite 功能设置');
       }
     }
     applySuiteShadowLocale();
@@ -17706,7 +17970,7 @@ function positionHeatPopover(anchorX, anchorY) {
         if (applyBtn) applyBtn.hidden = true;
         if (settingsBtn) {
           settingsBtn.removeAttribute('data-has-update');
-          settingsBtn.setAttribute('title', '打开 Antigravity Suite 统一设置面板');
+          settingsBtn.setAttribute('title', '打开 Antigravity Suite 功能设置');
         }
         applySuiteShadowLocale();
         return res;
@@ -18283,10 +18547,6 @@ function positionHeatPopover(anchorX, anchorY) {
     });
   });
 
-  el('set-feat-sidebar-quota')?.addEventListener('change', e => {
-    void setSuiteCodexUi({ quotaSidebar: Boolean(e?.target?.checked) });
-  });
-
   el('set-codex-theme')?.addEventListener('change', e => {
     void setSuiteCodexUi({ codexTheme: Boolean(e?.target?.checked) });
   });
@@ -18306,13 +18566,25 @@ function positionHeatPopover(anchorX, anchorY) {
     void setSuiteCodexUi({ quotaOtherStyle: val });
   });
 
+  for (const [id, key] of [
+    ['set-suite-settings-guard', 'deadlockHealer'],
+    ['set-suite-zoom-shortcuts', 'zoomShortcuts']
+  ]) {
+    el(id)?.addEventListener('change', (event) => {
+      void setSuiteCodexUi({ [key]: Boolean(event.target.checked) });
+    });
+  }
+  for (const slot of ['mode', ...SUITE_FONT_SLOTS]) {
+    el(`set-suite-font-${slot}`)?.addEventListener('change', (event) => {
+      void setSuiteCodexUi({ fonts: { [slot]: event.target.value } });
+    });
+  }
+  el('reset-suite-fonts')?.addEventListener('click', () => {
+    void setSuiteCodexUi({ fonts: DEFAULT_CODEX_UI.fonts });
+  });
+
   el('btn-reset-feature-toggles')?.addEventListener('click', () => {
     void setSuiteFeatureFlags({ ...DEFAULT_SUITE_FEATURE_FLAGS });
-    if (suiteCodexUi.quotaSidebar !== true) {
-      void setSuiteCodexUi({ quotaSidebar: true });
-    } else {
-      syncCodexUiControls();
-    }
   });
 
   el('btn-toggle-heat-advanced')?.addEventListener('click', () => {

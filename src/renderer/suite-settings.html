@@ -1,9 +1,9 @@
-  <!-- 弹出式面板 3: Antigravity Suite 统一设置面板 (#panel-settings, 640px) -->
-  <section id="panel-settings" class="ag-panel" hidden aria-label="套件统一设置">
+  <!-- Antigravity Suite 功能设置 (#panel-settings, 640px) -->
+  <section id="panel-settings" class="ag-panel" hidden aria-label="Antigravity Suite 功能设置">
     <div class="panel-header-bar">
       <div class="panel-title">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;color:var(--ag-custom-token-accent,var(--ag-token-accent-default))"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.82 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.69 0-1.25.4-1.51 1z"/></svg>
-        <span style="font-size:14.5px;font-weight:600;color:var(--ag-text-primary)">Antigravity Suite 统一设置</span>
+        <span style="font-size:14.5px;font-weight:600;color:var(--ag-text-primary)">Antigravity Suite 功能设置</span>
       </div>
       <div class="panel-header-actions">
         <span id="suite-ver-status" class="key-pill pill-muted" title="当前版本状态">v0.8.5</span>
@@ -130,10 +130,6 @@
               <input id="set-feat-cli" type="checkbox" class="settings-checkbox" checked />
             </label>
             <label class="settings-feature-item">
-              <span class="settings-feature-name">侧栏：模型额度卡</span>
-              <input id="set-feat-sidebar-quota" type="checkbox" class="settings-checkbox" checked />
-            </label>
-            <label class="settings-feature-item">
               <span class="settings-feature-name">顶部：手机远程入口</span>
               <input id="set-feat-remote" type="checkbox" class="settings-checkbox" checked />
             </label>
@@ -178,7 +174,8 @@
                 <span class="settings-pref-name">当前模型组样式</span>
                 <span class="settings-pref-desc">切换当前正在使用模型池的进度条与仪表样式</span>
               </div>
-              <div class="settings-select-wrap">
+              <div class="settings-select-wrap settings-quota-preview-control">
+                <span id="codex-quota-style-preview" aria-hidden="true"></span>
                 <select id="set-codex-quota-style" class="settings-select" aria-label="当前模型组样式">
                   <option value="bar">连续进度条</option>
                   <option value="segments">五段格</option>
@@ -194,7 +191,8 @@
                 <span class="settings-pref-name">其他模型组样式</span>
                 <span class="settings-pref-desc">设置未在使用中模型池的展示方式或将其隐藏</span>
               </div>
-              <div class="settings-select-wrap">
+              <div class="settings-select-wrap settings-quota-preview-control">
+                <span id="codex-quota-other-preview" aria-hidden="true"></span>
                 <select id="set-codex-quota-other" class="settings-select" aria-label="其他模型组样式">
                   <option value="hidden">隐藏</option>
                   <option value="lines">进度细线</option>
@@ -206,7 +204,60 @@
               </div>
             </div>
           </div>
-          <div class="settings-status-note">提示：SVG 视觉样式预览以及界面 / 对话 / 代码三区自定义本地字体，也可在 Antigravity 原生「设置 → Suite 外观与额度」中直接配置。</div>
+        </div>
+
+        <div class="settings-card-box">
+          <div class="settings-card-hdr">
+            <span class="settings-card-title">自定义本地字体</span>
+            <button id="reset-suite-fonts" class="switch-pill-btn" type="button">恢复默认字体</button>
+          </div>
+          <div class="settings-pref-list">
+            <label class="settings-pref-row">
+              <span class="settings-pref-name">字体应用范围</span>
+              <span class="settings-select-wrap">
+                <select id="set-suite-font-mode" class="settings-select">
+                  <option value="global">全局</option>
+                  <option value="split">分别设置（界面 / 对话 / 代码）</option>
+                </select>
+              </span>
+            </label>
+            <label class="settings-pref-row" data-suite-font-mode="global">
+              <span class="settings-pref-name">全局正文字体</span>
+              <span class="settings-select-wrap"><select id="set-suite-font-global" class="settings-select"><option value="">跟随主题默认</option></select></span>
+            </label>
+            <label class="settings-pref-row" data-suite-font-mode="split" hidden>
+              <span class="settings-pref-name">界面字体</span>
+              <span class="settings-select-wrap"><select id="set-suite-font-ui" class="settings-select"><option value="">跟随主题默认</option></select></span>
+            </label>
+            <label class="settings-pref-row" data-suite-font-mode="split" hidden>
+              <span class="settings-pref-name">对话字体</span>
+              <span class="settings-select-wrap"><select id="set-suite-font-chat" class="settings-select"><option value="">跟随主题默认</option></select></span>
+            </label>
+            <label class="settings-pref-row" data-suite-font-mode="split" hidden>
+              <span class="settings-pref-name">代码字体</span>
+              <span class="settings-select-wrap"><select id="set-suite-font-code" class="settings-select"><option value="">跟随主题默认</option></select></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-card-box">
+          <div class="settings-card-hdr"><span class="settings-card-title">界面操作</span></div>
+          <div class="settings-pref-list">
+            <label class="settings-pref-row settings-pref-check">
+              <div class="settings-pref-meta">
+                <span class="settings-pref-name">避免设置窗口卡住</span>
+                <span class="settings-pref-desc">打开系统设置前清除卡住的 URL 查询状态</span>
+              </div>
+              <input id="set-suite-settings-guard" type="checkbox" class="settings-checkbox" />
+            </label>
+            <label class="settings-pref-row settings-pref-check">
+              <div class="settings-pref-meta">
+                <span class="settings-pref-name">画面缩放快捷键</span>
+                <span class="settings-pref-desc">使用 Cmd / Ctrl 加上 +、− 或 0 调整或重置 Antigravity 窗口缩放</span>
+              </div>
+              <input id="set-suite-zoom-shortcuts" type="checkbox" class="settings-checkbox" />
+            </label>
+          </div>
         </div>
 
         <div class="settings-card-box">

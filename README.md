@@ -176,15 +176,22 @@ ag-context-meter status
 
 ## 三、日常命令与彻底卸载
 
-> **记住区分这两条**：`stop` = **只关这一次**（下次打开自动恢复）；`auto-off` = **关闭自动加载**（以后打开也不再启动）。
+macOS 可从 Antigravity 左下角的 **设置 → Antigravity Suite** 启用或停用套件。关闭时，Antigravity Suite 页只保留总开关，方便随时对照原生介面。关闭状态会在重新登录后保留。首次切换会停用独立的 Codex Theme 自启服务，原本的配置文件仍会保留。
+
+Antigravity Suite 页也可切换侧边栏模型额度。额度样式、主题、字体和其他功能配置集中在 **Antigravity Suite 功能设置**。
+
+旧安装可运行 `"$HOME/.local/bin/ag-context-meter" install-settings-control` 安装设置内的总开关。若 Antigravity 已在不带本地调试连接的情况下运行，首次设置后退出并重开 Antigravity。
+
+已开启自动加载时，`stop` 临时卸下的功能可能重新挂载。要持续使用原生介面，请使用设置内的总开关或 `suite-off`。
 
 | 命令 | 作用 |
 | :--- | :--- |
 | `ag-context-meter status` | 查看增强状态、自动加载与官方软件未改动校验 |
 | `ag-context-meter remote` | 在终端查看手机扫码链接、通道状态与二维码 |
 | `ag-context-meter update` | 拉取最新版并免重启刷新当前窗口 |
-| `ag-context-meter stop` | **临时关闭这一次**：立刻还原英文原版界面 |
+| `ag-context-meter stop` | **临时卸除**当前窗口的 Suite 介面（包括 Antigravity Suite 设置页的增强项目） |
 | `ag-context-meter auto-off` / `auto-on` | 关闭或恢复「打开 Antigravity 自动加载」 |
+| `ag-context-meter suite-off` / `suite-on` | 与设置内的总开关相同，恢复原生或启用 Suite |
 | `ag-context-meter restart` | 重启 Antigravity 并加载增强（`2.33.0+` 常用） |
 | `ag-context-meter live` | 立即挂载到当前已打开的窗口 |
 | `ag-context-meter install-launcher` | 在 `~/Applications` 生成独立的增强启动器图标 |
@@ -192,7 +199,7 @@ ag-context-meter status
 ### 怎么彻底卸载？（4 步清干净）
 
 ```bash
-ag-context-meter auto-off
+bash scripts/uninstall.sh
 rm -f ~/Library/LaunchAgents/com.$(id -un).ag-live-helper.plist
 rm -rf ~/Applications/"Antigravity 增强启动器.app" ~/.local/bin/ag-context-meter ~/.local/share/antigravity-suite ~/.local/share/antigravity-context-viewer
 ```

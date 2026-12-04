@@ -387,7 +387,7 @@ function createFusionDomEnv(options = {}) {
 test('1. ag-codex-overlay pure quota helpers & pool filtering (all / gemini-only / claude-only)', () => {
   assert.equal(
     CODEX_OVERLAY_SRC.match(/globalThis\.__AGCodexOverlay\s*=\s*\{[\s\S]*?version\s*:\s*['"]([^'"]+)['"]/)?.[1],
-    '1.0.1'
+    '1.0.4'
   );
   const env = createFusionDomEnv();
   try {
@@ -554,6 +554,10 @@ test('2. ag-codex-overlay DOM mount, cloudCodeService tap/untap, native settings
     const pane = env.doc.getElementById('ag-settings-pane');
     assert.ok(navBtn && pane, 'Native settings nav button and pane should mount');
     assert.equal(env.doc.getElementById('ag-settings-nav-wrap').getAttribute('data-ag-enhancer'), 'codex');
+    assert.match(pane.innerHTML, /開啟 Antigravity Suite 功能設定/);
+    assert.match(pane.innerHTML, /ag-s-sw-quota-sidebar/);
+    assert.match(pane.innerHTML, /啟用側邊欄模型額度顯示/);
+    assert.doesNotMatch(pane.innerHTML, /data-pool-filter|data-font-mode|ag-s-sw-codex-theme/);
 
     // Toggle Codex theme & fonts
     api.updateConfig({ codexTheme: true, fonts: { mode: 'split', ui: 'Inter', chat: 'PingFang TC', code: 'JetBrains Mono' } });
@@ -708,9 +712,18 @@ test('5. Two-way sync between Suite Settings (#panel-settings) and ag-codex-over
     assert.equal(selPool.value, 'all');
     assert.equal(selStyle.value, 'segments');
 
-    // 左下角额度卡保留开关，顶部重复入口不再提供开关
-    assert.ok(env.shadowRoot.getElementById('set-feat-sidebar-quota'));
-    assert.ok(!fs.readFileSync(path.join(__dirname, '..', 'src/renderer/suite-settings.html'), 'utf8').includes('id="set-feat-quota"'));
+    // The visibility switch lives in Agy Settings while styling stays in this panel.
+    const advancedHtml = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/suite-settings.html'), 'utf8');
+    assert.doesNotMatch(advancedHtml, /id="set-feat-sidebar-quota"/);
+    const zoomSwitch = env.shadowRoot.getElementById('set-suite-zoom-shortcuts');
+    zoomSwitch.checked = false;
+    zoomSwitch.dispatchEvent({ type: 'change', target: zoomSwitch });
+    assert.equal(codexApi.getConfig().zoomShortcuts, false);
+    const fontMode = env.shadowRoot.getElementById('set-suite-font-mode');
+    fontMode.value = 'split';
+    fontMode.dispatchEvent({ type: 'change', target: fontMode });
+    assert.equal(codexApi.getConfig().fonts.mode, 'split');
+    assert.doesNotMatch(advancedHtml, /id="set-feat-quota"/);
 
     codexApi.dispose();
     meterApi.dispose?.();

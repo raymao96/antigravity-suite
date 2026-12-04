@@ -11,7 +11,7 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
-const { loadAsarEngine, builtinAsar, getStateDir, findAsarPath, resolveActiveCdpTarget } = require('./asar-engine');
+const { loadAsarEngine, builtinAsar, getStateDir, isSuiteDisabled, findAsarPath, resolveActiveCdpTarget } = require('./asar-engine');
 const { loadModulesConfig, saveModulesConfig, acquireFileLock } = require('./modules-config');
 const {
   TAGS,
@@ -75,6 +75,7 @@ async function injectMissingSecondaryOverlays(evalExpr, enhancerOverlay, enhance
 }
 
 async function tryHotInject(options = {}) {
+  if (isSuiteDisabled()) return false;
   try {
     const appData = process.env.APPDATA || (process.platform === 'darwin'
       ? path.join(os.homedir(), 'Library', 'Application Support')
@@ -380,6 +381,7 @@ async function tryHotInject(options = {}) {
 
     let injectedCount = 0;
     for (const target of targets) {
+      if (isSuiteDisabled()) return false;
       let ws = null;
       try {
         ws = new WebSocket(target.webSocketDebuggerUrl);

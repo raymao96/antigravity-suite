@@ -10,4 +10,13 @@ else
   exit 1
 fi
 cd "$ROOT_DIR"
+if [ "$(uname -s)" = Darwin ] && [ -f "$ROOT_DIR/bin/ag-context-meter" ]; then
+  bash "$ROOT_DIR/bin/ag-context-meter" suite-off
+  domain="gui/$(id -u)"
+  for label in com.antigravity.suite-settings com.antigravity.suite-menu; do
+    launchctl disable "$domain/$label"
+    launchctl bootout "$domain/$label" 2>/dev/null || true
+  done
+  exit 0
+fi
 node cli.js restore "$@"
