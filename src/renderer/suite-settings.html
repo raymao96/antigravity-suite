@@ -18,6 +18,7 @@
       <button id="settings-tab-btn-chat" class="settings-tab-btn" type="button" role="tab" aria-selected="false" aria-controls="settings-pane-chat" tabindex="-1" data-settings-tab="chat">⚡ 对话与效率</button>
       <button id="settings-tab-btn-network" class="settings-tab-btn" type="button" role="tab" aria-selected="false" aria-controls="settings-pane-network" tabindex="-1" data-settings-tab="network">🧰 终端与网络</button>
       <button id="settings-tab-btn-subscription" class="settings-tab-btn" type="button" role="tab" aria-selected="false" aria-controls="settings-pane-subscription" tabindex="-1" data-settings-tab="subscription">📊 套餐与订阅</button>
+      <button id="settings-tab-btn-analytics" class="settings-tab-btn" type="button" role="tab" aria-selected="false" aria-controls="settings-pane-analytics" tabindex="-1" data-settings-tab="analytics">📈 用量与分析</button>
     </div>
 
     <div id="settings-body" class="settings-body">
@@ -190,6 +191,13 @@
                 <span class="settings-pref-desc">覆盖宿主编辑器与对话区为高对比度纯白 / 炭黑配色，并同步原生标题栏</span>
               </div>
               <input id="set-codex-theme" type="checkbox" class="settings-checkbox" />
+            </label>
+            <label class="settings-pref-row settings-pref-check">
+              <div class="settings-pref-meta">
+                <span class="settings-pref-name">側邊欄動態檢視切換按鈕</span>
+                <span class="settings-pref-desc">關閉後會隱藏第一格的切換按鈕，清出更多空間並減少誤觸。</span>
+              </div>
+              <input id="set-codex-activity-toggle" type="checkbox" class="settings-checkbox" checked />
             </label>
             <div class="settings-pref-row">
               <div class="settings-pref-meta">
@@ -441,7 +449,7 @@
             <label class="settings-pref-row settings-pref-check">
               <div class="settings-pref-meta">
                 <span class="settings-pref-name">长消息与代码块折叠</span>
-                <span class="settings-pref-desc">超长代码块与历史长回复自动折叠（保留开头摘要，生成中与最新回复保持展开），支持随时一键展开或收起</span>
+                <span class="settings-pref-desc">自動摺疊過長的回覆與程式碼區塊，只保留開頭摘要，點一下即可顯示完整內容。</span>
               </div>
               <input id="set-long-fold" type="checkbox" class="settings-checkbox" checked />
             </label>
@@ -613,6 +621,134 @@
           </dl>
 
           <div id="settings-slot-custom-plan-form"></div>
+        </div>
+      </div>
+
+      <!-- 分頁 6: 用量與分析 -->
+      <div id="settings-pane-analytics" class="settings-tab-pane" role="tabpanel" aria-labelledby="settings-tab-btn-analytics" hidden>
+        <div class="settings-card-box">
+          <div class="settings-card-hdr">
+            <span class="settings-card-title">用量與分析</span>
+            <div class="settings-card-hdr-actions">
+              <div class="source-switch-bar" id="analytics-range-bar" role="group" aria-label="時間區間">
+                <button type="button" class="switch-pill-btn" data-analytics-range="24h">24H</button>
+                <button type="button" class="switch-pill-btn active" data-analytics-range="7d">7D</button>
+                <button type="button" class="switch-pill-btn" data-analytics-range="30d">30D</button>
+                <button type="button" class="switch-pill-btn" data-analytics-range="90d">90D</button>
+              </div>
+              <button id="btn-analytics-refresh" class="switch-pill-btn active" type="button">重新整理</button>
+            </div>
+          </div>
+
+          <div class="analytics-filter-bar">
+            <select id="analytics-filter-model" class="settings-select" aria-label="篩選模型">
+              <option value="">全部模型</option>
+            </select>
+            <select id="analytics-filter-project" class="settings-select" aria-label="篩選專案">
+              <option value="">全部專案</option>
+            </select>
+            <select id="analytics-filter-effort" class="settings-select" aria-label="篩選推理強度">
+              <option value="">全部推理強度</option>
+              <option value="Low">Low</option>
+              <option value="Medium">Medium</option>
+              <option value="High">High</option>
+              <option value="Extra High">Extra High</option>
+            </select>
+            <select id="analytics-filter-agent" class="settings-select" aria-label="對話範圍">
+              <option value="all">含子 Agent</option>
+              <option value="main">只看主對話</option>
+            </select>
+            <select id="analytics-filter-host" class="settings-select" aria-label="資料來源主機">
+              <option value="all">全部主機</option>
+              <option value="local">本機</option>
+            </select>
+          </div>
+
+          <div class="analytics-issue-bar">
+            <div class="source-switch-bar" id="analytics-issue-chips" role="group" aria-label="請求狀態篩選">
+              <button type="button" class="switch-pill-btn active" data-analytics-issue="all">全部請求</button>
+              <button type="button" class="switch-pill-btn" data-analytics-issue="slow">慢速請求</button>
+              <button type="button" class="switch-pill-btn" data-analytics-issue="error">異常請求</button>
+            </div>
+            <input id="analytics-keyword-input" class="settings-input analytics-search-input" type="search" placeholder="搜尋提示詞、模型或專案關鍵字…" aria-label="搜尋提示詞或模型關鍵字" />
+          </div>
+
+          <div class="analytics-kpi-grid" id="analytics-kpi-grid">
+            <div class="analytics-kpi-card">
+              <span class="analytics-kpi-lbl">總請求數</span>
+              <strong class="analytics-kpi-val" id="an-kpi-calls">--</strong>
+              <span class="analytics-kpi-sub" id="an-kpi-sub-issues">慢速 0 · 異常 0</span>
+            </div>
+            <div class="analytics-kpi-card">
+              <span class="analytics-kpi-lbl">總 Tokens</span>
+              <strong class="analytics-kpi-val" id="an-kpi-tokens">--</strong>
+              <span class="analytics-kpi-sub" id="an-kpi-cache">快取命中 --%</span>
+            </div>
+            <div class="analytics-kpi-card">
+              <span class="analytics-kpi-lbl">首字耗時 (TTFT)</span>
+              <strong class="analytics-kpi-val" id="an-kpi-ttft">--</strong>
+              <span class="analytics-kpi-sub" id="an-kpi-ttft-p95">P95 --</span>
+            </div>
+            <div class="analytics-kpi-card">
+              <span class="analytics-kpi-lbl">串流速度</span>
+              <strong class="analytics-kpi-val" id="an-kpi-tps">--</strong>
+              <span class="analytics-kpi-sub" id="an-kpi-cost" data-cost-metric="true">API 參考金額 --</span>
+            </div>
+          </div>
+
+          <div class="analytics-heat-card">
+            <div class="settings-card-hdr">
+              <span class="settings-card-title" id="analytics-heat-title">分時段熱力圖 (7×24)</span>
+              <div class="source-switch-bar" role="group" aria-label="熱力圖模式">
+                <button type="button" class="switch-pill-btn active" id="an-heat-mode-7x24" data-an-heat-mode="7x24">分時段熱力圖 (7×24)</button>
+                <button type="button" class="switch-pill-btn" id="an-heat-mode-26w" data-an-heat-mode="26w">26 週檢視</button>
+              </div>
+            </div>
+            <div id="analytics-heatmap-7x24" class="analytics-heatmap-7x24"></div>
+            <div id="analytics-heatmap-26w" class="analytics-heatmap-26w" hidden></div>
+          </div>
+
+          <details class="settings-advanced-details" open>
+            <summary>請求明細與異常排查</summary>
+            <div class="analytics-req-table-wrap">
+              <table class="analytics-req-table">
+                <thead>
+                  <tr>
+                    <th>時間</th>
+                    <th>模型 / 強度</th>
+                    <th>專案</th>
+                    <th>首字耗時 (TTFT)</th>
+                    <th>串流速度</th>
+                    <th>Tokens</th>
+                    <th>狀態</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-req-tbody">
+                  <tr><td colspan="7" class="analytics-empty-cell">點選「重新整理」載入本機與遠端用量分析資料</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
+
+          <details class="settings-advanced-details" id="analytics-ssh-details">
+            <summary>遠端 SSH 統計（唯讀同步過往紀錄）</summary>
+            <div class="analytics-ssh-box">
+              <div class="settings-status-note" id="analytics-ssh-status">唯讀模式開啟遠端 SQLite（不寫入、不鎖檔），自動分叉去重並保留近 182 天數據。</div>
+              <div class="analytics-ssh-add-row">
+                <input id="analytics-ssh-host-input" class="settings-input" type="text" placeholder="例如 user@dev-server 或 ~/.ssh/config 主機別名" aria-label="新增 SSH 主機" />
+                <button id="btn-analytics-ssh-add" class="switch-pill-btn active" type="button">新增 SSH 主機</button>
+                <button id="btn-analytics-ssh-sync" class="switch-pill-btn" type="button">唯讀同步過往紀錄</button>
+              </div>
+              <div id="analytics-ssh-host-list" class="analytics-ssh-host-list"></div>
+              <label class="settings-pref-row settings-pref-check">
+                <div class="settings-pref-meta">
+                  <span class="settings-pref-name">背景定期更新用量與分析</span>
+                  <span class="settings-pref-desc">預設關閉以節省本機資源；關閉時僅於開啟此分頁或手動點選重新整理時載入。</span>
+                </div>
+                <input id="set-analytics-bg-poll" type="checkbox" class="settings-checkbox" />
+              </label>
+            </div>
+          </details>
         </div>
       </div>
     </div>

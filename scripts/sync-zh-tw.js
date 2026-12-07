@@ -24,13 +24,21 @@ function convertPatternEntry(entry) {
   return next;
 }
 
+const EXACT_ZH_TW_OVERRIDES = {
+  Revoke: '撤銷',
+};
+
 function convertDictPayload(source) {
   const out = {};
   for (const [key, value] of Object.entries(source)) {
     if (key === 'exact' && value && typeof value === 'object' && !Array.isArray(value)) {
       const exactOut = {};
       for (const [k, v] of Object.entries(value)) {
-        exactOut[k] = typeof v === 'string' ? convertZhCNToZhTW(v) : v;
+        if (Object.prototype.hasOwnProperty.call(EXACT_ZH_TW_OVERRIDES, k)) {
+          exactOut[k] = EXACT_ZH_TW_OVERRIDES[k];
+        } else {
+          exactOut[k] = typeof v === 'string' ? convertZhCNToZhTW(v) : v;
+        }
       }
       out.exact = exactOut;
     } else if (key === 'patterns' && Array.isArray(value)) {

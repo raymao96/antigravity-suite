@@ -20,7 +20,12 @@ const {
   launchCliSession,
   detectAvailableTerminals,
   pickTerminalExecutableDialog,
-  scanUserInstalledFonts
+  scanUserInstalledFonts,
+  validateSshHost,
+  sanitizeSshHostsConfig,
+  removeSshAnalyticsHostFromCache,
+  syncRemoteSshAnalytics,
+  getUsageAnalyticsReport
 } = require('./meter-collector');
 const { searchTranscripts } = require('./meter-search');
 const { getStateDir, isSuiteDisabled, findConflictingLiveSession } = require('./asar-engine');
@@ -63,7 +68,11 @@ const ALLOWED_ROUTES = [
   '/dock-badge-test',
   '/dock-badge-open-ax',
   '/search-transcripts',
-  '/turn-stats'
+  '/turn-stats',
+  '/usage-analytics',
+  '/ssh-analytics-hosts',
+  '/ssh-analytics-sync',
+  '/save-conversation-title'
 ];
 
 function readSuitePackageVersion() {
@@ -1354,6 +1363,69 @@ async function startEmbeddedLiveBridge(options = {}) {
           }
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify(result));
+          return;
+        }
+        if (req.url === '/usage-analytics') {
+          const queryOpts = (request && typeof request === 'object' && !Array.isArray(request)) ? request : {};
+          const result = await getUsageAnalyticsReport(queryOpts, { stateDir: getStateDir() });
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify(result));
+          return;
+        }
+        if (req.url === '/ssh-analytics-hosts') {
+          const settings = getPluginSettings();
+          const currentHosts = sanitizeSshHostsConfig(settings?.uiPreferences?.sshAnalyticsHosts || []);
+          const action = String(request?.action || 'list').trim().toLowerCase();
+          if (action === 'add') {
+            const chk = validateSshHost(request?.host);
+            if (!chk.ok) {
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ ok: false, error: chk.error, hosts: currentHosts }));
+              return;
+            }
+            const nextHosts = sanitizeSshHostsConfig([
+              ...currentHosts.filter((h) => h.host !== chk.host),
+              { host: chk.host, label: String(request?.label || chk.host).trim().slice(0, 40), enabled: true }
+            ]);
+            savePluginSettings({ uiPreferences: { sshAnalyticsHosts: nextHosts } });
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ ok: true, hosts: nextHosts }));
+            return;
+          }
+          if (action === 'remove') {
+            const targetHost = String(request?.host || '').trim();
+            const nextHosts = currentHosts.filter((h) => h.host !== targetHost);
+            savePluginSettings({ uiPreferences: { sshAnalyticsHosts: nextHosts } });
+            const cleanup = removeSshAnalyticsHostFromCache(targetHost);
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ ok: true, hosts: nextHosts, removedCalls: cleanup.removedCalls }));
+            return;
+          }
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: true, hosts: currentHosts }));
+          return;
+        }
+        if (req.url === '/ssh-analytics-sync') {
+          const hostsArg = Array.isArray(request?.hosts) ? request.hosts : undefined;
+          const result = await syncRemoteSshAnalytics(hostsArg);
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify(result));
+          return;
+        }
+        if (req.url === '/save-conversation-title') {
+          const cid = String(request?.conversationId || '').trim();
+          const title = String(request?.title || '').trim().slice(0, 120);
+          if (!/^[a-zA-Z0-9_-]{6,128}$/.test(cid) || !title) {
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ ok: false, error: '無效的對話 ID 或標題' }));
+            return;
+          }
+          const curMap = { ...getCustomConversationTitles() };
+          curMap[cid] = title;
+          safeWriteJsonSync(customTitlesPath, curMap);
+          customTitlesCache = { mtimeMs: -1, data: curMap };
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: true, conversationId: cid, title }));
           return;
         }
         if (req.url === '/turn-stats') {

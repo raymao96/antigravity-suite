@@ -14732,6 +14732,7 @@ function buildMobileAppHtml(locale = 'zh-CN') {
     : {};
   const shortLabels = {
     'tpl-run': '執行一下',
+    'tpl-optimize': '改進一下',
     'tpl-implement': '直接實作',
     'tpl-req': '照需求做',
     'tpl-no-explain': '不用說明',
@@ -14771,7 +14772,7 @@ function buildMobileAppHtml(locale = 'zh-CN') {
     '修复这个报错': '修正這個錯誤',
     '为什么不行': '為什麼無法執行',
     '跑一下': '執行一下',
-    '优化一下': '優化一下',
+    '优化一下': '改進一下',
     '不要解释': '不用說明'
   };
   const shortSuggestionLabels = locale === 'zh-TW' ? {

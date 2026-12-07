@@ -1,8 +1,8 @@
   // =========================================================================
   // 模块 5: 统一设置面板、配置项无损迁移、终端与 CLI 启动、多语言注册表
   // =========================================================================
-  const SETTINGS_TAB_ORDER = ['appearance', 'remote', 'chat', 'network', 'subscription'];
-  const SETTINGS_TAB_ALIASES = { terminal: 'network', system: 'network' };
+  const SETTINGS_TAB_ORDER = ['appearance', 'remote', 'chat', 'network', 'subscription', 'analytics'];
+  const SETTINGS_TAB_ALIASES = { terminal: 'network', system: 'network', usage: 'analytics', 'usage-analytics': 'analytics' };
   let activeSettingsTab = 'appearance';
   let suiteConfigTransplanted = false;
   let suiteDropdownsEnhanced = false;
@@ -23,6 +23,7 @@
     '⚡ 对话与效率': '⚡ Chat & Efficiency',
     '🧰 终端与网络': '🧰 Terminal & Network',
     '📊 套餐与订阅': '📊 Plan & Subscription',
+    '📈 用量与分析': '📈 Usage & Analytics',
     '基准换算币种：': 'Reference Currency:',
     '语言与明暗外观': 'Language & Appearance',
     '上下文与指标精简显示': 'Context & Metric Display',
@@ -563,11 +564,13 @@
     '⚡ 对话与效率': '⚡ 對話與效率',
     '🧰 终端与网络': '🧰 終端機與網路',
     '📊 套餐与订阅': '📊 方案與訂閱',
+    '📈 用量与分析': '📈 用量與分析',
     '语言与明暗外观': '語言與明暗外觀',
     '面板深浅外观': '視窗明暗外觀',
     '跟随客户端': '跟隨用戶端',
     '桌面功能显示开关': '桌面功能顯示開關',
     '对话自动化与安全策略': '對話自動化與安全策略',
+    '输入框智能追问建议 (Tab / →)': '輸入框自動追問建議 (Tab / →)',
     '自定义强调色与顶栏分项配色': '自訂強調色與頂部列分項配色',
     'macOS Dock 未读与状态提醒': 'macOS Dock 未讀與狀態提醒',
     '选项名保留英文': '選項名保留英文',
@@ -783,6 +786,8 @@
     codexTheme: false,
     deadlockHealer: true,
     zoomShortcuts: true,
+    activityViewToggle: true,
+    activityPreviewExpanded: false,
     fonts: { mode: 'global', global: '', ui: '', chat: '', code: '' }
   };
 
@@ -803,6 +808,8 @@
       codexTheme: src.codexTheme !== undefined ? Boolean(src.codexTheme) : Boolean(ref.codexTheme),
       deadlockHealer: src.deadlockHealer !== undefined ? Boolean(src.deadlockHealer) : ref.deadlockHealer !== false,
       zoomShortcuts: src.zoomShortcuts !== undefined ? Boolean(src.zoomShortcuts) : ref.zoomShortcuts !== false,
+      activityViewToggle: src.activityViewToggle !== undefined ? Boolean(src.activityViewToggle) : ref.activityViewToggle !== false,
+      activityPreviewExpanded: src.activityPreviewExpanded !== undefined ? Boolean(src.activityPreviewExpanded) : Boolean(ref.activityPreviewExpanded),
       fonts: {
         mode: rawMode === 'split' ? 'split' : 'global',
         global: typeof srcFonts.global === 'string' ? srcFonts.global : (typeof refFonts.global === 'string' ? refFonts.global : ''),
@@ -1037,12 +1044,15 @@
       label: '重载规则',
       labelEn: 'Reload Rules',
       text: '重新读取 AGENTS',
+      textEn: 'Reload AGENTS',
+      textTw: '重新讀取 AGENTS',
       rec: '★默认',
       recEn: '★Default',
       tag: '恢复约束',
       tagEn: 'Rules',
       role: '一键填入「重新读取 AGENTS」，让 AI 立刻重新加载全局行为规则。',
       roleEn: 'Insert "Reload AGENTS" so the agent immediately re-reads ~/.codex/AGENTS.md.',
+      roleTw: '一鍵填入「重新讀取 AGENTS」，讓 AI 立刻重新載入全域行為規則。',
       scene: '刚改完 AGENTS.md 配置文件，或长对话后觉得 AI 忘了约定规矩时。',
       sceneEn: 'Right after editing AGENTS.md or when guidelines start drifting in long chats.',
       title: '让 AI 重新读取 ~/.codex/AGENTS.md 行为规则',
@@ -1092,16 +1102,16 @@
 
   // 自定义快捷提示词区热门对话口令模板（前 8 项免参即发预设 ⚡直发，后 2 项带上下文预设 填入）
   const POPULAR_QUICK_PROMPT_TEMPLATES = [
-    { id: 'tpl-implement', label: '直接实现', labelEn: 'Implement', text: '直接实现', textEn: 'Implement directly', autoSend: true },
-    { id: 'tpl-zh', label: '用中文回答', labelEn: 'Reply ZH', text: '用中文回答', textEn: 'Reply in Chinese', autoSend: true },
-    { id: 'tpl-continue', label: '继续', labelEn: 'Continue', text: '继续', textEn: 'Continue', autoSend: true },
-    { id: 'tpl-no-explain', label: '不要解释', labelEn: 'No Explain', text: '不要解释', textEn: 'No explanation, just give the result', autoSend: true },
-    { id: 'tpl-fix-err', label: '修复这个报错', labelEn: 'Fix Error', text: '修复这个报错：\n', textEn: 'Fix this error:\n', autoSend: false },
-    { id: 'tpl-req', label: '按这个需求做', labelEn: 'Do Spec', text: '按这个需求做：\n', textEn: 'Implement per this requirement:\n', autoSend: false },
-    { id: 'tpl-run', label: '跑一下', labelEn: 'Run It', text: '跑一下', textEn: 'Run and verify', autoSend: true },
-    { id: 'tpl-optimize', label: '优化一下', labelEn: 'Optimize', text: '优化一下', textEn: 'Optimize this', autoSend: true },
-    { id: 'tpl-why', label: '为什么不行', labelEn: 'Why Failed', text: '为什么不行', textEn: 'Why did this fail?', autoSend: true },
-    { id: 'tpl-revise', label: '再改一版', labelEn: 'Revise', text: '再改一版', textEn: 'Revise another version', autoSend: true }
+    { id: 'tpl-implement', label: '直接实现', labelEn: 'Implement', labelTw: '直接實作', text: '直接实现', textEn: 'Implement directly', textTw: '直接實作', autoSend: true },
+    { id: 'tpl-zh', label: '用中文回答', labelEn: 'Reply ZH', labelTw: '用中文回答', text: '用中文回答', textEn: 'Reply in Chinese', textTw: '用中文回答', autoSend: true },
+    { id: 'tpl-continue', label: '继续', labelEn: 'Continue', labelTw: '繼續', text: '继续', textEn: 'Continue', textTw: '繼續', autoSend: true },
+    { id: 'tpl-no-explain', label: '不要解释', labelEn: 'No Explain', labelTw: '不用說明', text: '不要解释', textEn: 'No explanation, just give the result', textTw: '不用說明', autoSend: true },
+    { id: 'tpl-fix-err', label: '修复这个报错', labelEn: 'Fix Error', labelTw: '修正這個錯誤', text: '修复这个报错：\n', textEn: 'Fix this error:\n', textTw: '修正這個錯誤：\n', autoSend: false },
+    { id: 'tpl-req', label: '按这个需求做', labelEn: 'Do Spec', labelTw: '依這項需求實作', text: '按这个需求做：\n', textEn: 'Implement per this requirement:\n', textTw: '依這項需求實作：\n', autoSend: false },
+    { id: 'tpl-run', label: '跑一下', labelEn: 'Run It', labelTw: '執行一下', text: '跑一下', textEn: 'Run and verify', textTw: '執行一下', autoSend: true },
+    { id: 'tpl-optimize', label: '优化一下', labelEn: 'Optimize', labelTw: '改進一下', text: '优化一下', textEn: 'Optimize this', textTw: '改進一下', autoSend: true },
+    { id: 'tpl-why', label: '为什么不行', labelEn: 'Why Failed', labelTw: '為什麼無法執行', text: '为什么不行', textEn: 'Why did this fail?', textTw: '為什麼無法執行', autoSend: true },
+    { id: 'tpl-revise', label: '再改一版', labelEn: 'Revise', labelTw: '再改一版', text: '再改一版', textEn: 'Revise another version', textTw: '再改一版', autoSend: true }
   ];
 
   function sanitizeQuickPoolState(raw, fallbackState = DEFAULT_QUICK_POOL_STATE) {
@@ -1420,10 +1430,11 @@
       .replace(/"/g, '&quot;');
   }
 
-  function suiteTr(zh, en) {
+  function suiteTr(zh, en, zhTw) {
     const entry = findSupportedLocaleEntry(suiteEnhancerPrefs.locale);
     if (entry.hansCode === 'en') return en;
     if (entry.code === 'zh-TW') {
+      if (typeof zhTw === 'string') return zhTw;
       return Object.prototype.hasOwnProperty.call(SUITE_ZH_TW_UI_DICT, zh)
         ? SUITE_ZH_TW_UI_DICT[zh]
         : convertSuiteToZhTW(zh);
@@ -2246,6 +2257,8 @@
   function syncCodexUiControls() {
     const chkTheme = el('set-codex-theme');
     if (chkTheme) chkTheme.checked = Boolean(suiteCodexUi.codexTheme);
+    const chkActivityToggle = el('set-codex-activity-toggle');
+    if (chkActivityToggle) chkActivityToggle.checked = suiteCodexUi.activityViewToggle !== false;
     const settingsGuard = el('set-suite-settings-guard');
     if (settingsGuard) settingsGuard.checked = suiteCodexUi.deadlockHealer;
     const zoom = el('set-suite-zoom-shortcuts');
@@ -3172,7 +3185,7 @@
         : '';
     }
     if (roleEl) {
-      const roleTxt = suiteTr(item.role || item.title, item.roleEn || item.titleEn || item.role);
+      const roleTxt = suiteTr(item.role || item.title, item.roleEn || item.titleEn || item.role, item.roleTw);
       roleEl.textContent = `${suiteTr('作用：', 'Role: ')}${roleTxt}`;
     }
     if (sceneEl) {
@@ -3471,8 +3484,8 @@
 
   function getPopularTemplateDisplay(tpl) {
     return {
-      label: suiteTr(tpl.label, tpl.labelEn),
-      text: suiteTr(tpl.text, tpl.textEn)
+      label: suiteTr(tpl.label, tpl.labelEn, tpl.labelTw),
+      text: suiteTr(tpl.text, tpl.textEn, tpl.textTw)
     };
   }
 
@@ -3482,8 +3495,8 @@
 
   function findMatchingQuickPromptRow(tpl) {
     if (!tpl) return null;
-    const labelTargets = [tpl.label, tpl.labelEn].map(normalizeQuickPromptMatchText).filter(Boolean);
-    const textTargets = [tpl.text, tpl.textEn].map(normalizeQuickPromptMatchText).filter(Boolean);
+    const labelTargets = [tpl.label, tpl.labelTw, tpl.labelEn].map(normalizeQuickPromptMatchText).filter(Boolean);
+    const textTargets = [tpl.text, tpl.textTw, tpl.textEn].map(normalizeQuickPromptMatchText).filter(Boolean);
     const rows = getQuickPromptEditorRows();
     for (const row of rows) {
       const rl = normalizeQuickPromptMatchText(row.querySelector?.('.qp-label-input')?.value);
@@ -4327,6 +4340,8 @@
       if (typeof syncPlanCustomFormFields === 'function' && isRealShadowDomTree()) {
         syncPlanCustomFormFields(ANTIGRAVITY_TOKEN_DATA.planStatus, { enhance: true });
       }
+    } else if (target === 'analytics') {
+      void loadUsageAnalyticsPane(false);
     }
     positionFloatingPanels();
   }
@@ -5063,6 +5078,7 @@
   });
 
   for (const [id, key] of [
+    ['set-codex-activity-toggle', 'activityViewToggle'],
     ['set-suite-settings-guard', 'deadlockHealer'],
     ['set-suite-zoom-shortcuts', 'zoomShortcuts']
   ]) {
@@ -5070,6 +5086,331 @@
       void setSuiteCodexUi({ [key]: Boolean(event.target.checked) });
     });
   }
+
+  /* ======================== 用量與分析獨立分頁 (Phase 3) ======================== */
+  const usageAnalyticsState = {
+    range: '7d',
+    model: '',
+    project: '',
+    effort: '',
+    agentScope: 'all',
+    issueFilter: 'all',
+    host: 'all',
+    keyword: '',
+    heatMode: '7x24',
+    bgPoll: false,
+    sshHosts: [],
+    lastReport: null,
+    lastSshSync: null
+  };
+
+  function escAnalyticsHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function formatAnalyticsTokens(n) {
+    const num = Number(n) || 0;
+    if (num >= 1e8) return (num / 1e8).toFixed(2) + ' 億';
+    if (num >= 1e6) return (num / 1e6).toFixed(2) + 'M';
+    if (num >= 1e3) return (num / 1e3).toFixed(1) + 'K';
+    return String(Math.round(num));
+  }
+
+  function renderAnalyticsHeatmapBox(report) {
+    const box7 = el('analytics-heatmap-7x24');
+    const box26 = el('analytics-heatmap-26w');
+    const titleEl = el('analytics-heat-title');
+    if (box7) box7.hidden = usageAnalyticsState.heatMode !== '7x24';
+    if (box26) box26.hidden = usageAnalyticsState.heatMode !== '26w';
+    if (titleEl) {
+      titleEl.textContent = usageAnalyticsState.heatMode === '7x24' ? '分時段熱力圖 (7×24)' : '26 週用量熱力圖';
+    }
+    if (!report) return;
+    if (box7 && report?.hourlyMatrix7x24) {
+      const dayLabels = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+      let html = '<div class="an-h7x24-row"><span class="an-h7x24-lbl"></span>';
+      for (let h = 0; h < 24; h++) {
+        html += `<span class="an-h7x24-hdr">${h % 3 === 0 ? String(h).padStart(2, '0') : ''}</span>`;
+      }
+      html += '</div>';
+      for (let r = 0; r < 7; r++) {
+        const row = report.hourlyMatrix7x24[r] || [];
+        html += `<div class="an-h7x24-row"><span class="an-h7x24-lbl">${dayLabels[r]}</span>`;
+        for (let h = 0; h < 24; h++) {
+          const c = row[h] || { level: 0, calls: 0, tokens: 0 };
+          const tip = `${dayLabels[r]} ${String(h).padStart(2, '0')}:00 · ${c.calls} 次請求 · ${formatAnalyticsTokens(c.tokens)} Tokens${c.avgTtftSec != null ? ` · TTFT ${c.avgTtftSec}s` : ''}${c.avgTps != null ? ` · ${c.avgTps} tok/s` : ''}`;
+          html += `<span class="an-h7x24-cell" data-lvl="${c.level || 0}" title="${escAnalyticsHtml(tip)}"></span>`;
+        }
+        html += '</div>';
+      }
+      box7.innerHTML = html;
+    }
+    if (box26) {
+      const dayMap = new Map((report?.weeks26Days || []).map(d => [d.date, d]));
+      const today = new Date();
+      let maxTok = 1;
+      for (const d of dayMap.values()) {
+        if (d.tokens > maxTok) maxTok = d.tokens;
+      }
+      let html = '';
+      for (let w = 25; w >= 0; w--) {
+        html += '<div class="an-h26w-col">';
+        for (let d = 6; d >= 0; d--) {
+          const dt = new Date(today.getTime() - (w * 7 + d) * 86400000);
+          const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+          const rec = dayMap.get(key);
+          const tok = rec ? rec.tokens : 0;
+          const ratio = maxTok > 0 ? tok / maxTok : 0;
+          const lvl = tok <= 0 ? 0 : (ratio >= 0.75 ? 4 : ratio >= 0.5 ? 3 : ratio >= 0.25 ? 2 : 1);
+          html += `<span class="an-h26w-cell" data-date="${key}" data-lvl="${lvl}" title="${key} · ${formatAnalyticsTokens(tok)} Tokens"></span>`;
+        }
+        html += '</div>';
+      }
+      box26.innerHTML = html;
+    }
+  }
+
+  function renderSshAnalyticsHostsList() {
+    const listEl = el('analytics-ssh-host-list');
+    if (!listEl) return;
+    if (!usageAnalyticsState.sshHosts.length) {
+      listEl.innerHTML = '<div class="settings-status-note">尚未新增遠端 SSH 主機</div>';
+      return;
+    }
+    const metaMap = usageAnalyticsState.lastSshSync?.hosts || {};
+    listEl.innerHTML = usageAnalyticsState.sshHosts.map(item => {
+      const h = item.host || item;
+      const m = metaMap[h];
+      const sub = m
+        ? (m.ok ? `已唯讀同步 ${m.fetchedCount || 0} 筆 (${String(m.syncedAt || '').slice(0, 16).replace('T', ' ')})` : `同步失敗：${m.error || '無法連線'}`)
+        : '尚未同步';
+      return `<div class="analytics-ssh-host-item">
+        <div style="min-width:0;flex:1">
+          <strong>${escAnalyticsHtml(item.label || h)}</strong>
+          <div style="font-size:10.5px;color:var(--ag-text-muted)">${escAnalyticsHtml(sub)}</div>
+        </div>
+        <button type="button" class="switch-pill-btn" data-ssh-remove="${escAnalyticsHtml(h)}">移除</button>
+      </div>`;
+    }).join('');
+  }
+
+  function renderUsageAnalyticsPane(report) {
+    if (!report) return;
+    usageAnalyticsState.lastReport = report;
+    const sum = report.summary || {};
+
+    const syncSelectOptions = (selectId, values, defaultLabel, curVal) => {
+      const sel = el(selectId);
+      if (!sel) return;
+      const opts = [`<option value="">${escAnalyticsHtml(defaultLabel)}</option>`];
+      for (const v of values || []) {
+        opts.push(`<option value="${escAnalyticsHtml(v)}"${String(v).toLowerCase() === String(curVal || '').toLowerCase() ? ' selected' : ''}>${escAnalyticsHtml(v)}</option>`);
+      }
+      sel.innerHTML = opts.join('');
+    };
+    syncSelectOptions('analytics-filter-model', report.facets?.models, '全部模型', usageAnalyticsState.model);
+    syncSelectOptions('analytics-filter-project', report.facets?.projects, '全部專案', usageAnalyticsState.project);
+    const hostSel = el('analytics-filter-host');
+    if (hostSel) {
+      const hostList = report.facets?.hosts || ['local'];
+      hostSel.innerHTML = ['<option value="all">全部主機</option>']
+        .concat(hostList.map(h => `<option value="${escAnalyticsHtml(h)}"${h === usageAnalyticsState.host ? ' selected' : ''}>${h === 'local' ? '本機' : escAnalyticsHtml(h)}</option>`))
+        .join('');
+    }
+
+    if (el('an-kpi-calls')) el('an-kpi-calls').textContent = String(sum.totalCalls ?? 0);
+    if (el('an-kpi-sub-issues')) el('an-kpi-sub-issues').textContent = `慢速 ${sum.slowCount || 0} · 異常 ${sum.errorCount || 0}`;
+    if (el('an-kpi-tokens')) el('an-kpi-tokens').textContent = formatAnalyticsTokens(sum.totalTokens || 0);
+    if (el('an-kpi-cache')) el('an-kpi-cache').textContent = `快取命中 ${sum.cacheHitRate ?? 0}%`;
+    if (el('an-kpi-ttft')) el('an-kpi-ttft').textContent = sum.medianTtftSec != null ? `${sum.medianTtftSec}s` : '--';
+    if (el('an-kpi-ttft-p95')) el('an-kpi-ttft-p95').textContent = `P95 ${sum.p95TtftSec != null ? `${sum.p95TtftSec}s` : '--'}`;
+    if (el('an-kpi-tps')) el('an-kpi-tps').textContent = sum.medianTps != null ? `${sum.medianTps} tok/s` : '--';
+    const costEl = el('an-kpi-cost');
+    if (costEl) {
+      const showCost = typeof shouldShowApiRefCost === 'function' ? shouldShowApiRefCost() : true;
+      costEl.style.display = showCost ? '' : 'none';
+      if (showCost) costEl.textContent = `API 參考金額 ≈ $${Number(sum.apiCostUSD || 0).toFixed(2)}`;
+    }
+
+    renderAnalyticsHeatmapBox(report);
+    renderSshAnalyticsHostsList();
+
+    const tbody = el('analytics-req-tbody');
+    if (tbody) {
+      const reqs = Array.isArray(report.requests) ? report.requests.slice(0, 80) : [];
+      if (!reqs.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="analytics-empty-cell">此篩選條件下尚無請求明細</td></tr>';
+      } else {
+        tbody.innerHTML = reqs.map(r => {
+          const dtStr = r.timestamp ? new Date(r.timestamp).toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : (r.date || '--');
+          const tags = [];
+          if (r.isError) tags.push('<span class="an-tag err">異常</span>');
+          if (r.isSlow) tags.push('<span class="an-tag slow">慢速</span>');
+          if (r.isSubagent) tags.push('<span class="an-tag">子 Agent</span>');
+          if (r.sourceHost && r.sourceHost !== 'local') tags.push(`<span class="an-tag">${escAnalyticsHtml(r.sourceHost)}</span>`);
+          if (!tags.length) tags.push('<span class="an-tag">正常</span>');
+          const projLabel = r.project || '未配對專案';
+          const modelTitle = [r.model, r.effort ? `(${r.effort})` : '', r.promptPreview || ''].filter(Boolean).join(' · ');
+          return `<tr>
+            <td title="${escAnalyticsHtml(dtStr)}">${escAnalyticsHtml(dtStr)}</td>
+            <td title="${escAnalyticsHtml(modelTitle)}">${escAnalyticsHtml(r.model)}${r.effort ? ` <span class="an-tag">${escAnalyticsHtml(r.effort)}</span>` : ''}</td>
+            <td title="${escAnalyticsHtml(projLabel)}">${escAnalyticsHtml(projLabel)}</td>
+            <td>${r.ttftSec != null ? `${r.ttftSec}s` : '--'}</td>
+            <td>${r.tps != null ? `${r.tps} tok/s` : '--'}</td>
+            <td>${formatAnalyticsTokens(r.totalTokens || 0)}</td>
+            <td>${tags.join(' ')}</td>
+          </tr>`;
+        }).join('');
+      }
+    }
+  }
+
+  async function loadUsageAnalyticsPane(force = false) {
+    const queryPayload = {
+      range: usageAnalyticsState.range,
+      model: usageAnalyticsState.model,
+      project: usageAnalyticsState.project,
+      effort: usageAnalyticsState.effort,
+      agentScope: usageAnalyticsState.agentScope,
+      issueFilter: usageAnalyticsState.issueFilter,
+      host: usageAnalyticsState.host,
+      keyword: usageAnalyticsState.keyword,
+      force: Boolean(force)
+    };
+    try {
+      const hostRes = await invokeHostBridge('/ssh-analytics-hosts', { action: 'list' });
+      if (hostRes?.ok && Array.isArray(hostRes.hosts)) {
+        usageAnalyticsState.sshHosts = hostRes.hosts;
+      }
+    } catch {}
+    try {
+      const res = await invokeHostBridge('/usage-analytics', queryPayload);
+      if (res?.ok && res.report) {
+        usageAnalyticsState.lastSshSync = res.sshSync || null;
+        renderUsageAnalyticsPane(res.report);
+        return;
+      }
+    } catch {}
+    // 離線/無 bridge 回退：直接用 core 純函式計算本機快取資料
+    const coreApi = (typeof window !== 'undefined' && window.__AGContextMeterCore) || (typeof globalThis !== 'undefined' && globalThis.__AGContextMeterCore) || null;
+    if (coreApi && typeof coreApi.computeUsageAnalytics === 'function') {
+      const localCalls = Array.isArray(ANTIGRAVITY_TOKEN_DATA.analyticsCalls) ? ANTIGRAVITY_TOKEN_DATA.analyticsCalls : [];
+      renderUsageAnalyticsPane(coreApi.computeUsageAnalytics(localCalls, queryPayload));
+    }
+  }
+
+  el('analytics-range-bar')?.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('[data-analytics-range]');
+    if (!btn) return;
+    usageAnalyticsState.range = btn.getAttribute('data-analytics-range') || '7d';
+    el('analytics-range-bar')?.querySelectorAll?.('[data-analytics-range]')?.forEach(b => setPillActive(b, b === btn));
+    void loadUsageAnalyticsPane(false);
+  });
+
+  el('analytics-issue-chips')?.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('[data-analytics-issue]');
+    if (!btn) return;
+    usageAnalyticsState.issueFilter = btn.getAttribute('data-analytics-issue') || 'all';
+    el('analytics-issue-chips')?.querySelectorAll?.('[data-analytics-issue]')?.forEach(b => setPillActive(b, b === btn));
+    void loadUsageAnalyticsPane(false);
+  });
+
+  for (const [id, field] of [
+    ['analytics-filter-model', 'model'],
+    ['analytics-filter-project', 'project'],
+    ['analytics-filter-effort', 'effort'],
+    ['analytics-filter-agent', 'agentScope'],
+    ['analytics-filter-host', 'host']
+  ]) {
+    el(id)?.addEventListener('change', (e) => {
+      usageAnalyticsState[field] = String(e?.target?.value ?? '').trim();
+      void loadUsageAnalyticsPane(false);
+    });
+  }
+
+  el('analytics-keyword-input')?.addEventListener('input', (e) => {
+    usageAnalyticsState.keyword = String(e?.target?.value ?? '').trim();
+    void loadUsageAnalyticsPane(false);
+  });
+
+  el('btn-analytics-refresh')?.addEventListener('click', () => {
+    void loadUsageAnalyticsPane(true);
+  });
+
+  for (const mode of ['7x24', '26w']) {
+    el(`an-heat-mode-${mode}`)?.addEventListener('click', () => {
+      usageAnalyticsState.heatMode = mode;
+      setPillActive(el('an-heat-mode-7x24'), mode === '7x24');
+      setPillActive(el('an-heat-mode-26w'), mode === '26w');
+      renderAnalyticsHeatmapBox(usageAnalyticsState.lastReport || null);
+    });
+  }
+
+  el('btn-analytics-ssh-add')?.addEventListener('click', async () => {
+    const inp = el('analytics-ssh-host-input');
+    const statusEl = el('analytics-ssh-status');
+    const hostVal = String(inp?.value || '').trim();
+    if (!hostVal) return;
+    try {
+      const res = await invokeHostBridge('/ssh-analytics-hosts', { action: 'add', host: hostVal });
+      if (res?.ok) {
+        usageAnalyticsState.sshHosts = Array.isArray(res.hosts) ? res.hosts : usageAnalyticsState.sshHosts;
+        if (inp) inp.value = '';
+        if (statusEl) statusEl.textContent = `已新增 SSH 主機：${hostVal}（唯讀模式）`;
+        renderSshAnalyticsHostsList();
+      } else if (statusEl) {
+        statusEl.textContent = res?.error || '無法新增 SSH 主機';
+      }
+    } catch {}
+  });
+
+  el('analytics-ssh-host-list')?.addEventListener('click', async (e) => {
+    const btn = e.target?.closest?.('[data-ssh-remove]');
+    if (!btn) return;
+    const hostVal = btn.getAttribute('data-ssh-remove');
+    try {
+      const res = await invokeHostBridge('/ssh-analytics-hosts', { action: 'remove', host: hostVal });
+      if (res?.ok) {
+        usageAnalyticsState.sshHosts = Array.isArray(res.hosts) ? res.hosts : [];
+        renderSshAnalyticsHostsList();
+      }
+    } catch {}
+  });
+
+  el('btn-analytics-ssh-sync')?.addEventListener('click', async () => {
+    const statusEl = el('analytics-ssh-status');
+    if (statusEl) statusEl.textContent = '正在透過唯讀 SSH 同步過往紀錄（零寫入、不鎖檔）…';
+    try {
+      const res = await invokeHostBridge('/ssh-analytics-sync', {});
+      if (res?.ok) {
+        usageAnalyticsState.lastSshSync = { hosts: res.hosts, totalRemoteCalls: res.totalRemoteCalls, updatedAt: res.updatedAt };
+        if (statusEl) statusEl.textContent = `唯讀同步完成，共保留 ${res.totalRemoteCalls || 0} 筆遠端過往紀錄（近 182 天去重）。`;
+        await loadUsageAnalyticsPane(true);
+      } else if (statusEl) {
+        statusEl.textContent = res?.error || '遠端 SSH 唯讀同步失敗';
+      }
+    } catch {}
+  });
+
+  el('set-analytics-bg-poll')?.addEventListener('change', (e) => {
+    usageAnalyticsState.bgPoll = Boolean(e?.target?.checked);
+    void saveSuiteUiPrefs({ usageAnalyticsBgPoll: usageAnalyticsState.bgPoll });
+  });
+
+  try {
+    if (typeof window !== 'undefined') {
+      window.__ag_open_usage_analytics = (tab) => openSuiteSettings(tab || 'analytics');
+      window.addEventListener?.('ag-suite-open-settings-tab', (ev) => {
+        if (typeof state !== 'undefined' && state?.disposed) return;
+        const tab = ev?.detail?.tab || 'analytics';
+        openSuiteSettings(tab);
+      });
+    }
+  } catch {}
   for (const slot of ['mode', ...SUITE_FONT_SLOTS]) {
     el(`set-suite-font-${slot}`)?.addEventListener('change', (event) => {
       void setSuiteCodexUi({ fonts: { [slot]: event.target.value } });

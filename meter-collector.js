@@ -87,10 +87,802 @@ const {
   calculateRequestApiCost,
   filterReleases,
   findReleaseAsset,
-  compareVersions
+  compareVersions,
+  ANALYTICS_RETENTION_DAYS,
+  mergeAndDedupeRemoteAnalyticsCalls,
+  computeUsageAnalytics
 } = require('./meter-core');
 
 let cachedPython = undefined;
+const VALID_SSH_HOST_RE = /^[a-zA-Z0-9_@][a-zA-Z0-9._:@-]{0,127}$/;
+
+function validateSshHost(rawHost) {
+  const host = String(rawHost || '').trim();
+  if (!host) return { ok: false, error: 'SSH 主機位址不可為空' };
+  if (host.startsWith('-')) return { ok: false, error: 'SSH 主機名稱不可為連字號開頭' };
+  if (!VALID_SSH_HOST_RE.test(host)) return { ok: false, error: 'SSH 主機格式無效（僅允許英數、@、.、_、: 與 -）' };
+  return { ok: true, host };
+}
+
+function sanitizeSshHostsConfig(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of rawList) {
+    const rawHost = typeof item === 'string' ? item : item?.host;
+    const chk = validateSshHost(rawHost);
+    if (!chk.ok || seen.has(chk.host)) continue;
+    seen.add(chk.host);
+    const label = typeof item === 'object' && item?.label ? String(item.label).trim().slice(0, 40) : '';
+    out.push({ host: chk.host, label: label || chk.host, enabled: typeof item === 'object' ? item.enabled !== false : true });
+    if (out.length >= 16) break;
+  }
+  return out;
+}
+
+function buildReadOnlySshAnalyticsScript(retentionDays = ANALYTICS_RETENTION_DAYS) {
+  const days = Math.max(1, Math.min(365, Math.floor(Number(retentionDays) || ANALYTICS_RETENTION_DAYS)));
+  return [
+    'import glob, json, os, sqlite3, time, urllib.parse',
+    `cutoff = time.time() - ${days} * 86400`,
+    'base = os.path.expanduser("~/.gemini/antigravity/conversations")',
+    'rows = []',
+    'for db_path in sorted(glob.glob(os.path.join(base, "*.db"))):',
+    '    try:',
+    '        st = os.stat(db_path)',
+    '        if st.st_mtime < cutoff:',
+    '            continue',
+    '        cid = os.path.splitext(os.path.basename(db_path))[0]',
+    '        uri = "file:" + urllib.parse.quote(db_path, safe="/") + "?mode=ro&immutable=1"',
+    '        conn = sqlite3.connect(uri, uri=True, timeout=1.5)',
+    '        try:',
+    '            conn.execute("PRAGMA query_only = ON")',
+    '            cur = conn.cursor()',
+    '            tables = {r[0] for r in cur.execute("SELECT name FROM sqlite_master WHERE type=\'table\'")}',
+    '            if "generations" in tables:',
+    '                cols = [r[1] for r in cur.execute("PRAGMA table_info(generations)")]',
+    '                want = [c for c in ("id","call_id","model","input_tokens","output_tokens","cache_read_tokens","ttft_ms","streaming_ms","duration_ms","status","created_at","project","effort","is_subagent") if c in cols]',
+    '                if want:',
+    '                    order_clause = " ORDER BY created_at DESC" if "created_at" in want else ""',
+    '                    for rec in cur.execute("SELECT " + ",".join(want) + " FROM generations" + order_clause + " LIMIT 400"):',
+    '                        d = dict(zip(want, rec))',
+    '                        rows.append({',
+    '                            "callId": str(d.get("call_id") or d.get("id") or ""),',
+    '                            "conversationId": cid,',
+    '                            "model": str(d.get("model") or "Unknown"),',
+    '                            "inputTokens": int(d.get("input_tokens") or 0),',
+    '                            "outputTokens": int(d.get("output_tokens") or 0),',
+    '                            "cacheReadTokens": int(d.get("cache_read_tokens") or 0),',
+    '                            "ttftSec": (float(d["ttft_ms"]) / 1000.0) if d.get("ttft_ms") is not None else None,',
+    '                            "streamingSec": (float(d["streaming_ms"]) / 1000.0) if d.get("streaming_ms") is not None else None,',
+    '                            "durationSec": (float(d["duration_ms"]) / 1000.0) if d.get("duration_ms") is not None else None,',
+    '                            "status": str(d.get("status") or "ok"),',
+    '                            "created_at": d.get("created_at") or int(st.st_mtime * 1000),',
+    '                            "project": str(d.get("project") or ""),',
+    '                            "effort": str(d.get("effort") or ""),',
+    '                            "isSubagent": bool(d.get("is_subagent") or False),',
+    '                        })',
+    '        finally:',
+    '            conn.close()',
+    '    except Exception:',
+    '        continue',
+    'print(json.dumps({"ok": True, "calls": rows}, ensure_ascii=False))'
+  ].join('\n');
+}
+
+function getSshAnalyticsCachePath(agDir) {
+  const dir = agDir || process.env.AG_DIR || path.join(os.homedir(), '.gemini', 'antigravity');
+  return path.join(dir, 'ssh-analytics-cache.json');
+}
+
+function loadSshAnalyticsCache(options = {}) {
+  const cachePath = getSshAnalyticsCachePath(options.agDir);
+  const res = safeReadJsonSync(cachePath, { version: 1, hosts: {}, calls: [], updatedAt: '' });
+  const data = res && res.ok && res.data && typeof res.data === 'object' ? res.data : { version: 1, hosts: {}, calls: [], updatedAt: '' };
+  return {
+    version: 1,
+    hosts: data.hosts && typeof data.hosts === 'object' ? data.hosts : {},
+    calls: Array.isArray(data.calls) ? data.calls : [],
+    updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : ''
+  };
+}
+
+function saveSshAnalyticsCache(payload, options = {}) {
+  const cachePath = getSshAnalyticsCachePath(options.agDir);
+  const nowMs = Number.isFinite(Number(options.nowMs)) ? Number(options.nowMs) : Date.now();
+  const deduped = mergeAndDedupeRemoteAnalyticsCalls([], Array.isArray(payload?.calls) ? payload.calls : [], {
+    nowMs,
+    retentionDays: ANALYTICS_RETENTION_DAYS
+  });
+  const toWrite = {
+    version: 1,
+    updatedAt: new Date(nowMs).toISOString(),
+    hosts: payload?.hosts && typeof payload.hosts === 'object' ? payload.hosts : {},
+    calls: deduped
+  };
+  safeWriteJsonSync(cachePath, toWrite);
+  return toWrite;
+}
+
+function removeSshAnalyticsHostFromCache(targetHost, options = {}) {
+  const host = String(targetHost || '').trim();
+  const cache = loadSshAnalyticsCache(options);
+  if (!host) return { removedHost: false, removedCalls: 0, cache };
+  const nextHosts = { ...(cache.hosts || {}) };
+  const hadHost = Object.prototype.hasOwnProperty.call(nextHosts, host);
+  if (hadHost) delete nextHosts[host];
+  const prevCalls = Array.isArray(cache.calls) ? cache.calls : [];
+  const nextCalls = prevCalls.filter((c) => String(c?.sourceHost || '').trim() !== host);
+  const removedCalls = prevCalls.length - nextCalls.length;
+  if (!hadHost && removedCalls === 0) {
+    return { removedHost: false, removedCalls: 0, cache };
+  }
+  const saved = saveSshAnalyticsCache({ hosts: nextHosts, calls: nextCalls }, options);
+  return { removedHost: hadHost, removedCalls, cache: saved };
+}
+
+function execSshAsync(host, pyScript, opts = {}) {
+  const timeoutMs = Math.max(200, Number(opts.timeoutMs) || 20000);
+  const maxBufferBytes = Math.max(1024, Number(opts.maxBufferBytes) || 8 * 1024 * 1024);
+  const spawnFn = typeof opts.spawnFn === 'function' ? opts.spawnFn : spawn;
+  return new Promise((resolve) => {
+    let settled = false;
+    let timedOut = false;
+    let overflowed = false;
+    let stdoutBytes = 0;
+    let stderrBytes = 0;
+    const stdoutChunks = [];
+    const stderrChunks = [];
+    const stderrCap = 64 * 1024;
+    let child = null;
+    let timer = null;
+    let killTimer = null;
+
+    const finish = (res) => {
+      if (settled) return;
+      settled = true;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      if (killTimer) {
+        clearTimeout(killTimer);
+        killTimer = null;
+      }
+      resolve(res);
+    };
+
+    try {
+      child = spawnFn(
+        'ssh',
+        ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'StrictHostKeyChecking=accept-new', '--', host, 'python3', '-'],
+        { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }
+      );
+    } catch (err) {
+      finish({ status: null, stdout: '', stderr: '', error: err });
+      return;
+    }
+
+    timer = setTimeout(() => {
+      timedOut = true;
+      try { child.kill('SIGTERM'); } catch {}
+      killTimer = setTimeout(() => {
+        try { child.kill('SIGKILL'); } catch {}
+      }, 1000);
+      if (typeof killTimer.unref === 'function') killTimer.unref();
+    }, timeoutMs);
+    if (typeof timer.unref === 'function') timer.unref();
+
+    if (child.stdout) {
+      child.stdout.on('data', (chunk) => {
+        if (settled || overflowed) return;
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+        stdoutBytes += buf.length;
+        if (stdoutBytes > maxBufferBytes) {
+          overflowed = true;
+          try { child.kill('SIGTERM'); } catch {}
+          finish({
+            status: null,
+            stdout: '',
+            stderr: `SSH output exceeded maxBuffer (${maxBufferBytes} bytes)`,
+            error: new Error(`SSH output exceeded maxBuffer (${maxBufferBytes} bytes)`)
+          });
+          return;
+        }
+        stdoutChunks.push(buf);
+      });
+    }
+
+    if (child.stderr) {
+      child.stderr.on('data', (chunk) => {
+        if (settled || stderrBytes >= stderrCap) return;
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+        const remain = stderrCap - stderrBytes;
+        stderrChunks.push(buf.length > remain ? buf.subarray(0, remain) : buf);
+        stderrBytes += Math.min(buf.length, remain);
+      });
+    }
+
+    child.on('error', (err) => {
+      finish({
+        status: null,
+        stdout: Buffer.concat(stdoutChunks).toString('utf8'),
+        stderr: Buffer.concat(stderrChunks).toString('utf8'),
+        error: err
+      });
+    });
+
+    child.on('close', (code, signal) => {
+      const stdout = Buffer.concat(stdoutChunks).toString('utf8');
+      const stderr = Buffer.concat(stderrChunks).toString('utf8');
+      if (timedOut) {
+        finish({
+          status: code,
+          stdout,
+          stderr: stderr || `SSH command timed out after ${timeoutMs}ms`,
+          error: new Error(`SSH command timed out after ${timeoutMs}ms`)
+        });
+        return;
+      }
+      finish({
+        status: code,
+        signal,
+        stdout,
+        stderr,
+        error: null
+      });
+    });
+
+    try {
+      if (child.stdin) {
+        child.stdin.on('error', () => {});
+        child.stdin.end(pyScript, 'utf8');
+      }
+    } catch {}
+  });
+}
+
+async function syncRemoteSshAnalytics(hostsInput, options = {}) {
+  const nowMs = Number.isFinite(Number(options.nowMs)) ? Number(options.nowMs) : Date.now();
+  const list = Array.isArray(hostsInput)
+    ? sanitizeSshHostsConfig(hostsInput)
+    : sanitizeSshHostsConfig(typeof hostsInput === 'string' ? [hostsInput] : (getPluginSettings(options)?.uiPreferences?.sshAnalyticsHosts || []));
+  const cache = loadSshAnalyticsCache(options);
+  const script = buildReadOnlySshAnalyticsScript(ANALYTICS_RETENTION_DAYS);
+  const results = [];
+  const nextCalls = [...cache.calls];
+  const nextHostsMeta = { ...cache.hosts };
+  const runner = typeof options.execSsh === 'function'
+    ? options.execSsh
+    : (host, pyScript) => execSshAsync(host, pyScript, {
+        timeoutMs: options.timeoutMs,
+        maxBufferBytes: options.maxBufferBytes,
+        spawnFn: options.spawnFn
+      });
+
+  for (const entry of list) {
+    if (entry.enabled === false) continue;
+    const host = entry.host;
+    try {
+      const r = await runner(host, script);
+      if (r && r.status === 0 && typeof r.stdout === 'string') {
+        const parsed = JSON.parse(r.stdout.trim() || '{}');
+        const rawCalls = Array.isArray(parsed?.calls) ? parsed.calls : [];
+        const tagged = rawCalls.map((c) => ({ ...c, sourceHost: host }));
+        nextCalls.push(...tagged);
+        nextHostsMeta[host] = {
+          host,
+          label: entry.label || host,
+          ok: true,
+          syncedAt: new Date(nowMs).toISOString(),
+          fetchedCount: tagged.length,
+          readOnlyMode: true,
+          error: null
+        };
+        results.push(nextHostsMeta[host]);
+      } else {
+        const errMsg = String(r?.stderr || r?.error?.message || `SSH exit ${r?.status ?? 'unknown'}`).trim().slice(0, 200);
+        nextHostsMeta[host] = {
+          host,
+          label: entry.label || host,
+          ok: false,
+          syncedAt: new Date(nowMs).toISOString(),
+          fetchedCount: 0,
+          readOnlyMode: true,
+          error: errMsg
+        };
+        results.push(nextHostsMeta[host]);
+      }
+    } catch (e) {
+      nextHostsMeta[host] = {
+        host,
+        label: entry.label || host,
+        ok: false,
+        syncedAt: new Date(nowMs).toISOString(),
+        fetchedCount: 0,
+        readOnlyMode: true,
+        error: String(e?.message || e || 'SSH 同步失敗').slice(0, 200)
+      };
+      results.push(nextHostsMeta[host]);
+    }
+  }
+
+  const saved = saveSshAnalyticsCache({ hosts: nextHostsMeta, calls: nextCalls }, { ...options, nowMs });
+  return {
+    ok: true,
+    results,
+    totalRemoteCalls: saved.calls.length,
+    hosts: saved.hosts,
+    updatedAt: saved.updatedAt
+  };
+}
+
+const UNPAIRED_PROJECT_LABEL_RE = /^(?:未配對專案|未配对项目|未归属项目|unpaired project|outside[- ]of[- ]project|standalone|ungrouped|default|pinned)$/i;
+const GENERIC_PROJECT_LABEL_RE = /^(?:cli project|workspace|project)$/i;
+const sqliteProjectMapCache = new Map();
+const transcriptProjectHeadCache = new Map();
+
+function cleanAnalyticsProjectName(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  if (/%[0-9a-f]{2}/i.test(s)) {
+    try { s = decodeURIComponent(s); } catch {}
+  }
+  s = s.replace(/\s+/g, ' ').trim();
+  if (!s || UNPAIRED_PROJECT_LABEL_RE.test(s)) return '';
+  return s;
+}
+
+function isGenericProjectName(name) {
+  const s = cleanAnalyticsProjectName(name);
+  return !s || GENERIC_PROJECT_LABEL_RE.test(s);
+}
+
+function extractProjectNameFromPathOrUri(rawInput, opts = {}) {
+  let s = String(rawInput || '').trim();
+  if (!s) return '';
+  // 支援 JSON 陣列格式的 workspace_uris，例如 '["file:///workspace/MyRepo"]'
+  if (s.startsWith('[') && s.endsWith(']')) {
+    try {
+      const arr = JSON.parse(s);
+      if (Array.isArray(arr)) {
+        for (const item of arr) {
+          const picked = extractProjectNameFromPathOrUri(item, opts);
+          if (picked) return picked;
+        }
+        return '';
+      }
+    } catch {}
+  }
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(s)) {
+    try {
+      const u = new URL(s);
+      s = decodeURIComponent(u.pathname || '');
+      // Windows file:///C:/... 去除前導斜線
+      if (/^\/[A-Za-z]:\//.test(s)) s = s.slice(1);
+    } catch {}
+  } else if (/%[0-9a-f]{2}/i.test(s)) {
+    try { s = decodeURIComponent(s); } catch {}
+  }
+  s = s.replace(/^["'`]+|["'`]+$/g, '').replace(/[\\/]+$/, '').trim();
+  if (!s) return '';
+  // 若為檔案路徑且明確帶副檔名，改取其所在目錄
+  if (opts.allowFilePath) {
+    const baseCheck = path.basename(s);
+    if (/\.[a-z0-9]{1,8}$/i.test(baseCheck) && !/\.commonboard$/i.test(baseCheck)) {
+      s = path.dirname(s);
+    }
+  }
+  const norm = s.replace(/\\/g, '/').replace(/\/+$/, '');
+  const homeNorm = os.homedir().replace(/\\/g, '/').replace(/\/+$/, '');
+  if (!norm || norm === '/' || norm === '.' || norm === homeNorm || /^[A-Za-z]:$/i.test(norm)) {
+    return '';
+  }
+  const parts = norm.split('/').filter(Boolean);
+  if (!parts.length) return '';
+  // 排除純系統或家目錄根層（如主目錄本身）
+  if (parts.length <= 2 && /^(?:users|home)$/i.test(parts[0])) return '';
+  const base = parts[parts.length - 1];
+  if (!base || /^\.gemini$/i.test(base) || UNPAIRED_PROJECT_LABEL_RE.test(base)) return '';
+  return base;
+}
+
+function extractProjectFromTranscriptHead(filePath) {
+  if (!filePath) return '';
+  try {
+    if (!fs.existsSync(filePath)) return '';
+    const st = fs.statSync(filePath);
+    const cacheKey = `${filePath}|${st.mtimeMs}|${st.size}`;
+    if (transcriptProjectHeadCache.has(cacheKey)) {
+      return transcriptProjectHeadCache.get(cacheKey);
+    }
+    const readLen = Math.min(st.size, 24576);
+    if (readLen <= 0) return '';
+    const fd = fs.openSync(filePath, 'r');
+    let head = '';
+    try {
+      const buf = Buffer.allocUnsafe(readLen);
+      const n = fs.readSync(fd, buf, 0, readLen, 0);
+      head = buf.subarray(0, n).toString('utf8');
+    } finally {
+      try { fs.closeSync(fd); } catch {}
+    }
+
+    let found = '';
+    const patterns = [
+      /Active Workspaces:\s*(?:\\n|\r?\n)\s*-\s*([^\r\n\\"]+)/i,
+      /Command Working Directory:\s*([^\r\n\\"]+)/i,
+      /"(?:workspaceUri|workspace_uri|workingDirectory|cwd|DirectoryPath)"\s*:\s*"([^"\\]+(?:\\.[^"\\]*)*)"/i
+    ];
+    for (const re of patterns) {
+      const m = head.match(re);
+      if (m && m[1]) {
+        const rawVal = m[1].replace(/\\\\/g, '\\').trim();
+        const candidate = extractProjectNameFromPathOrUri(rawVal);
+        if (candidate) {
+          found = candidate;
+          break;
+        }
+      }
+    }
+    if (transcriptProjectHeadCache.size >= 500) {
+      const firstKey = transcriptProjectHeadCache.keys().next().value;
+      if (firstKey !== undefined) transcriptProjectHeadCache.delete(firstKey);
+    }
+    transcriptProjectHeadCache.set(cacheKey, found);
+    return found;
+  } catch {
+    return '';
+  }
+}
+
+function loadConversationProjectMapFromSqlite(dbPath) {
+  const result = new Map();
+  if (!dbPath || !fs.existsSync(dbPath)) return result;
+  let cacheKey = '';
+  try {
+    const st = fs.statSync(dbPath);
+    if (!st.isFile() || st.size <= 0) return result;
+    cacheKey = `${dbPath}|${st.mtimeMs}|${st.size}`;
+    const cached = sqliteProjectMapCache.get(cacheKey);
+    if (cached) return new Map(cached);
+  } catch {
+    return result;
+  }
+
+  let rows = null;
+  let ftsRows = null;
+  const py = resolvePython();
+  if (py) {
+    try {
+      const pyScript = [
+        'import sqlite3, json, sys, urllib.parse',
+        'db_path = sys.argv[1]',
+        'uri = "file:" + urllib.parse.quote(db_path, safe="/:") + "?mode=ro&immutable=1"',
+        'conn = sqlite3.connect(uri, uri=True, timeout=2.0)',
+        'cur = conn.cursor()',
+        'cur.execute("PRAGMA query_only = ON")',
+        'tables = {r[0] for r in cur.execute("SELECT name FROM sqlite_master WHERE type=\'table\'")}',
+        'out = {"summaries": [], "fts": []}',
+        'if "conversation_summaries" in tables:',
+        '    cols = {r[1] for r in cur.execute("PRAGMA table_info(conversation_summaries)")}',
+        '    cid_col = "conversation_id" if "conversation_id" in cols else None',
+        '    ws_col = "workspace_uris" if "workspace_uris" in cols else None',
+        '    pid_col = "parent_conversation_id" if "parent_conversation_id" in cols else None',
+        '    if cid_col:',
+        '        q = f"SELECT {cid_col}, {ws_col or \"\'\'\"}, {pid_col or \"\'\'\"} FROM conversation_summaries"',
+        '        for r in cur.execute(q):',
+        '            out["summaries"].append([str(r[0] or ""), str(r[1] or ""), str(r[2] or "")])',
+        'if "conversations_fts" in tables:',
+        '    cols = {r[1] for r in cur.execute("PRAGMA table_info(conversations_fts)")}',
+        '    if "conversation_id" in cols and ("project" in cols or "workspace" in cols):',
+        '        p_col = "project" if "project" in cols else "\'\'"',
+        '        w_col = "workspace" if "workspace" in cols else "\'\'"',
+        '        for r in cur.execute(f"SELECT DISTINCT conversation_id, {p_col}, {w_col} FROM conversations_fts WHERE ({p_col} != \'\' OR {w_col} != \'\')"):',
+        '            out["fts"].append([str(r[0] or ""), str(r[1] or ""), str(r[2] or "")])',
+        'conn.close()',
+        'print(json.dumps(out, ensure_ascii=False))'
+      ].join('\n');
+      const r = spawnSync(py, ['-c', pyScript, dbPath], {
+        encoding: 'utf8',
+        timeout: 4000,
+        maxBuffer: 4 * 1024 * 1024,
+        windowsHide: true
+      });
+      if (r.status === 0 && r.stdout && r.stdout.trim()) {
+        const parsed = JSON.parse(r.stdout.trim());
+        rows = Array.isArray(parsed.summaries) ? parsed.summaries : [];
+        ftsRows = Array.isArray(parsed.fts) ? parsed.fts : [];
+      }
+    } catch {}
+  }
+
+  if (rows === null) {
+    // 無 Python 環境時嘗試 Node 內建唯讀 SQLite（安全降級）
+    try {
+      const { DatabaseSync } = require('node:sqlite');
+      const db = new DatabaseSync(dbPath, { readOnly: true });
+      try {
+        rows = [];
+        ftsRows = [];
+        const tables = new Set(
+          db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((t) => t.name)
+        );
+        if (tables.has('conversation_summaries')) {
+          for (const r of db.prepare('SELECT conversation_id, workspace_uris, parent_conversation_id FROM conversation_summaries').all()) {
+            rows.push([String(r.conversation_id || ''), String(r.workspace_uris || ''), String(r.parent_conversation_id || '')]);
+          }
+        }
+        if (tables.has('conversations_fts')) {
+          for (const r of db.prepare("SELECT DISTINCT conversation_id, project, workspace FROM conversations_fts WHERE project != '' OR workspace != ''").all()) {
+            ftsRows.push([String(r.conversation_id || ''), String(r.project || ''), String(r.workspace || '')]);
+          }
+        }
+      } finally {
+        try { db.close(); } catch {}
+      }
+    } catch {}
+  }
+
+  const parentByCid = new Map();
+  const genericFallback = new Map();
+  if (Array.isArray(rows)) {
+    for (const [cidRaw, wsRaw, parentRaw] of rows) {
+      const cid = String(cidRaw || '').trim();
+      if (!cid) continue;
+      const parentId = String(parentRaw || '').trim();
+      if (parentId) parentByCid.set(cid, parentId);
+      const wsName = extractProjectNameFromPathOrUri(wsRaw);
+      if (wsName) result.set(cid, wsName);
+    }
+  }
+  if (Array.isArray(ftsRows)) {
+    for (const [cidRaw, projRaw, wsRaw] of ftsRows) {
+      const cid = String(cidRaw || '').trim();
+      if (!cid) continue;
+      const proj = cleanAnalyticsProjectName(projRaw);
+      const wsName = cleanAnalyticsProjectName(wsRaw);
+      if (proj && !isGenericProjectName(proj)) {
+        result.set(cid, proj);
+      } else if (!result.has(cid) && wsName && !isGenericProjectName(wsName)) {
+        result.set(cid, wsName);
+      } else if (proj && !genericFallback.has(cid)) {
+        genericFallback.set(cid, proj);
+      }
+    }
+  }
+  // 沿 parent_conversation_id 補齊子對話專案
+  for (const cid of parentByCid.keys()) {
+    if (result.has(cid)) continue;
+    let cur = parentByCid.get(cid);
+    let hops = 0;
+    while (cur && hops++ < 6) {
+      if (result.has(cur)) {
+        result.set(cid, result.get(cur));
+        break;
+      }
+      cur = parentByCid.get(cur);
+    }
+  }
+  for (const [cid, proj] of genericFallback.entries()) {
+    if (!result.has(cid)) result.set(cid, proj);
+  }
+
+  if (cacheKey) {
+    if (sqliteProjectMapCache.size >= 16) {
+      const firstKey = sqliteProjectMapCache.keys().next().value;
+      if (firstKey !== undefined) sqliteProjectMapCache.delete(firstKey);
+    }
+    sqliteProjectMapCache.set(cacheKey, new Map(result));
+  }
+  return result;
+}
+
+function buildConversationProjectLookupMap(options = {}) {
+  const lookup = new Map();
+  const setEntry = (cidRaw, projRaw, overwriteGeneric = true) => {
+    const cid = String(cidRaw || '').trim();
+    const proj = cleanAnalyticsProjectName(projRaw);
+    if (!cid || !proj) return;
+    const prev = lookup.get(cid);
+    if (!prev || (overwriteGeneric && isGenericProjectName(prev) && !isGenericProjectName(proj))) {
+      lookup.set(cid, proj);
+    } else if (!overwriteGeneric && !isGenericProjectName(proj)) {
+      lookup.set(cid, proj);
+    }
+  };
+
+  const home = os.homedir();
+  const hasExplicitAgDir = Boolean(options.agDir);
+  const agDir = options.agDir || process.env.AG_DIR || path.join(home, '.gemini', 'antigravity');
+  const agCliDir = options.agCliDir !== undefined
+    ? options.agCliDir
+    : (hasExplicitAgDir ? '' : (process.env.AG_CLI_DIR || path.join(home, '.gemini', 'antigravity-cli')));
+  const stateDirs = [];
+  if (options.stateDir) stateDirs.push(options.stateDir);
+  if (!hasExplicitAgDir) {
+    try { stateDirs.push(getStateDir()); } catch {}
+  }
+  if (agDir) stateDirs.push(agDir);
+
+  // 1. 唯讀讀取 conversation_summaries.db（桌面端 + CLI）
+  const dbPaths = [];
+  if (agDir) dbPaths.push(path.join(agDir, 'conversation_summaries.db'));
+  if (agCliDir) dbPaths.push(path.join(agCliDir, 'conversation_summaries.db'));
+  for (const dbp of dbPaths) {
+    const dbMap = loadConversationProjectMapFromSqlite(dbp);
+    for (const [cid, proj] of dbMap.entries()) {
+      setEntry(cid, proj, true);
+    }
+  }
+
+  // 2. 讀取前端同步的 session-catalog-v1.json（高優先覆寫泛型名稱）
+  const seenCatPaths = new Set();
+  for (const sd of stateDirs) {
+    if (!sd) continue;
+    const catFile = path.join(sd, 'session-catalog-v1.json');
+    if (seenCatPaths.has(catFile) || !fs.existsSync(catFile)) continue;
+    seenCatPaths.add(catFile);
+    try {
+      const catData = JSON.parse(fs.readFileSync(catFile, 'utf8'));
+      const projById = new Map();
+      if (Array.isArray(catData?.projects)) {
+        for (const p of catData.projects) {
+          if (p && p.id && p.name) {
+            const cleanP = cleanAnalyticsProjectName(p.name);
+            if (cleanP) projById.set(String(p.id).trim(), cleanP);
+          }
+        }
+      }
+      if (Array.isArray(catData?.conversations)) {
+        for (const c of catData.conversations) {
+          if (!c || !c.id) continue;
+          const direct = cleanAnalyticsProjectName(c.projectName || c.project);
+          const byPid = c.projectId ? projById.get(String(c.projectId).trim()) : '';
+          const byUri = extractProjectNameFromPathOrUri(c.workspaceUri || c.workspaceUriStr || '');
+          const chosen = (!isGenericProjectName(direct) ? direct : '')
+            || (!isGenericProjectName(byPid) ? byPid : '')
+            || byUri
+            || direct;
+          if (chosen) setEntry(c.id, chosen, false);
+        }
+      }
+    } catch {}
+  }
+
+  // 3. 外部顯式傳入的 projectMap（最高權威）
+  if (options.projectMap) {
+    const entries = options.projectMap instanceof Map
+      ? Array.from(options.projectMap.entries())
+      : (typeof options.projectMap === 'object' ? Object.entries(options.projectMap) : []);
+    for (const [cid, val] of entries) {
+      const pName = typeof val === 'string'
+        ? val
+        : (val && typeof val === 'object' ? (val.projectName || val.project || extractProjectNameFromPathOrUri(val.workspaceUri || val.cwd || '')) : '');
+      if (pName) setEntry(cid, pName, false);
+    }
+  }
+
+  // 4. 對仍未命中的目標 conversationId，從 brain/<cid> transcript 頭部反查工作區/cwd
+  const needed = options.neededConversationIds instanceof Set
+    ? options.neededConversationIds
+    : new Set(Array.isArray(options.neededConversationIds) ? options.neededConversationIds : []);
+  if (needed.size > 0) {
+    const brainBases = [];
+    if (agDir) brainBases.push(path.join(agDir, 'brain'));
+    if (agCliDir) brainBases.push(path.join(agCliDir, 'brain'));
+    for (const rawCid of needed) {
+      const cid = String(rawCid || '').trim();
+      if (!cid || (lookup.has(cid) && !isGenericProjectName(lookup.get(cid)))) continue;
+      for (const base of brainBases) {
+        const logPath = path.join(base, cid, '.system_generated', 'logs', 'transcript.jsonl');
+        const found = extractProjectFromTranscriptHead(logPath);
+        if (found) {
+          setEntry(cid, found, true);
+          break;
+        }
+      }
+    }
+  }
+
+  return lookup;
+}
+
+function resolveCallProjectName(call, projectLookupMap) {
+  if (!call || typeof call !== 'object') return '';
+  const direct = cleanAnalyticsProjectName(call.project || call.projectName);
+  if (direct && !isGenericProjectName(direct)) return direct;
+  const fromPath = extractProjectNameFromPathOrUri(
+    call.workspaceUri || call.workspace_uri || call.cwd || call.workingDirectory || ''
+  );
+  if (fromPath) return fromPath;
+  const cid = String(call.conversationId || call.cascadeId || '').trim();
+  if (cid && projectLookupMap && typeof projectLookupMap.get === 'function') {
+    const looked = cleanAnalyticsProjectName(projectLookupMap.get(cid));
+    if (looked && !isGenericProjectName(looked)) return looked;
+    if (looked) return direct || looked;
+  }
+  return direct || '';
+}
+
+async function getUsageAnalyticsReport(queryOpts = {}, options = {}) {
+  const agDir = options.agDir;
+  let localCalls = [];
+  if (Array.isArray(options.localCalls)) {
+    localCalls = options.localCalls.map((c) => ({ ...c }));
+  } else if (Array.isArray(options.historyData?.analyticsCalls)) {
+    localCalls = options.historyData.analyticsCalls.map((c) => ({ ...c }));
+  } else {
+    const ledger = loadPricingLedger(agDir);
+    const rawCalls = ledger?.calls && typeof ledger.calls === 'object' ? Object.values(ledger.calls) : [];
+    localCalls = rawCalls.map((c) => ({
+      callId: c.callId,
+      conversationId: c.conversationId || c.cascadeId || null,
+      cascadeId: c.cascadeId || c.conversationId || null,
+      model: c.modelLabel || c.model || null,
+      modelExactId: c.modelExactId || null,
+      modelLabel: c.modelLabel || c.model || null,
+      project: c.project || c.projectName || '',
+      workspaceUri: c.workspaceUri || c.workspace_uri || null,
+      cwd: c.cwd || c.workingDirectory || null,
+      effort: c.effort || null,
+      isSubagent: Boolean(c.isSubagent || c.origin === 'subagent'),
+      inputTokens: Math.max(0, Number(c.inputTokens || 0)),
+      cacheReadTokens: Math.max(0, Number(c.cacheReadTokens ?? c.cacheTokens ?? 0)),
+      outputTokens: Math.max(0, Number(c.outputTokens || 0)),
+      totalTokens: Math.max(0, Number(c.totalTokens ?? ((c.inputTokens || 0) + (c.outputTokens || 0) + (c.cacheReadTokens ?? c.cacheTokens ?? 0)))),
+      ttftSec: c.ttftSec ?? null,
+      streamingSec: c.streamingSec ?? null,
+      durationSec: c.durationSec ?? null,
+      tps: c.tps ?? null,
+      status: c.status || 'ok',
+      errorMessage: c.errorMessage || c.error || null,
+      promptPreview: c.promptPreview || c.summary || '',
+      date: c.date || null,
+      created_at: c.created_at || null,
+      timestamp: getCallSortTimestamp(c) || null,
+      sourceHost: 'local'
+    }));
+  }
+
+  // 反查缺少專案歸屬的對話（涵蓋桌面端與 CLI 紀錄）
+  const neededConversationIds = new Set();
+  for (const c of localCalls) {
+    const curProj = cleanAnalyticsProjectName(c.project || c.projectName);
+    if (!curProj || isGenericProjectName(curProj)) {
+      const cid = String(c.conversationId || c.cascadeId || '').trim();
+      if (cid) neededConversationIds.add(cid);
+    }
+  }
+  const hasAnyUnpaired = neededConversationIds.size > 0 || localCalls.some((c) => !cleanAnalyticsProjectName(c.project || c.projectName));
+  if (hasAnyUnpaired) {
+    const projectLookupMap = buildConversationProjectLookupMap({
+      agDir,
+      agCliDir: options.agCliDir,
+      stateDir: options.stateDir,
+      projectMap: options.projectMap,
+      neededConversationIds
+    });
+    for (const c of localCalls) {
+      const resolvedProj = resolveCallProjectName(c, projectLookupMap);
+      if (resolvedProj) c.project = resolvedProj;
+    }
+  }
+
+  const sshCache = loadSshAnalyticsCache(options);
+  const merged = mergeAndDedupeRemoteAnalyticsCalls(localCalls, sshCache.calls, { nowMs: options.nowMs });
+  const report = computeUsageAnalytics(merged, { ...queryOpts, nowMs: options.nowMs });
+  return {
+    ok: true,
+    report,
+    sshSync: {
+      hosts: sshCache.hosts,
+      totalRemoteCalls: sshCache.calls.length,
+      updatedAt: sshCache.updatedAt
+    }
+  };
+}
+
 function resolvePython() {
   if (cachedPython !== undefined) return cachedPython;
   const home = os.homedir();
@@ -2607,10 +3399,18 @@ function mergeSameCallRecords(baseEntry, incomingEntry, canonicalKey, explicitSt
     : (incomingEntry.status || baseEntry.status || 'final');
   const mergedRev = !incomingIsStaleStatus && revCmp >= 0 ? (incRev ?? baseRev) : baseRev;
 
-  // 保护已有测速指标与精确模型元数据不被无测速的后续校准覆盖
+  // 保护已有测速指标、精确模型元数据与项目归属不被后续校准覆盖
   const preservedExactId = incomingEntry.modelExactId || baseEntry.modelExactId;
   const preservedLabel = incomingEntry.modelLabel || baseEntry.modelLabel;
   const preservedEffort = incomingEntry.effort || baseEntry.effort;
+  const preservedProject = (() => {
+    const incP = cleanAnalyticsProjectName(incomingEntry.project || incomingEntry.projectName);
+    const baseP = cleanAnalyticsProjectName(baseEntry.project || baseEntry.projectName);
+    if (incP && !isGenericProjectName(incP)) return incP;
+    if (baseP && !isGenericProjectName(baseP)) return baseP;
+    return incP || baseP || '';
+  })();
+  const preservedWorkspaceUri = incomingEntry.workspaceUri || baseEntry.workspaceUri;
   const keepSpeed = (!hasSpeedMetrics(baseEntry) && hasSpeedMetrics(incomingEntry) && isValidSpeedSample(incomingEntry))
     ? {
       ...(incomingEntry.ttftSec != null ? { ttftSec: incomingEntry.ttftSec } : {}),
@@ -2621,13 +3421,17 @@ function mergeSameCallRecords(baseEntry, incomingEntry, canonicalKey, explicitSt
     }
     : (hasSpeedMetrics(baseEntry)
       ? {
-        ...(baseEntry.ttftSec != null ? { ttftSec: baseEntry.ttftSec } : {}),
-        ...(baseEntry.streamingSec != null ? { streamingSec: baseEntry.streamingSec } : {}),
+        ...(baseEntry.ttftSec != null ? { ttftSec: baseEntry.ttftSec } : (incomingEntry.ttftSec != null ? { ttftSec: incomingEntry.ttftSec } : {})),
+        ...(baseEntry.streamingSec != null ? { streamingSec: baseEntry.streamingSec } : (incomingEntry.streamingSec != null ? { streamingSec: incomingEntry.streamingSec } : {})),
         ...(baseEntry.durationSec != null ? { durationSec: baseEntry.durationSec } : {}),
         ...(baseEntry.tps != null ? { tps: baseEntry.tps } : {}),
         ...(baseEntry.origin ? { origin: baseEntry.origin } : {})
       }
-      : {});
+      : {
+        // 即便不满足测速样本下限，也应保留原始 ttftSec / streamingSec 供用量分析明细展示
+        ...(incomingEntry.ttftSec != null ? { ttftSec: incomingEntry.ttftSec } : {}),
+        ...(incomingEntry.streamingSec != null ? { streamingSec: incomingEntry.streamingSec } : {})
+      });
 
   const merged = {
     ...baseEntry,
@@ -2641,6 +3445,8 @@ function mergeSameCallRecords(baseEntry, incomingEntry, canonicalKey, explicitSt
     ...(preservedExactId ? { modelExactId: preservedExactId } : {}),
     ...(preservedLabel ? { modelLabel: preservedLabel } : {}),
     ...(preservedEffort ? { effort: preservedEffort } : {}),
+    ...(preservedProject ? { project: preservedProject } : {}),
+    ...(preservedWorkspaceUri ? { workspaceUri: preservedWorkspaceUri } : {}),
     inputTokens: inp,
     cacheTokens: cap,
     cacheReadTokens: cap,
@@ -2716,8 +3522,11 @@ function callSemanticSignature(c) {
     u.out,
     u.think,
     u.tot,
+    c.ttftSec ?? '',
+    c.streamingSec ?? '',
     c.durationSec ?? '',
     c.tps ?? '',
+    String(c.project || c.projectName || ''),
     String(c.date || ''),
     String(c.created_at || ''),
     String(c.dateSource || ''),
@@ -2961,14 +3770,21 @@ function buildRecordModelCallsExecutor(newCalls = [], options = {}, resolvedLedg
       );
       const revisionMetaProgressed = !isUsageRollback && revCmp > 0 && callRev !== existRev;
       const modelProgressed = getCollectorModelRank(call.model) > getCollectorModelRank(existing.model);
-      const speedProgressed = !hasSpeedMetrics(existing) && hasSpeedMetrics(call) && isValidSpeedSample(call);
+      const speedProgressed = (!hasSpeedMetrics(existing) && hasSpeedMetrics(call) && isValidSpeedSample(call))
+        || (existing.ttftSec == null && call.ttftSec != null)
+        || (existing.streamingSec == null && call.streamingSec != null);
       const modelExactProgressed = !existing.modelExactId && Boolean(call.modelExactId);
+      const projectProgressed = (() => {
+        const curP = cleanAnalyticsProjectName(existing.project || existing.projectName);
+        const incP = cleanAnalyticsProjectName(call.project || call.projectName);
+        return Boolean(incP && (!curP || (isGenericProjectName(curP) && !isGenericProjectName(incP))));
+      })();
       const recalcExist = calculateRequestApiCost(existing);
       const costOutOfSync = Boolean(recalcExist.isPriced) !== Boolean(existing.isPriced)
         || (recalcExist.isPriced && Number(existing.costUSD || 0) !== Number(recalcExist.costUSD || 0));
       const pricingProgressed = costOutOfSync || ((!existing.isPriced || !existing.costUSD) && Boolean((call.isPriced && call.costUSD > 0) || normalizeModelId(call.model || existing.model)));
       const resolvedStepIndex = existing.stepIndex ?? call.stepIndex ?? extractCallStepNumbers(existing, targetKey)[0] ?? extractCallStepNumbers(call, targetKey)[0] ?? null;
-      const metaProgressed = (existing.stepIndex == null && resolvedStepIndex != null) || (!existing.cascadeId && Boolean(callCidRaw)) || modelExactProgressed;
+      const metaProgressed = (existing.stepIndex == null && resolvedStepIndex != null) || (!existing.cascadeId && Boolean(callCidRaw)) || modelExactProgressed || projectProgressed;
 
       if (modelProgressed || metaProgressed || dateProgressed || (!isUsageRollback && (stateProgressed || usageProgressed || revisionUsageProgressed || revisionMetaProgressed || pricingProgressed || speedProgressed))) {
         draftCalls[targetKey] = mergeSameCallRecords(
@@ -3387,6 +4203,8 @@ function sanitizeCodexUiConfig(raw) {
     codexTheme: src.codexTheme === true,
     deadlockHealer: src.deadlockHealer !== false,
     zoomShortcuts: src.zoomShortcuts !== false,
+    activityViewToggle: src.activityViewToggle !== false,
+    activityPreviewExpanded: src.activityPreviewExpanded === true,
     fonts: {
       mode: CODEX_VALID_FONT_MODES.has(fontMode) ? fontMode : 'global',
       global: sanitizeCodexFontField(fontsSrc.global),
@@ -3748,6 +4566,12 @@ function savePluginSettings(payload = {}, options = {}) {
       } else {
         delete nextUi.codexUi;
       }
+    }
+    if (Array.isArray(incomingUiPrefs.sshAnalyticsHosts)) {
+      nextUi.sshAnalyticsHosts = sanitizeSshHostsConfig(incomingUiPrefs.sshAnalyticsHosts);
+    }
+    if (typeof incomingUiPrefs.usageAnalyticsBgPoll === 'boolean') {
+      nextUi.usageAnalyticsBgPoll = incomingUiPrefs.usageAnalyticsBgPoll;
     }
     settings.uiPreferences = nextUi;
   }
@@ -4238,8 +5062,12 @@ function parseTranscriptLineRecord(line, fallbackLineIdx, jobPath, brainMatch) {
     const stepIndex = Number.isInteger(parsedStep) && parsedStep >= 0 ? parsedStep : null;
     const fallbackScope = (event.cascadeId || brainMatch) ? cascadeId : jobPath;
     const eventId = extractCallId(event, fallbackScope, stepIndex ?? fallbackLineIdx);
-    const evTtft = parseEventDurSec(event.chatModel?.timeToFirstToken ?? event.ttftSec);
-    const evStream = parseEventDurSec(event.chatModel?.streamingDuration ?? event.streamingSec);
+    const evTtft = parseEventDurSec(event.chatModel?.timeToFirstToken ?? event.timeToFirstToken ?? event.ttftSec ?? event.ttft);
+    const evStream = parseEventDurSec(event.chatModel?.streamingDuration ?? event.streamingDuration ?? event.streamingSec);
+    const evDur = parseEventDurSec(event.durationSec ?? event.chatModel?.duration);
+    const evTps = Number.isFinite(Number(event.tps)) && Number(event.tps) > 0 ? Number(event.tps) : null;
+    const evProject = cleanAnalyticsProjectName(event.project || event.projectName)
+      || extractProjectNameFromPathOrUri(event.workspaceUri || event.workspace_uri || event.cwd || event.workingDirectory || '');
     const evError = event.error ? String(event.error).slice(0, 200) : '';
     const evStatus = event.status === 'RUNNING' ? 'streaming' : 'final';
 
@@ -4253,6 +5081,9 @@ function parseTranscriptLineRecord(line, fallbackLineIdx, jobPath, brainMatch) {
       ...(modelLabel ? { modelLabel } : {}),
       ...(evTtft !== null ? { ttftSec: evTtft } : {}),
       ...(evStream !== null ? { streamingSec: evStream } : {}),
+      ...(evDur !== null ? { durationSec: evDur } : {}),
+      ...(evTps !== null ? { tps: evTps } : {}),
+      ...(evProject ? { project: evProject } : {}),
       ...(evError ? { error: evError } : {}),
       status: evStatus,
       inp,
@@ -4983,6 +5814,8 @@ async function collectTokenHistoryCoreAsync(options = {}, extraContext = {}) {
       const st = fs.statSync(job.path);
       const incRes = loadIncrementalTranscriptRecords(job.path, st, transcriptFileCache);
       const fileRecords = incRes.records || [];
+      let jobProjectResolved = false;
+      let jobProjectName = '';
 
       for (let rIdx = 0; rIdx < fileRecords.length; rIdx++) {
         const rec = fileRecords[rIdx];
@@ -5004,6 +5837,23 @@ async function collectTokenHistoryCoreAsync(options = {}, extraContext = {}) {
         srcMap[dateKey].cache += rec.cap;
         srcMap[dateKey].steps += 1;
 
+        if (!rec.project && !jobProjectResolved) {
+          jobProjectResolved = true;
+          jobProjectName = extractProjectFromTranscriptHead(job.path);
+        }
+        const resolvedProject = rec.project || jobProjectName || '';
+        const recTtft = rec.ttftSec != null ? rec.ttftSec : null;
+        const recStream = rec.streamingSec != null ? rec.streamingSec : null;
+        let recDur = rec.durationSec != null ? rec.durationSec : null;
+        if (recDur === null && (recTtft !== null || recStream !== null)) {
+          recDur = Number(((recTtft || 0) + (recStream || 0)).toFixed(3));
+        }
+        let recTps = rec.tps != null ? rec.tps : null;
+        if (recTps === null && rec.outp > 0 && recStream !== null && recStream > 0.05) {
+          const calcTps = Number((rec.outp / recStream).toFixed(2));
+          if (calcTps > 0 && calcTps <= 1500) recTps = calcTps;
+        }
+
         const modelKey = normalizeModelId(rec.model);
         const reqObj = {
           callId: rec.eventId,
@@ -5011,6 +5861,9 @@ async function collectTokenHistoryCoreAsync(options = {}, extraContext = {}) {
           cascadeId: rec.cascadeId,
           stepIndex: rec.stepIndex,
           model: rec.model,
+          ...(rec.modelExactId ? { modelExactId: rec.modelExactId } : {}),
+          ...(rec.modelLabel ? { modelLabel: rec.modelLabel } : {}),
+          ...(resolvedProject ? { project: resolvedProject } : {}),
           modelKey,
           inputTokens: rec.inp,
           cacheTokens: rec.cap,
@@ -5018,6 +5871,11 @@ async function collectTokenHistoryCoreAsync(options = {}, extraContext = {}) {
           outputTokens: rec.outp,
           thinkingTokens: rec.thinking,
           totalTokens: rec.tot,
+          ...(recTtft !== null ? { ttftSec: recTtft } : {}),
+          ...(recStream !== null ? { streamingSec: recStream } : {}),
+          ...(recDur !== null ? { durationSec: recDur } : {}),
+          ...(recTps !== null ? { tps: recTps } : {}),
+          ...(rec.error ? { errorMessage: rec.error } : {}),
           status: 'final',
           isEstimated: false,
           date: dateKey,
@@ -5214,8 +6072,13 @@ async function collectTokenHistoryCoreAsync(options = {}, extraContext = {}) {
       || Boolean(c.dateIsProvisional) !== Boolean(merged.dateIsProvisional);
     const statusEnriched = String(c.status || '') !== String(merged.status || '');
     const pricingEnriched = Boolean(c.isPriced) !== Boolean(merged.isPriced) || Number(c.costUSD || 0) !== Number(merged.costUSD || 0);
+    const speedEnriched = (c.ttftSec == null && merged.ttftSec != null)
+      || (c.streamingSec == null && merged.streamingSec != null)
+      || (c.tps == null && merged.tps != null);
+    const projectEnriched = !cleanAnalyticsProjectName(c.project || c.projectName)
+      && Boolean(cleanAnalyticsProjectName(merged.project || merged.projectName));
 
-    if (keyChanged || modelEnriched || usageEnriched || stepEnriched || cascadeEnriched || dateEnriched || statusEnriched || pricingEnriched) {
+    if (keyChanged || modelEnriched || usageEnriched || stepEnriched || cascadeEnriched || dateEnriched || statusEnriched || pricingEnriched || speedEnriched || projectEnriched) {
       ledgerEnrichmentCalls.push(merged);
       inMemoryEnrichments.set(ledgerKey, { targetCallId, merged });
     }
@@ -7887,6 +8750,18 @@ module.exports = {
   getPluginSettings,
   savePluginSettings,
   sanitizeCodexUiConfig,
+  VALID_SSH_HOST_RE,
+  validateSshHost,
+  sanitizeSshHostsConfig,
+  buildReadOnlySshAnalyticsScript,
+  loadSshAnalyticsCache,
+  saveSshAnalyticsCache,
+  removeSshAnalyticsHostFromCache,
+  syncRemoteSshAnalytics,
+  getUsageAnalyticsReport,
+  buildConversationProjectLookupMap,
+  extractProjectNameFromPathOrUri,
+  extractProjectFromTranscriptHead,
   scanUserInstalledFonts,
   readSfntFontMeta,
   sanitizeContextPreferenceEntry,

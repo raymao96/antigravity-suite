@@ -110,6 +110,63 @@
     updateSummaryBar('daily', list.map(x => x.key));
   }
 
+  function renderHeatmap7x24() {
+    const box = el('h-hourly-box');
+    if (!box) return;
+    const calls = Array.isArray(ANTIGRAVITY_TOKEN_DATA.analyticsCalls) ? ANTIGRAVITY_TOKEN_DATA.analyticsCalls : [];
+    const coreApi = (typeof window !== 'undefined' && window.__AGContextMeterCore) || (typeof globalThis !== 'undefined' && globalThis.__AGContextMeterCore) || null;
+    const report = coreApi && typeof coreApi.computeUsageAnalytics === 'function'
+      ? coreApi.computeUsageAnalytics(calls, { range: '90d' })
+      : null;
+    const matrix = report?.hourlyMatrix7x24 || Array.from({ length: 7 }, (_, d) =>
+      Array.from({ length: 24 }, (_, h) => ({ dayIndex: d, hour: h, calls: 0, tokens: 0, level: 0, avgTtftSec: null, avgTps: null }))
+    );
+    const dayLabels = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+    let html = '<div class="analytics-heatmap-7x24"><div class="an-h7x24-row"><span class="an-h7x24-lbl"></span>';
+    for (let h = 0; h < 24; h++) {
+      html += `<span class="an-h7x24-hdr">${h % 3 === 0 ? String(h).padStart(2, '0') : ''}</span>`;
+    }
+    html += '</div>';
+    for (let r = 0; r < 7; r++) {
+      html += `<div class="an-h7x24-row"><span class="an-h7x24-lbl">${dayLabels[r]}</span>`;
+      for (let h = 0; h < 24; h++) {
+        const cell = matrix[r][h];
+        const tip = `${dayLabels[r]} ${String(h).padStart(2, '0')}:00 · ${cell.calls} 次請求 · ${fmtYi(cell.tokens)} Tokens${cell.avgTtftSec != null ? ` · TTFT ${cell.avgTtftSec}s` : ''}${cell.avgTps != null ? ` · ${cell.avgTps} tok/s` : ''}`;
+        html += `<span class="an-h7x24-cell" data-lvl="${cell.level}" title="${tip.replace(/"/g, '&quot;')}"></span>`;
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+    box.innerHTML = html;
+  }
+
+  function renderHeatmap26Weeks() {
+    const box = el('h-weeks26-box');
+    if (!box) return;
+    const win = computeTimelineWindow();
+    const today = win.today || new Date();
+    const totalDays = 26 * 7;
+    const start = addDays(today, -(totalDays - 1));
+    const keys = [];
+    let html = '<div class="analytics-heatmap-26w">';
+    for (let c = 0; c < 26; c++) {
+      html += '<div class="an-h26w-col">';
+      for (let r = 0; r < 7; r++) {
+        const d = addDays(start, c * 7 + r);
+        const key = formatLocalYmd(d);
+        keys.push(key);
+        const rec = ANTIGRAVITY_TOKEN_DATA.dailyMap[key];
+        const tok = rec ? Number(rec.total || 0) : 0;
+        const lvl = getLvl(tok);
+        html += `<span class="an-h26w-cell" data-date="${key}" data-lvl="${lvl}" title="${key} · ${fmtYi(tok)} Tokens"></span>`;
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+    box.innerHTML = html;
+    updateSummaryBar('daily', keys);
+  }
+
   function renderHeatmapWeekly() {
     const box = el('h-weekly-box');
     if (!box) return;

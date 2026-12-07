@@ -3976,7 +3976,25 @@
     "Unarchive": "取消归档",
     "Built-in Browser": "内置浏览器",
     "External Browser": "外部浏览器",
-    "Side Panel": "侧边面板"
+    "Side Panel": "侧边面板",
+    "Activity View": "活动视图",
+    "Project View": "项目视图",
+    "Switch to Activity View": "切换活动视图",
+    "Switch to Project View": "切换项目视图",
+    "Usage & Analytics": "用量与分析",
+    "Show preview": "展开预览",
+    "Fold preview": "收起预览",
+    "Unpaired Project": "未归属项目",
+    "Weekly limit exhausted": "周限额已耗尽",
+    "Other model pools": "其他模型池",
+    "Native service": "原生服务",
+    "Language service fallback": "语言服务回退",
+    "Time to first token (TTFT)": "首字耗时 (TTFT)",
+    "Streaming speed": "流式速度",
+    "Hourly heatmap (7×24)": "分时热力图 (7×24)",
+    "Read-only sync history": "只读拉取历史记录",
+    "Remote SSH analytics": "远程 SSH 统计",
+    "Add SSH host": "新增 SSH 主机"
   },
   "patterns": [
     {

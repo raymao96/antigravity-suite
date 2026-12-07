@@ -5290,17 +5290,18 @@ test('需求 21: Tab 补全 8 字截断悬停完整展示、单色 SVG 上方优
     const shadow = env.getShadow();
     const host = env.getHost();
 
-    // 1A. Tab 补全 8 字截断与悬停完整提示
+    // 1A. Tab 补全 8 字截断与悬停完整提示（默认 zh-TW 输出台湾繁中）
     assert.equal(enhancer.truncateNextStepText('12345678', 8), '12345678');
-    assert.equal(enhancer.truncateNextStepText('先帮我梳理下当前任务并给出方案', 8), '先帮我梳理下当前..');
+    assert.equal(enhancer.truncateNextStepText('先幫我整理目前的任務並提出方案', 8), '先幫我整理目前的..');
     enhancer.ensureNextStepGhost();
     const ghostEl = env.doc.getElementById('ag-next-step-ghost');
     const ghostTabBtn = ghostEl?.querySelector('.ag-ns-tab');
     assert.ok(ghostEl && ghostTabBtn, '应挂载 #ag-next-step-ghost 与 .ag-ns-tab');
     const ghostFull = ghostTabBtn.getAttribute('data-full-text') || '';
     const ghostLabel = ghostTabBtn.querySelector('.ag-ns-text')?.textContent || '';
-    assert.equal(ghostFull, '先帮我梳理下当前任务并给出方案');
-    assert.equal(ghostLabel, '💡 先帮我梳理下当前..');
+    assert.equal(ghostFull, '先幫我整理目前的任務並提出方案');
+    assert.equal(ghostLabel, '💡 先幫我整理目前的..');
+    assert.ok((ghostTabBtn.getAttribute('aria-label') || '').startsWith('先幫我整理目前的任務並提出方案（'), 'aria-label 应使用台湾繁中完整文案');
 
     ghostTabBtn.dispatchEvent({ type: 'mouseenter', target: ghostTabBtn });
     const tipEl = env.doc.getElementById('ag-next-step-tooltip');
@@ -16537,6 +16538,61 @@ test('需求 32: 热门口令模板条渲染 10 项、预设直发/填入、去�
     env.doc.body.appendChild(fakeCap);
     const highRiskRes = enhancer.computeNextStepCandidatesFromText('s-risk', '已修改 app.js。', 85, 7);
     assert.equal(highRiskRes.candidates[0], '/compact', '达到 328K 雪崩阈值时 /compact 必须继续稳居首位');
+
+    // 6. 切换至 zh-TW 验证热门口令模板条与下一步自动追问建议全面输出台湾繁中
+    fakeCap.__ctxUsageData = { contextUsed: 12000 };
+    langSel.value = 'zh-TW';
+    langSel.dispatchEvent({ type: 'change' });
+    await new Promise(r => setTimeout(r, 25));
+
+    const expectedTwChipLabels = [
+      '直接實作', '用中文回答', '繼續', '不用說明', '修正這個錯誤',
+      '依這項需求實作', '執行一下', '改進一下', '為什麼無法執行', '再改一版'
+    ];
+    assert.deepEqual(
+      chips.map(c => String(c.textContent || '').replace(/^[+✓]\s+/, '')),
+      expectedTwChipLabels,
+      'zh-TW 下热门模板胶囊标签应全部使用台湾繁中'
+    );
+    assert.equal(implChip.getAttribute('data-added'), 'true', '切换至 zh-TW 后已添加模板仍应正确去重匹配');
+
+    fixErrChip.click();
+    rows = Array.from(editorList.querySelectorAll('.qp-row') || []);
+    const addedFixRow = rows[rows.length - 1];
+    assert.equal(addedFixRow.querySelector('.qp-label-input')?.value, '修正這個錯誤');
+    assert.equal(addedFixRow.querySelector('.qp-text-input')?.value, '修正這個錯誤：\n');
+    assert.equal(fixErrChip.getAttribute('data-added'), 'true', 'zh-TW 下添加模板后胶囊应立刻标记已添加');
+
+    const emptyTwRes = enhancer.computeNextStepCandidatesFromText('s-empty-tw', '', 10, 0);
+    assert.deepEqual(
+      [...emptyTwRes.candidates],
+      ['先幫我整理目前的任務並提出方案', '依這項需求實作：\n', '/plan ', '用中文回答'],
+      'zh-TW 空对话建议应全部输出台湾繁中'
+    );
+
+    const confirmTwRes = enhancer.computeNextStepCandidatesFromText('s-cfg-tw', '已对比三个选项，推荐方案 A。请确认是否开始改造？', 25, 2);
+    assert.equal(confirmTwRes.candidates[0], '直接實作');
+    assert.ok(confirmTwRes.candidates.includes('確認，依建議方案執行'));
+    assert.ok(confirmTwRes.candidates.includes('再改一版'));
+
+    const errTwRes = enhancer.computeNextStepCandidatesFromText('s-err-tw', '运行单测失败：Error: Cannot read properties of undefined', 25, 3);
+    assert.deepEqual([...errTwRes.candidates.slice(0, 2)], ['修正這個錯誤', '為什麼無法執行']);
+
+    const codeChangedTwRes = enhancer.computeNextStepCandidatesFromText('s-chg-tw', '已修改 src/renderer/suite-settings.js，补充了模板条交互。', 25, 4);
+    assert.deepEqual([...codeChangedTwRes.candidates.slice(0, 2)], ['執行一下', '改進一下']);
+
+    const doneTwRes = enhancer.computeNextStepCandidatesFromText('s-done-tw', '已验证通过并提交到 commit abcdef123，请检查。', 25, 5);
+    assert.ok(doneTwRes.candidates.includes('改進一下') && doneTwRes.candidates.includes('再改一版') && doneTwRes.candidates.includes('繼續'));
+
+    const longTwRes = enhancer.computeNextStepCandidatesFromText('s-long-tw', longExplain, 25, 6);
+    assert.deepEqual([...longTwRes.candidates.slice(0, 2)], ['不用說明', '直接實作']);
+
+    enhancer.ensureNextStepGhost();
+    const ghostTabTw = env.doc.getElementById('ag-next-step-ghost')?.querySelector('.ag-ns-tab');
+    assert.equal(ghostTabTw?.getAttribute('data-full-text'), '先幫我整理目前的任務並提出方案');
+    assert.equal(ghostTabTw?.querySelector('.ag-ns-text')?.textContent, '💡 先幫我整理目前的..');
+    ghostTabTw?.dispatchEvent({ type: 'mouseenter', target: ghostTabTw });
+    assert.equal(env.doc.getElementById('ag-next-step-tooltip')?.textContent, '先幫我整理目前的任務並提出方案');
   } finally {
     enhancer?.dispose?.();
     api?.dispose?.();
@@ -18630,20 +18686,20 @@ test('需求 37: 统一设置面板按 README 1→5 顺排重构、兼容旧别�
   const shadow = env.getShadow();
 
   try {
-    // 1. 验证 5 个 Tab 严格顺排 appearance -> remote -> chat -> network -> subscription
+    // 1. 验证 6 个 Tab 严格顺排 appearance -> remote -> chat -> network -> subscription -> analytics
     const tabsBar = shadow.getElementById('settings-tabs-bar');
     assert.ok(tabsBar, '#settings-tabs-bar 必须存在');
     const tabBtns = tabsBar.querySelectorAll('button.settings-tab-btn');
-    assert.equal(tabBtns.length, 5, '设置栏必须保持 5 个 Tab');
+    assert.equal(tabBtns.length, 6, '设置栏必须保持 6 个 Tab（含用量与分析独立分页）');
     assert.deepEqual(
       tabBtns.map(b => b.getAttribute('data-settings-tab')),
-      ['appearance', 'remote', 'chat', 'network', 'subscription'],
-      'Tab data-settings-tab 顺序必须严格对齐 README 1→5'
+      ['appearance', 'remote', 'chat', 'network', 'subscription', 'analytics'],
+      'Tab data-settings-tab 顺序必须严格对齐 1→6'
     );
     assert.deepEqual(
       tabBtns.map(b => b.textContent.trim()),
-      ['🌐 语言与外观', '📱 远程设置', '⚡ 对话与效率', '🧰 终端与网络', '📊 套餐与订阅'],
-      'Tab 中文标题必须严格对齐 README 1→5'
+      ['🌐 语言与外观', '📱 远程设置', '⚡ 对话与效率', '🧰 终端与网络', '📊 套餐与订阅', '📈 用量与分析'],
+      'Tab 中文标题必须严格对齐 1→6'
     );
 
     // 2. 默认打开设置即激活第 1 页 appearance
@@ -18686,12 +18742,12 @@ test('需求 37: 统一设置面板按 README 1→5 顺排重构、兼容旧别�
     assert.ok(paneSub.contains(shadow.getElementById('settings-sub-summary-bar')));
     assert.ok(paneSub.contains(shadow.getElementById('plan-custom-form')));
 
-    // 5. 切换英文验证 5 个 Tab 完整翻译
+    // 5. 切换英文验证 6 个 Tab 完整翻译
     api.setLocale('en');
     assert.deepEqual(
       tabBtns.map(b => b.textContent.trim()),
-      ['🌐 Language & Appearance', '📱 Remote', '⚡ Chat & Efficiency', '🧰 Terminal & Network', '📊 Plan & Subscription'],
-      '英文模式下 5 个 Tab 标题应完整翻译'
+      ['🌐 Language & Appearance', '📱 Remote', '⚡ Chat & Efficiency', '🧰 Terminal & Network', '📊 Plan & Subscription', '📈 Usage & Analytics'],
+      '英文模式下 6 个 Tab 标题应完整翻译'
     );
     api.setLocale('zh-CN');
 
@@ -37049,7 +37105,13 @@ test('需求 #41/#42: 远程多目录新建项目与编辑项目设置（ReadPro
       uiEnv.sandbox.history = uiEnv.win.history;
       uiEnv.sandbox.AbortController = AbortController;
       uiEnv.sandbox.URLSearchParams = URLSearchParams;
-      uiEnv.win.fetch = (u, init) => fetch(String(u).startsWith('http') ? u : `${baseUrl}${u}`, init);
+      uiEnv.win.fetch = (u, init) => {
+        const s = String(u || '');
+        if (s.startsWith('http') && !s.startsWith(baseUrl)) {
+          return Promise.reject(new Error('offline external probe in test'));
+        }
+        return fetch(s.startsWith('http') ? s : `${baseUrl}${s}`, init);
+      };
       uiEnv.sandbox.fetch = uiEnv.win.fetch;
 
       vm.runInNewContext(scriptMatch[1], uiEnv.sandbox);
@@ -37468,7 +37530,11 @@ test('需求 #41/#42: 远程多目录新建项目与编辑项目设置（ReadPro
       uiPartialEnv.sandbox.AbortController = AbortController;
       uiPartialEnv.sandbox.URLSearchParams = URLSearchParams;
       uiPartialEnv.win.fetch = uiPartialEnv.sandbox.fetch = async (u, init) => {
-        const fullUrl = String(u).startsWith('http') ? String(u) : `${baseUrl}${u}`;
+        const s = String(u || '');
+        if (s.startsWith('http') && !s.startsWith(baseUrl)) {
+          return Promise.reject(new Error('offline external probe in test'));
+        }
+        const fullUrl = s.startsWith('http') ? s : `${baseUrl}${s}`;
         const parsedU = new URL(fullUrl);
         if (parsedU.pathname === '/api/snapshot') {
           const realRes = await fetch(fullUrl, init);
@@ -37667,7 +37733,13 @@ test('需求 #41/#42: 远程多目录新建项目与编辑项目设置（ReadPro
         freshEnv.sandbox.history = freshEnv.win.history;
         freshEnv.sandbox.AbortController = AbortController;
         freshEnv.sandbox.URLSearchParams = URLSearchParams;
-        freshEnv.win.fetch = freshEnv.sandbox.fetch = (u, init) => fetch(String(u).startsWith('http') ? String(u) : `${baseUrl}${u}`, init);
+        freshEnv.win.fetch = freshEnv.sandbox.fetch = (u, init) => {
+          const s = String(u || '');
+          if (s.startsWith('http') && !s.startsWith(baseUrl)) {
+            return Promise.reject(new Error('offline external probe in test'));
+          }
+          return fetch(s.startsWith('http') ? s : `${baseUrl}${s}`, init);
+        };
         vm.runInNewContext(scriptMatch[1], freshEnv.sandbox);
 
         failLsReadForStalePid = true;
@@ -37821,6 +37893,7 @@ test('需求 #41/#42: 远程多目录新建项目与编辑项目设置（ReadPro
         customUpdateProjectHook = null;
       }
     } finally {
+      server.closeAllConnections?.();
       await new Promise((r) => server.close(r));
     }
   } finally {
@@ -39179,13 +39252,13 @@ test('Antigravity 2.36 系统原生右键菜单纯内存汉化与回退保护回
   msgTimestampText = '20m ago';
   const rMsgRel = await fireCtxMenu(msgEl);
   assert.equal(rMsgRel.prevented, true);
-  assert.deepEqual([...rMsgRel.menu].map(x => x.label || x.type), ['複製訊息', '復原到此處', 'separator', '20 分鐘前']);
+  assert.deepEqual([...rMsgRel.menu].map(x => x.label || x.type), ['複製訊息', '恢復到此處', 'separator', '20 分鐘前']);
   assert.ok(clickedIds.includes('copy-msg'));
 
   nextReturnId = null;
   msgTimestampText = 'Nov 29, 04:00';
   const rMsgAbs = await fireCtxMenu(msgEl);
-  assert.deepEqual([...rMsgAbs.menu].map(x => x.label || x.type), ['複製訊息', '復原到此處', 'separator', 'Nov 29, 04:00']);
+  assert.deepEqual([...rMsgAbs.menu].map(x => x.label || x.type), ['複製訊息', '恢復到此處', 'separator', 'Nov 29, 04:00']);
 
   // 场景 4: AI 回复与打开方式默认后缀翻译
   nextReturnId = null;
@@ -55228,4 +55301,26 @@ test('PR24 修复回归：新建/切会话不残留已发草稿、桌面多行�
     olTimers.clear();
     olIntervals.clear();
   }
+});
+
+test('Phase 3 整合: Suite Settings 用量與分析分頁、7×24 / 26 週熱力圖與額度卡跳轉入口', () => {
+  const settingsHtml = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'suite-settings.html'), 'utf8');
+  const templateHtml = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'template.html'), 'utf8');
+  const rendererSrc = fs.readFileSync(path.join(ROOT, 'meter-renderer.js'), 'utf8');
+  const liveHostSrc = fs.readFileSync(path.join(ROOT, 'live-host.js'), 'utf8');
+
+  assert.ok(settingsHtml.includes('id="settings-tab-btn-analytics"'), '設定頁應包含「用量與分析」分頁按鈕');
+  assert.ok(settingsHtml.includes('id="settings-pane-analytics"'), '設定頁應包含「用量與分析」分頁內容');
+  assert.ok(settingsHtml.includes('分時段熱力圖 (7×24)'));
+  assert.ok(settingsHtml.includes('首字耗時 (TTFT)'));
+  assert.ok(settingsHtml.includes('串流速度'));
+  assert.ok(settingsHtml.includes('唯讀同步過往紀錄'));
+  assert.ok(settingsHtml.includes('自動摺疊過長的回覆與程式碼區塊，只保留開頭摘要，點一下即可顯示完整內容。'));
+  assert.ok(settingsHtml.includes('關閉後會隱藏第一格的切換按鈕，清出更多空間並減少誤觸。'));
+  assert.equal(/id="set-analytics-bg-poll"[^>]*\bchecked\b/.test(settingsHtml), false, '背景重度輪詢預設應關閉');
+
+  assert.ok(templateHtml.includes('id="h-tab-hourly"'), '熱力圖視窗應支援分時段 (7×24) 切換');
+  assert.ok(templateHtml.includes('id="h-tab-weeks26"'), '熱力圖視窗應支援 26 週切換');
+  assert.ok(rendererSrc.includes('window.__ag_open_usage_analytics'), '渲染產物應暴露額度卡跳轉用量與分析入口');
+  assert.ok(liveHostSrc.includes("'/usage-analytics'") && liveHostSrc.includes("'/ssh-analytics-sync'"), 'live-host 應註冊用量分析與 SSH 唯讀同步路由');
 });

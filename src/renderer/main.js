@@ -2732,6 +2732,10 @@
       renderHeatmapYearly();
     } else if (activeHeatView === 'cum') {
       renderHeatmapCum();
+    } else if (activeHeatView === 'hourly') {
+      renderHeatmap7x24();
+    } else if (activeHeatView === 'weeks26') {
+      renderHeatmap26Weeks();
     } else {
       renderHeatmapGrid(forceRebuild);
     }
@@ -2740,10 +2744,10 @@
   }
 
   function switchHeatView(view, save = true) {
-    if (!['daily', 'weekly', 'monthly', 'yearly', 'cum'].includes(view)) view = 'daily';
+    const views = ['daily', 'weekly', 'monthly', 'yearly', 'cum', 'hourly', 'weeks26'];
+    if (!views.includes(view)) view = 'daily';
     activeHeatView = view;
 
-    const views = ['daily', 'weekly', 'monthly', 'yearly', 'cum'];
     views.forEach(v => {
       const tabBtn = el(`h-tab-${v}`);
       const box = el(`h-${v}-box`);
@@ -2778,13 +2782,13 @@
     }
   }
 
-  ['daily', 'weekly', 'monthly', 'yearly', 'cum'].forEach(v => {
+  ['daily', 'weekly', 'monthly', 'yearly', 'cum', 'hourly', 'weeks26'].forEach(v => {
     el(`h-tab-${v}`)?.addEventListener('click', () => switchHeatView(v));
   });
 
   const tabsBarEl = el('heat-tabs-bar');
   tabsBarEl?.addEventListener('keydown', e => {
-    const views = ['daily', 'weekly', 'monthly', 'yearly', 'cum'];
+    const views = ['daily', 'weekly', 'monthly', 'yearly', 'cum', 'hourly', 'weeks26'];
     const curIdx = views.indexOf(activeHeatView);
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
       e.preventDefault();
@@ -3073,6 +3077,7 @@
       ANTIGRAVITY_TOKEN_DATA.summary = normalized.summary;
       ANTIGRAVITY_TOKEN_DATA.referenceCost = normalized.referenceCost;
       ANTIGRAVITY_TOKEN_DATA.currentPeriod = normalized.currentPeriod;
+      if (Array.isArray(normalized.analyticsCalls)) ANTIGRAVITY_TOKEN_DATA.analyticsCalls = normalized.analyticsCalls;
       if (normalized.firstUseDate) ANTIGRAVITY_TOKEN_DATA.firstUseDate = normalized.firstUseDate;
       if (normalized.updatedAt) ANTIGRAVITY_TOKEN_DATA.updatedAt = normalized.updatedAt;
     } else {
@@ -3095,6 +3100,7 @@
       if (payload.updatedAt) ANTIGRAVITY_TOKEN_DATA.updatedAt = payload.updatedAt;
       if (payload.currentPeriod) ANTIGRAVITY_TOKEN_DATA.currentPeriod = payload.currentPeriod;
       if (payload.referenceCost) ANTIGRAVITY_TOKEN_DATA.referenceCost = payload.referenceCost;
+      if (Array.isArray(payload.analyticsCalls)) ANTIGRAVITY_TOKEN_DATA.analyticsCalls = payload.analyticsCalls;
 
       const keys = Object.keys(newMap).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && newMap[k]?.total > 0).sort();
       const monthPrefix = todayStr.slice(0, 7);
@@ -4117,7 +4123,23 @@
           }
         }
         if (callsToReport.length) {
+          let activeProjectName = '';
+          let activeWorkspaceUri = '';
+          try {
+            const cat = window.__AGEnhancer && typeof window.__AGEnhancer.getSidebarCatalog === 'function'
+              ? window.__AGEnhancer.getSidebarCatalog()
+              : null;
+            if (cat && Array.isArray(cat.conversations)) {
+              const matchedConv = cat.conversations.find((c) => c && c.id === id);
+              if (matchedConv) {
+                activeProjectName = String(matchedConv.projectName || '').trim();
+                activeWorkspaceUri = String(matchedConv.workspaceUri || '').trim();
+              }
+            }
+          } catch {}
           for (const call of callsToReport) {
+            if (activeProjectName && !call.project) call.project = activeProjectName;
+            if (activeWorkspaceUri && !call.workspaceUri) call.workspaceUri = activeWorkspaceUri;
             state.reportedFinalCallIds.add(call.callId);
             state.reportedFinalCallOutputs.set(call.callId, call.outputTokens || 0);
           }

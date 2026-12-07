@@ -154,6 +154,8 @@
     if (s.includes('sonnet') || s.includes('claude-sonnet')) return 'claude-sonnet-5-5';
     if (s.includes('claude')) return 'claude-sonnet-5-5';
     if (s.includes('gpt-oss') || s.includes('gpt')) return 'gpt-oss-120b';
+    if (s.includes('orchestrator')) return 'gemini-4-argon';
+    if (s.includes('gemini')) return 'gemini-4-neon';
     return s.replace(/[^a-z0-9_-]/g, '') || 'unknown';
   }
 
@@ -3852,6 +3854,7 @@
       costEstimateBySource: payload.costEstimateBySource || null,
       referenceCost,
       summary,
+      analyticsCalls: Array.isArray(payload.analyticsCalls) ? payload.analyticsCalls : [],
       dailyMap: normalizedMap,
       dailyMapBySource
     };
@@ -4226,6 +4229,8 @@
           remainingFraction: parsedFrac.fraction,
           percentText: formatQuotaPercentText(parsedFrac.fraction),
           isExhausted: parsedFrac.isExhausted,
+          disabled: Boolean(b && b.disabled),
+          disabledReason: String(b?.description || b?.disabledReason || '').trim() || null,
           fractionSource: parsedFrac.source,
           hasResetTime: resetMeta.hasResetTime,
           resetTimeIso: resetMeta.resetTimeIso,
@@ -4243,10 +4248,12 @@
         sharedKey = 'shared_3p_pool';
       } else if (joinedHints.includes('hydrogen') || joinedHints.includes('neon') || joinedHints.includes('flash')) {
         sharedKey = 'shared_gemini_main';
-      } else if (joinedHints.includes('argon')) {
+      } else if (joinedHints.includes('argon') || joinedHints.includes('orchestrator')) {
         sharedKey = 'shared_gemini_argon';
       } else if (joinedHints.includes('carbon')) {
         sharedKey = 'shared_gemini_carbon';
+      } else if (joinedHints.includes('gemini')) {
+        sharedKey = 'shared_gemini_main';
       } else {
         sharedKey = `group_${g.groupId || normalizeModelLookupName(title) || idx}`;
       }
@@ -5211,6 +5218,401 @@
     };
   }
 
+  const ANALYTICS_RETENTION_DAYS = 182;
+  const MAX_STREAMING_TPS_GUARD = 1500;
+
+  function normalizeAnalyticsEffort(raw) {
+    const s = String(raw || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
+    if (!s) return '';
+    if (s === 'low' || s === 'minimal') return 'Low';
+    if (s === 'medium' || s === 'med') return 'Medium';
+    if (s === 'high') return 'High';
+    if (s === 'extrahigh' || s === 'xhigh' || s === 'extra' || s === 'max') return 'Extra High';
+    return '';
+  }
+
+  function resolveAnalyticsCallTimestampMs(call) {
+    if (!call || typeof call !== 'object') return 0;
+    const rawTs = call.timestamp ?? call.ts ?? call.timeMs;
+    if (typeof rawTs === 'number' && Number.isFinite(rawTs) && rawTs > 0) {
+      return rawTs < 1e12 ? Math.round(rawTs * 1000) : Math.round(rawTs);
+    }
+    if (typeof call.created_at === 'string' && call.created_at.trim()) {
+      const p = Date.parse(call.created_at);
+      if (Number.isFinite(p) && p > 0) return p;
+    }
+    if (typeof call.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(call.date.trim())) {
+      const p = Date.parse(call.date.trim() + 'T12:00:00');
+      if (Number.isFinite(p) && p > 0) return p;
+    }
+    return 0;
+  }
+
+  function computeAnalyticsCallFingerprint(call) {
+    if (!call || typeof call !== 'object') return '';
+    if (call.callId && String(call.callId).trim()) {
+      return 'cid:' + String(call.callId).trim();
+    }
+    const tsMs = resolveAnalyticsCallTimestampMs(call);
+    const tsBucket = Math.floor(tsMs / 5000);
+    const model = String(call.modelExactId || call.model || call.modelLabel || '').trim().toLowerCase();
+    const inp = Math.max(0, Math.round(Number(call.inputTokens || 0)));
+    const out = Math.max(0, Math.round(Number(call.outputTokens || 0)));
+    const cache = Math.max(0, Math.round(Number(call.cacheReadTokens ?? call.cacheTokens ?? 0)));
+    const conv = String(call.conversationId || call.cascadeId || '').trim();
+    const step = call.stepIndex !== undefined && call.stepIndex !== null ? String(call.stepIndex) : '';
+    return `fp:${conv}:${step}:${tsBucket}:${model}:${inp}:${out}:${cache}`;
+  }
+
+  function mergeAndDedupeRemoteAnalyticsCalls(localCalls = [], remoteCalls = [], options = {}) {
+    const nowMs = Number.isFinite(Number(options.nowMs)) ? Number(options.nowMs) : Date.now();
+    const retentionDays = Number.isFinite(Number(options.retentionDays)) && Number(options.retentionDays) > 0
+      ? Number(options.retentionDays)
+      : ANALYTICS_RETENTION_DAYS;
+    const cutoffMs = nowMs - retentionDays * 86400000;
+
+    const seenById = new Map();
+    const seenByContent = new Map();
+    const merged = [];
+
+    const ingest = (raw, defaultHost) => {
+      if (!raw || typeof raw !== 'object') return;
+      const tsMs = resolveAnalyticsCallTimestampMs(raw);
+      if (tsMs > 0 && tsMs < cutoffMs) return;
+      const sourceHost = String(raw.sourceHost || defaultHost || 'local').trim() || 'local';
+      const cid = raw.callId ? String(raw.callId).trim() : '';
+      const fp = computeAnalyticsCallFingerprint({ ...raw, callId: '' });
+
+      if (cid && seenById.has(cid)) {
+        const prev = seenById.get(cid);
+        if (prev.sourceHost !== 'local' && sourceHost === 'local') {
+          prev.sourceHost = 'local';
+        }
+        return;
+      }
+      if (fp && seenByContent.has(fp)) {
+        return;
+      }
+
+      const inp = Math.max(0, Math.round(Number(raw.inputTokens || 0)));
+      const out = Math.max(0, Math.round(Number(raw.outputTokens || 0)));
+      const cache = Math.max(0, Math.round(Number(raw.cacheReadTokens ?? raw.cacheTokens ?? 0)));
+      const total = Math.max(0, Math.round(Number(raw.totalTokens ?? (inp + out + cache))));
+      const ttftSec = parseDurationSec(raw.ttftSec ?? raw.ttft ?? raw.timeToFirstToken);
+      const streamingSec = parseDurationSec(raw.streamingSec ?? raw.streamingDuration);
+      let durationSec = parseDurationSec(raw.durationSec);
+      if (durationSec === null && (ttftSec !== null || streamingSec !== null)) {
+        durationSec = Number(((ttftSec || 0) + (streamingSec || 0)).toFixed(3));
+      }
+      let tps = Number.isFinite(Number(raw.tps)) && Number(raw.tps) > 0 ? Number(raw.tps) : null;
+      if (tps === null && out > 0 && streamingSec !== null && streamingSec > 0.05) {
+        tps = Number((out / streamingSec).toFixed(2));
+      }
+      if (tps !== null && tps > MAX_STREAMING_TPS_GUARD) {
+        tps = null;
+      }
+
+      const effort = normalizeAnalyticsEffort(raw.effort || raw.thinkingEffort || raw.reasoningEffort || '');
+      const status = String(raw.status || 'ok').trim().toLowerCase();
+      const errorMessage = String(raw.errorMessage || raw.error || '').trim();
+      const entry = {
+        callId: cid || fp,
+        conversationId: String(raw.conversationId || raw.cascadeId || '').trim() || null,
+        timestamp: tsMs || nowMs,
+        date: raw.date || formatLocalDateStr(new Date(tsMs || nowMs)),
+        model: String(raw.modelLabel || raw.model || raw.modelExactId || 'Unknown').trim(),
+        modelExactId: raw.modelExactId || null,
+        project: String(raw.project || raw.projectName || '').trim() || '未配對專案',
+        effort: effort || null,
+        isSubagent: Boolean(raw.isSubagent || raw.subagent || raw.origin === 'subagent'),
+        inputTokens: inp,
+        outputTokens: out,
+        cacheReadTokens: cache,
+        totalTokens: total,
+        ttftSec,
+        streamingSec,
+        durationSec,
+        tps,
+        status,
+        errorMessage: errorMessage || null,
+        promptPreview: String(raw.promptPreview || raw.summary || '').trim().slice(0, 160),
+        sourceHost
+      };
+      if (cid) seenById.set(cid, entry);
+      if (fp) seenByContent.set(fp, entry);
+      merged.push(entry);
+    };
+
+    for (const c of Array.isArray(localCalls) ? localCalls : []) ingest(c, 'local');
+    for (const c of Array.isArray(remoteCalls) ? remoteCalls : []) ingest(c, c?.sourceHost || 'remote');
+
+    merged.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    return merged;
+  }
+
+  function computeUsageAnalytics(calls = [], options = {}) {
+    const nowMs = Number.isFinite(Number(options.nowMs)) ? Number(options.nowMs) : Date.now();
+    const rangeRaw = String(options.range || '7d').trim().toLowerCase();
+    const rangeMap = { '24h': 1, '7d': 7, '30d': 30, '90d': 90 };
+    const rangeDays = rangeMap[rangeRaw] || 7;
+    const rangeKey = rangeMap[rangeRaw] ? rangeRaw : '7d';
+    const rangeCutoffMs = nowMs - rangeDays * 86400000;
+
+    const filterModel = String(options.model || '').trim().toLowerCase();
+    const filterProject = String(options.project || '').trim().toLowerCase();
+    const filterEffort = normalizeAnalyticsEffort(options.effort || '');
+    const agentScope = String(options.agentScope || 'all').trim().toLowerCase() === 'main' ? 'main' : 'all';
+    const issueFilter = ['all', 'slow', 'error'].includes(String(options.issueFilter || 'all').trim().toLowerCase())
+      ? String(options.issueFilter || 'all').trim().toLowerCase()
+      : 'all';
+    const filterHost = String(options.host || '').trim().toLowerCase();
+    const keyword = String(options.keyword || '').trim().toLowerCase();
+
+    const slowTtftThresholdSec = Number.isFinite(Number(options.slowTtftThresholdSec)) ? Number(options.slowTtftThresholdSec) : 6;
+    const slowDurationThresholdSec = Number.isFinite(Number(options.slowDurationThresholdSec)) ? Number(options.slowDurationThresholdSec) : 30;
+    const slowTpsThreshold = Number.isFinite(Number(options.slowTpsThreshold)) ? Number(options.slowTpsThreshold) : 15;
+
+    const normalized = mergeAndDedupeRemoteAnalyticsCalls(calls, [], { nowMs });
+
+    const facetModels = new Set();
+    const facetProjects = new Set();
+    const facetHosts = new Set(['local']);
+
+    const inRangeAll = [];
+    for (const c of normalized) {
+      if (c.model) facetModels.add(c.model);
+      if (c.project) facetProjects.add(c.project);
+      if (c.sourceHost) facetHosts.add(c.sourceHost);
+      if (c.timestamp >= rangeCutoffMs) {
+        inRangeAll.push(c);
+      }
+    }
+
+    const filtered = [];
+    let totalTokens = 0;
+    let totalInput = 0;
+    let totalOutput = 0;
+    let totalCache = 0;
+    let totalApiCostUSD = 0;
+    let pricedCount = 0;
+    let slowCount = 0;
+    let errorCount = 0;
+    let subagentCount = 0;
+    const ttftSamples = [];
+    const tpsSamples = [];
+    const streamSecSamples = [];
+    const byModelMap = new Map();
+    const byProjectMap = new Map();
+    const byEffortMap = new Map();
+
+    // 7x24 分時段熱力圖矩陣: row 0 = 週一 ... row 6 = 週日, col 0..23 = 小時
+    const hourlyMatrix7x24 = Array.from({ length: 7 }, (_, dayIdx) =>
+      Array.from({ length: 24 }, (_, hour) => ({
+        dayIndex: dayIdx,
+        hour,
+        calls: 0,
+        tokens: 0,
+        ttftSum: 0,
+        ttftCount: 0,
+        tpsSum: 0,
+        tpsCount: 0
+      }))
+    );
+
+    // 26 週（182 天）每日彙總（供 26 週檢視切換使用）
+    const dayTotals26w = new Map();
+
+    for (const c of inRangeAll) {
+      const isError = Boolean(
+        c.errorMessage ||
+        /^(?:error|failed|fail|interrupted|cancelled|timeout|aborted)$/i.test(String(c.status || ''))
+      );
+      const isSlow = Boolean(
+        (c.ttftSec !== null && c.ttftSec >= slowTtftThresholdSec) ||
+        (c.durationSec !== null && c.durationSec >= slowDurationThresholdSec) ||
+        (c.tps !== null && c.tps > 0 && c.tps < slowTpsThreshold && c.outputTokens >= 80)
+      );
+
+      if (filterModel && c.model.toLowerCase() !== filterModel) continue;
+      if (filterProject && c.project.toLowerCase() !== filterProject) continue;
+      if (filterEffort && c.effort !== filterEffort) continue;
+      if (agentScope === 'main' && c.isSubagent) continue;
+      if (filterHost && filterHost !== 'all' && c.sourceHost.toLowerCase() !== filterHost) continue;
+      if (issueFilter === 'slow' && !isSlow) continue;
+      if (issueFilter === 'error' && !isError) continue;
+      if (keyword) {
+        const hay = `${c.model} ${c.project} ${c.promptPreview || ''} ${c.errorMessage || ''} ${c.effort || ''} ${c.sourceHost || ''}`.toLowerCase();
+        if (!hay.includes(keyword)) continue;
+      }
+
+      const costObj = calculateRequestApiCost(
+        {
+          model: c.modelExactId || c.model,
+          inputTokens: c.inputTokens,
+          outputTokens: c.outputTokens,
+          cacheTokens: c.cacheReadTokens,
+          totalTokens: c.totalTokens
+        },
+        { pricingDate: c.date }
+      );
+      const apiCostUSD = costObj && costObj.priced && Number.isFinite(costObj.costUSD) ? costObj.costUSD : 0;
+      if (costObj && costObj.priced) {
+        totalApiCostUSD += apiCostUSD;
+        pricedCount += 1;
+      }
+
+      totalTokens += c.totalTokens;
+      totalInput += c.inputTokens;
+      totalOutput += c.outputTokens;
+      totalCache += c.cacheReadTokens;
+      if (isSlow) slowCount += 1;
+      if (isError) errorCount += 1;
+      if (c.isSubagent) subagentCount += 1;
+      if (c.ttftSec !== null) ttftSamples.push(c.ttftSec);
+      if (c.tps !== null) tpsSamples.push(c.tps);
+      if (c.streamingSec !== null) streamSecSamples.push(c.streamingSec);
+
+      const dt = new Date(c.timestamp);
+      const mondayRow = (dt.getDay() + 6) % 7;
+      const hr = dt.getHours();
+      const cell = hourlyMatrix7x24[mondayRow][hr];
+      cell.calls += 1;
+      cell.tokens += c.totalTokens;
+      if (c.ttftSec !== null) { cell.ttftSum += c.ttftSec; cell.ttftCount += 1; }
+      if (c.tps !== null) { cell.tpsSum += c.tps; cell.tpsCount += 1; }
+
+      const mStat = byModelMap.get(c.model) || { name: c.model, calls: 0, tokens: 0, ttftList: [], tpsList: [], costUSD: 0 };
+      mStat.calls += 1;
+      mStat.tokens += c.totalTokens;
+      mStat.costUSD += apiCostUSD;
+      if (c.ttftSec !== null) mStat.ttftList.push(c.ttftSec);
+      if (c.tps !== null) mStat.tpsList.push(c.tps);
+      byModelMap.set(c.model, mStat);
+
+      const pStat = byProjectMap.get(c.project) || { name: c.project, calls: 0, tokens: 0, costUSD: 0 };
+      pStat.calls += 1;
+      pStat.tokens += c.totalTokens;
+      pStat.costUSD += apiCostUSD;
+      byProjectMap.set(c.project, pStat);
+
+      const effKey = c.effort || '未指定';
+      const eStat = byEffortMap.get(effKey) || { name: effKey, calls: 0, tokens: 0 };
+      eStat.calls += 1;
+      eStat.tokens += c.totalTokens;
+      byEffortMap.set(effKey, eStat);
+
+      filtered.push({
+        ...c,
+        isSlow,
+        isError,
+        apiCostUSD: Number(apiCostUSD.toFixed(6))
+      });
+    }
+
+    // 26 週彙總（不受 24H/7D 區間裁切，仍套用模型/專案/主對話/主機過濾）
+    const cutoff26w = nowMs - 182 * 86400000;
+    for (const c of normalized) {
+      if (c.timestamp < cutoff26w) continue;
+      if (filterModel && c.model.toLowerCase() !== filterModel) continue;
+      if (filterProject && c.project.toLowerCase() !== filterProject) continue;
+      if (filterEffort && c.effort !== filterEffort) continue;
+      if (agentScope === 'main' && c.isSubagent) continue;
+      if (filterHost && filterHost !== 'all' && c.sourceHost.toLowerCase() !== filterHost) continue;
+      const dKey = c.date || formatLocalDateStr(new Date(c.timestamp));
+      const prev = dayTotals26w.get(dKey) || { date: dKey, calls: 0, tokens: 0 };
+      prev.calls += 1;
+      prev.tokens += c.totalTokens;
+      dayTotals26w.set(dKey, prev);
+    }
+
+    let maxCellTok = 0;
+    for (let r = 0; r < 7; r++) {
+      for (let h = 0; h < 24; h++) {
+        if (hourlyMatrix7x24[r][h].tokens > maxCellTok) maxCellTok = hourlyMatrix7x24[r][h].tokens;
+      }
+    }
+    const matrix7x24 = hourlyMatrix7x24.map((row) =>
+      row.map((cell) => {
+        const ratio = maxCellTok > 0 ? cell.tokens / maxCellTok : 0;
+        const level = cell.tokens <= 0 ? 0 : (ratio >= 0.75 ? 4 : ratio >= 0.5 ? 3 : ratio >= 0.25 ? 2 : 1);
+        return {
+          dayIndex: cell.dayIndex,
+          hour: cell.hour,
+          calls: cell.calls,
+          tokens: cell.tokens,
+          level,
+          avgTtftSec: cell.ttftCount > 0 ? Number((cell.ttftSum / cell.ttftCount).toFixed(2)) : null,
+          avgTps: cell.tpsCount > 0 ? Number((cell.tpsSum / cell.tpsCount).toFixed(1)) : null
+        };
+      })
+    );
+
+    const calcP95 = (arr) => {
+      if (!arr.length) return null;
+      const sorted = arr.slice().sort((a, b) => a - b);
+      const idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95));
+      return Number(sorted[idx].toFixed(2));
+    };
+
+    const cacheDenominator = totalInput + totalCache;
+    const cacheHitRate = cacheDenominator > 0 ? Number(((totalCache / cacheDenominator) * 100).toFixed(1)) : 0;
+
+    return {
+      range: rangeKey,
+      generatedAt: new Date(nowMs).toISOString(),
+      filters: {
+        model: filterModel || '',
+        project: filterProject || '',
+        effort: filterEffort || '',
+        agentScope,
+        issueFilter,
+        host: filterHost || 'all',
+        keyword
+      },
+      facets: {
+        models: Array.from(facetModels).sort(),
+        projects: Array.from(facetProjects).sort(),
+        efforts: ['Low', 'Medium', 'High', 'Extra High'],
+        hosts: Array.from(facetHosts).sort()
+      },
+      summary: {
+        totalCalls: filtered.length,
+        totalTokens,
+        inputTokens: totalInput,
+        outputTokens: totalOutput,
+        cacheReadTokens: totalCache,
+        cacheHitRate,
+        medianTtftSec: ttftSamples.length ? Number(computeMedian(ttftSamples).toFixed(2)) : null,
+        p95TtftSec: calcP95(ttftSamples),
+        medianTps: tpsSamples.length ? Number(computeMedian(tpsSamples).toFixed(1)) : null,
+        avgTps: tpsSamples.length ? Number((tpsSamples.reduce((a, b) => a + b, 0) / tpsSamples.length).toFixed(1)) : null,
+        medianStreamingSec: streamSecSamples.length ? Number(computeMedian(streamSecSamples).toFixed(2)) : null,
+        slowCount,
+        errorCount,
+        subagentCount,
+        apiCostUSD: Number(totalApiCostUSD.toFixed(4)),
+        pricedCount
+      },
+      byModel: Array.from(byModelMap.values())
+        .map((m) => ({
+          name: m.name,
+          calls: m.calls,
+          tokens: m.tokens,
+          costUSD: Number(m.costUSD.toFixed(4)),
+          medianTtftSec: m.ttftList.length ? Number(computeMedian(m.ttftList).toFixed(2)) : null,
+          medianTps: m.tpsList.length ? Number(computeMedian(m.tpsList).toFixed(1)) : null
+        }))
+        .sort((a, b) => b.tokens - a.tokens),
+      byProject: Array.from(byProjectMap.values())
+        .map((p) => ({ name: p.name, calls: p.calls, tokens: p.tokens, costUSD: Number(p.costUSD.toFixed(4)) }))
+        .sort((a, b) => b.tokens - a.tokens),
+      byEffort: Array.from(byEffortMap.values()).sort((a, b) => b.calls - a.calls),
+      hourlyMatrix7x24: matrix7x24,
+      weeks26Days: Array.from(dayTotals26w.values()).sort((a, b) => a.date.localeCompare(b.date)),
+      requests: filtered.slice(0, 300)
+    };
+  }
+
   function isValidExternalUrl(rawUrl) {
     if (!rawUrl || typeof rawUrl !== 'string') return false;
     try {
@@ -5313,7 +5715,12 @@
     compareVersions,
     filterReleases,
     findReleaseAsset,
-    isValidExternalUrl
+    isValidExternalUrl,
+    ANALYTICS_RETENTION_DAYS,
+    MAX_STREAMING_TPS_GUARD,
+    normalizeAnalyticsEffort,
+    mergeAndDedupeRemoteAnalyticsCalls,
+    computeUsageAnalytics
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.__AGContextMeterCore = api;
