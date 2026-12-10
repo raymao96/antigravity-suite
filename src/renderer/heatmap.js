@@ -21,18 +21,92 @@
     heatPop.style.opacity = '1';
   }
 
+  function toggleElementClass(node, className, enabled) {
+    if (!node || !className) return;
+    if (node.classList) {
+      if (enabled) node.classList.add(className);
+      else node.classList.remove(className);
+    } else {
+      const cls = String(node.className || '').split(/\s+/).filter(c => c && c !== className);
+      if (enabled) cls.push(className);
+      node.className = cls.join(' ');
+    }
+  }
+
+  function syncDailySelectionAndSummary(list, todayKey) {
+    const validSelected = Boolean(selectedHeatDateKey && list.some(x => x.key === selectedHeatDateKey));
+    if (!validSelected) selectedHeatDateKey = null;
+
+    for (const entry of currentDailyHeatItems) {
+      const isSelected = Boolean(selectedHeatDateKey && entry.key === selectedHeatDateKey);
+      toggleElementClass(entry.cell, 'is-selected', isSelected);
+      if (isSelected) entry.cell?.setAttribute?.('aria-pressed', 'true');
+      else entry.cell?.removeAttribute?.('aria-pressed');
+    }
+
+    if (selectedHeatDateKey) {
+      updateSummaryBar('daily', [selectedHeatDateKey], {
+        scopeLabel: selectedHeatDateKey,
+        isCustomSelection: true
+      });
+      return;
+    }
+
+    const todayIdx = list.findIndex(x => x.key === todayKey);
+    const defaultKeys = todayIdx >= 0
+      ? list.slice(Math.max(0, todayIdx - 6), todayIdx + 1).map(x => x.key)
+      : list.slice(-7).map(x => x.key);
+    updateSummaryBar('daily', defaultKeys, {
+      scopeLabel: todayIdx >= 0 ? '近 7 天' : '窗口末 7 天',
+      isCustomSelection: false
+    });
+  }
+
+  function syncWeeklySelectionAndSummary(weeksData, todayKey) {
+    const selectedWeek = selectedHeatWeekStartKey
+      ? (weeksData.find(w => w.startKey === selectedHeatWeekStartKey) || null)
+      : null;
+    if (!selectedWeek) selectedHeatWeekStartKey = null;
+
+    for (const entry of currentWeeklyHeatItems) {
+      const isSelected = Boolean(selectedHeatWeekStartKey && entry.startKey === selectedHeatWeekStartKey);
+      toggleElementClass(entry.col, 'is-selected', isSelected);
+      if (isSelected) entry.col?.setAttribute?.('aria-pressed', 'true');
+      else entry.col?.removeAttribute?.('aria-pressed');
+    }
+
+    if (selectedWeek) {
+      updateSummaryBar('weekly', selectedWeek.dates, {
+        scopeLabel: selectedWeek.rangeLabel,
+        isCustomSelection: true
+      });
+      return;
+    }
+
+    const todayWeek = weeksData.find(w => w.dates.includes(todayKey)) || null;
+    const defaultWeek = todayWeek || weeksData[weeksData.length - 1];
+    updateSummaryBar('weekly', defaultWeek ? defaultWeek.dates : [], {
+      scopeLabel: todayWeek ? '本周' : '窗口末周',
+      isCustomSelection: false
+    });
+  }
+
+  function resetHeatSummarySelection() {
+    selectedHeatDateKey = null;
+    selectedHeatWeekStartKey = null;
+    hidePopover();
+    if (activeHeatView === 'daily' || activeHeatView === 'weekly') {
+      renderActiveHeatView(true);
+    } else {
+      updateSummaryBar(activeHeatView, []);
+    }
+  }
+
   function renderHeatmapGrid(forceRebuild = false) {
     const colsBox = el('h-grid-cols');
     const monthsBox = el('h-months');
     if (!colsBox || !monthsBox) return;
     const win = computeTimelineWindow();
-    const sig = `${win.firstStr}:${formatLocalYmd(win.winStart)}:${Object.keys(ANTIGRAVITY_TOKEN_DATA.dailyMap).length}`;
-    if (!forceRebuild && colsBox.children.length > 0 && colsBox.getAttribute('data-sig') === sig) return;
-
-    colsBox.replaceChildren();
-    monthsBox.replaceChildren();
-    colsBox.setAttribute('data-sig', sig);
-
     const todayKey = formatLocalYmd(win.today);
     const list = [];
     for (let i = 0; i < win.totalDays; i++) {
@@ -42,6 +116,17 @@
       const rec = ANTIGRAVITY_TOKEN_DATA.dailyMap[key];
       list.push({ date: d, key, tokens: rec ? rec.total : 0, rec, isFuture, isToday: key === todayKey });
     }
+
+    const sig = `${win.firstStr}:${formatLocalYmd(win.winStart)}:${activeTokenSource}:${Object.keys(ANTIGRAVITY_TOKEN_DATA.dailyMap).length}`;
+    if (!forceRebuild && colsBox.children.length > 0 && colsBox.getAttribute('data-sig') === sig) {
+      syncDailySelectionAndSummary(list, todayKey);
+      return;
+    }
+
+    colsBox.replaceChildren();
+    monthsBox.replaceChildren();
+    colsBox.setAttribute('data-sig', sig);
+    currentDailyHeatItems = [];
 
     const monthMarkers = [];
     let lastM = -1;
@@ -92,8 +177,13 @@
 
         cell.addEventListener('mouseenter', showPop);
         cell.addEventListener('mouseleave', hidePopover);
-        cell.addEventListener('click', showPop);
+        cell.addEventListener('click', () => {
+          showPop();
+          selectedHeatDateKey = (selectedHeatDateKey === item.key) ? null : item.key;
+          syncDailySelectionAndSummary(list, todayKey);
+        });
 
+        currentDailyHeatItems.push({ key: item.key, cell });
         col.appendChild(cell);
       });
       colsBox.appendChild(col);
@@ -107,7 +197,7 @@
       monthsBox.appendChild(lbl);
     });
 
-    updateSummaryBar('daily', list.map(x => x.key));
+    syncDailySelectionAndSummary(list, todayKey);
   }
 
   function renderHeatmap7x24() {
@@ -171,10 +261,12 @@
     const box = el('h-weekly-box');
     if (!box) return;
     box.replaceChildren();
+    currentWeeklyHeatItems = [];
 
     const scale = getEffectiveHeatmapScale();
     const [cEmpty, c1, c2, c3, c4] = scale;
     const win = computeTimelineWindow();
+    const todayKey = formatLocalYmd(win.today);
     const totalWeeks = 52;
     const weeksData = [];
     let max = 1;
@@ -182,16 +274,22 @@
     for (let c = 0; c < totalWeeks; c++) {
       let sum = 0;
       let sDate = null, eDate = null;
+      const dates = [];
       for (let r = 0; r < 7; r++) {
         const d = addDays(win.winStart, c * 7 + r);
         const k = formatLocalYmd(d);
+        dates.push(k);
         if (!sDate) sDate = d;
         eDate = d;
         const rec = ANTIGRAVITY_TOKEN_DATA.dailyMap[k];
         if (rec) sum += rec.total;
       }
       if (sum > max) max = sum;
-      weeksData.push({ sum, sDate, eDate, startKey: formatLocalYmd(sDate) });
+      const startKey = formatLocalYmd(sDate);
+      const rangeLabel = sDate.getFullYear() === eDate.getFullYear()
+        ? `${formatDotYmd(sDate)}–${formatDotYmd(eDate).slice(5)}`
+        : `${formatDotYmd(sDate)}–${formatDotYmd(eDate)}`;
+      weeksData.push({ sum, sDate, eDate, startKey, rangeLabel, dates });
     }
 
     weeksData.forEach(w => {
@@ -211,11 +309,9 @@
         let costStr = '';
         let detHtml = '<span>周累计</span>';
         if (showCost) {
-          const weekDates = [];
-          for (let r = 0; r < 7; r++) weekDates.push(formatLocalYmd(addDays(w.sDate, r)));
-          const costAgg = calculateIntervalCost(ANTIGRAVITY_TOKEN_DATA.dailyMap, weekDates, activeCostModel, {
+          const costAgg = calculateIntervalCost(ANTIGRAVITY_TOKEN_DATA.dailyMap, w.dates, activeCostModel, {
             mode: activeCostMode,
-            todayStr: formatLocalYmd(win.today)
+            todayStr: todayKey
           });
           costStr = costAgg.totalCostUSD > 0 ? ` · ${formatIdentifiedCost(costAgg, costAgg.totalTokens)}` : (costAgg.totalTokens ? ' · 未计价' : '');
           detHtml = `<span>每周总量 (折合日均 $${costAgg.totalTokens && !costAgg.pricedCount ? '--' : costAgg.dailyAverageUSD.toFixed(2)})</span>`;
@@ -230,14 +326,17 @@
 
       col.addEventListener('mouseenter', showPop);
       col.addEventListener('mouseleave', hidePopover);
-      col.addEventListener('click', showPop);
+      col.addEventListener('click', () => {
+        showPop();
+        selectedHeatWeekStartKey = (selectedHeatWeekStartKey === w.startKey) ? null : w.startKey;
+        syncWeeklySelectionAndSummary(weeksData, todayKey);
+      });
 
+      currentWeeklyHeatItems.push({ startKey: w.startKey, col });
       box.appendChild(col);
     });
 
-    const allWinDates = [];
-    for (let i = 0; i < win.totalDays; i++) allWinDates.push(formatLocalYmd(addDays(win.winStart, i)));
-    updateSummaryBar('weekly', allWinDates);
+    syncWeeklySelectionAndSummary(weeksData, todayKey);
   }
 
   function renderHeatmapCum() {
@@ -349,13 +448,15 @@
     updateSummaryBar('cum', allWinDates);
   }
 
-  function updateSummaryBar(viewType, dateKeys = []) {
+  function updateSummaryBar(viewType, dateKeys = [], options = {}) {
     const sumTokensEl = el('h-sum-tokens');
     const sumCostEl = el('h-sum-cost');
     const sumDailyAvgEl = el('h-sum-daily-avg');
     const sumActiveAvgEl = el('h-sum-active-avg');
     const subRatioWrapEl = el('h-sum-sub-ratio-wrap');
     const subRatioEl = el('h-sum-sub-ratio');
+    const sumScopeEl = el('h-sum-scope');
+    const sumResetBtn = el('h-sum-reset');
     if (!sumTokensEl || !sumCostEl) return;
 
     const win = computeTimelineWindow();
@@ -365,7 +466,30 @@
       todayStr
     });
 
+    const scopeLabel = typeof options?.scopeLabel === 'string' ? options.scopeLabel.trim() : '';
+    const isCustomSelection = Boolean(options?.isCustomSelection);
+    if (sumScopeEl) {
+      if (scopeLabel) {
+        sumScopeEl.textContent = scopeLabel;
+        sumScopeEl.style.display = 'inline-flex';
+        toggleElementClass(sumScopeEl, 'is-custom', isCustomSelection);
+      } else {
+        sumScopeEl.textContent = '';
+        sumScopeEl.style.display = 'none';
+        toggleElementClass(sumScopeEl, 'is-custom', false);
+      }
+    }
+    if (sumResetBtn) {
+      sumResetBtn.style.display = isCustomSelection ? 'inline-flex' : 'none';
+    }
+
     sumTokensEl.textContent = `${fmtYi(costAgg.totalTokens)} Tokens`;
+    const sumCostTitle = formatIdentifiedCostTitle(costAgg, costAgg.totalTokens, { includeDailyAvg: true });
+    sumCostEl.title = sumCostTitle;
+    if (typeof sumCostEl.setAttribute === 'function') {
+      if (sumCostTitle) sumCostEl.setAttribute('title', sumCostTitle);
+      else sumCostEl.removeAttribute?.('title');
+    }
     sumCostEl.textContent = formatIdentifiedCost(costAgg, costAgg.totalTokens);
     sumDailyAvgEl.textContent = costAgg.totalTokens && !costAgg.pricedCount ? '--' : `$${costAgg.dailyAverageUSD.toFixed(2)}`;
     sumActiveAvgEl.textContent = costAgg.totalTokens && !costAgg.pricedCount ? '--' : `$${costAgg.activeDailyAverageUSD.toFixed(2)} (${costAgg.activeDays}天)`;

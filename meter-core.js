@@ -3728,7 +3728,15 @@
       };
     }
 
-    const todayStr = options.todayStr || (new Date()).toISOString().slice(0, 10);
+    const todayStr = typeof options.todayStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(options.todayStr)
+      ? options.todayStr
+      : (new Date()).toISOString().slice(0, 10);
+    const [tY, tM, tD] = todayStr.split('-').map(Number);
+    const todayUtc = new Date(Date.UTC(tY, tM - 1, tD));
+    const dayOfWeek = todayUtc.getUTCDay();
+    const diffFromMon = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+    const weekStartDate = new Date(Date.UTC(tY, tM - 1, tD - diffFromMon)).toISOString().slice(0, 10);
+    const weekEndDate = todayStr;
     const currentMonthPrefix = todayStr.slice(0, 7);
     const currentYearPrefix = todayStr.slice(0, 4);
 
@@ -3737,6 +3745,8 @@
     let totalOutputTokens = 0;
     let totalCacheTokens = 0;
     let todayTokens = 0;
+    let weekTokens = 0;
+    let weekActiveDays = 0;
     let monthTokens = 0;
     let yearTokens = 0;
     let currentMonthInput = 0;
@@ -3752,6 +3762,10 @@
       totalCacheTokens += rec.cache;
 
       if (k === todayStr) todayTokens += rec.total;
+      if (k >= weekStartDate && k <= weekEndDate) {
+        weekTokens += rec.total;
+        if (rec.total > 0) weekActiveDays++;
+      }
       if (k.startsWith(currentMonthPrefix)) {
         monthTokens += rec.total;
         currentMonthInput += rec.input;
@@ -3769,6 +3783,8 @@
       if (Number(rawSum.totalOutputTokens) > totalOutputTokens) totalOutputTokens = Number(rawSum.totalOutputTokens);
       if (Number(rawSum.totalCacheTokens) > totalCacheTokens) totalCacheTokens = Number(rawSum.totalCacheTokens);
       if (Number(rawSum.grandTotalTokens) > grandTotalTokens) grandTotalTokens = Number(rawSum.grandTotalTokens);
+      if (Number(rawSum.weekTokens) > weekTokens) weekTokens = Number(rawSum.weekTokens);
+      if (Number(rawSum.weekActiveDays) > weekActiveDays) weekActiveDays = Number(rawSum.weekActiveDays);
       if (Number(rawSum.currentMonthInput) > currentMonthInput) currentMonthInput = Number(rawSum.currentMonthInput);
       if (Number(rawSum.currentMonthOutput) > currentMonthOutput) currentMonthOutput = Number(rawSum.currentMonthOutput);
       if (Number(rawSum.currentMonthCache) > currentMonthCache) currentMonthCache = Number(rawSum.currentMonthCache);
@@ -3802,6 +3818,10 @@
       totalOutputTokens,
       totalCacheTokens,
       todayTokens,
+      weekTokens,
+      weekActiveDays,
+      weekStartDate,
+      weekEndDate,
       monthTokens,
       yearTokens,
       currentMonthInput,

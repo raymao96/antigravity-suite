@@ -1522,3 +1522,64 @@ test('identified model costs add across dates and leave missing usage unpriced',
   assert.equal(missing.unpricedTokens, 300);
   assert.equal(missing.missingPricing, true);
 });
+
+test('normalizeTokenHistoryPayload computes natural-week stats across year/month boundaries, sources, and empty records', () => {
+  const { normalizeTokenHistoryPayload } = require('../meter-core');
+
+  // 1. 跨年自然週：2026-01-01 為週四，本週應自 2025-12-29（週一）起算至 2026-01-01
+  const crossYearRes = normalizeTokenHistoryPayload({
+    dailyMap: {
+      '2025-12-28': { total: 900, input: 600, output: 200, cache: 100 }, // 上週日，不計入本週
+      '2025-12-29': { total: 100, input: 60, output: 20, cache: 20 },
+      '2025-12-31': { total: 200, input: 120, output: 40, cache: 40 },
+      '2026-01-01': { total: 300, input: 180, output: 60, cache: 60 },
+      '2026-01-02': { total: 999, input: 500, output: 300, cache: 199 } // 未來日期，不計入本週
+    }
+  }, { todayStr: '2026-01-01' });
+
+  assert.equal(crossYearRes.summary.weekStartDate, '2025-12-29');
+  assert.equal(crossYearRes.summary.weekEndDate, '2026-01-01');
+  assert.equal(crossYearRes.summary.weekTokens, 600);
+  assert.equal(crossYearRes.summary.weekActiveDays, 3);
+  assert.equal(crossYearRes.summary.todayTokens, 300);
+
+  // 2. 月初自然週與星期日邊界：2026-12-06（週日）起自 2026-11-30（週一），零用量日不計入活躍天數
+  const monthBoundaryRes = normalizeTokenHistoryPayload({
+    dailyMap: {
+      '2026-11-29': { total: 500, input: 500 },
+      '2026-11-30': { total: 150, input: 150 },
+      '2026-12-01': { total: 0, input: 0 },
+      '2026-12-06': { total: 250, input: 250 }
+    }
+  }, { todayStr: '2026-12-06' });
+
+  assert.equal(monthBoundaryRes.summary.weekStartDate, '2026-11-30');
+  assert.equal(monthBoundaryRes.summary.weekEndDate, '2026-12-06');
+  assert.equal(monthBoundaryRes.summary.weekTokens, 400);
+  assert.equal(monthBoundaryRes.summary.weekActiveDays, 2);
+
+  // 3. 來源切換（desktop / cli）各自獨立統計本週數據
+  const multiSourcePayload = {
+    dailyMapBySource: {
+      all: { '2026-12-07': { total: 700 }, '2026-12-10': { total: 300 } },
+      desktop: { '2026-12-07': { total: 500 }, '2026-12-10': { total: 100 } },
+      cli: { '2026-12-07': { total: 200 }, '2026-12-10': { total: 200 } }
+    }
+  };
+  const desktopNorm = normalizeTokenHistoryPayload(multiSourcePayload, { source: 'desktop', todayStr: '2026-12-10' });
+  const cliNorm = normalizeTokenHistoryPayload(multiSourcePayload, { source: 'cli', todayStr: '2026-12-10' });
+  assert.equal(desktopNorm.summary.weekStartDate, '2026-12-07');
+  assert.equal(desktopNorm.summary.weekTokens, 600);
+  assert.equal(desktopNorm.summary.weekActiveDays, 2);
+  assert.equal(cliNorm.summary.weekTokens, 400);
+  assert.equal(cliNorm.summary.weekActiveDays, 2);
+
+  // 4. 空紀錄或無本週紀錄時安全回傳 0
+  const emptyRes = normalizeTokenHistoryPayload({
+    dailyMap: { '2026-11-01': { total: 800 } }
+  }, { todayStr: '2026-12-10' });
+  assert.equal(emptyRes.summary.weekStartDate, '2026-12-07');
+  assert.equal(emptyRes.summary.weekEndDate, '2026-12-10');
+  assert.equal(emptyRes.summary.weekTokens, 0);
+  assert.equal(emptyRes.summary.weekActiveDays, 0);
+});

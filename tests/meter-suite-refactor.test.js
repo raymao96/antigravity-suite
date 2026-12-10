@@ -1679,14 +1679,21 @@ test('需求 5d: 移除独立汉化悬浮图标，设置下拉框同步切换 an
   const networkTabBtn = shadow.getElementById('settings-tab-btn-network');
   assert.ok(settingsPanel && appearanceTabBtn && networkTabBtn, '应渲染统一设置面板与分页按钮');
 
-  const getTokenCardPairs = () => shadow.querySelectorAll('#token-stat-cards .t-card-lbl')
-    .map(lbl => lbl.querySelectorAll('span').map(sp => sp.textContent.trim()));
-  assert.deepEqual(getTokenCardPairs(), [
-    ['處理 Token 總數', '總計'],
-    ['今日使用', '今日'],
-    ['本月使用', '本月'],
-    ['年度使用', '本年']
-  ], '默认 zh-TW 下 Token 概览卡片右上角标签应显示繁体中文');
+  const getTokenCardLabels = () => shadow.querySelectorAll('#token-stat-cards .t-card-lbl')
+    .map(lbl => lbl.textContent.trim());
+  assert.equal(shadow.querySelectorAll('#token-stat-cards .t-card-lbl span').length, 0, '统计卡片标题不应保留右侧重复小标签');
+  assert.ok(!shadow.getElementById('token-stat-cards')?.textContent.includes('含快取讀取') &&
+    !shadow.getElementById('token-stat-cards')?.textContent.includes('含缓存读取'), '统计卡片不应再独立换行显示含快取读取副文字');
+  assert.deepEqual(getTokenCardLabels(), [
+    'Token 總計（含快取）',
+    '今日使用',
+    '本週使用',
+    '本月使用',
+    '年度使用'
+  ], '默认 zh-TW 下 Token 概览卡片标题应显示简洁单行繁体中文');
+
+  const sumCostNode = shadow.getElementById('h-sum-cost');
+  assert.equal(sumCostNode?.textContent.trim(), '≈ US$0.00', '初始预估费用占位文字应为 ≈ US$0.00');
 
   api.setLocale('en');
   assert.equal(env.win.__antigravityZhGetLang?.(), 'en');
@@ -1695,12 +1702,13 @@ test('需求 5d: 移除独立汉化悬浮图标，设置下拉框同步切换 an
   assert.ok(settingsPanel.querySelector('.panel-title')?.textContent?.includes('Antigravity Suite Feature Settings'), '#panel-settings 标题应实时切换为英文');
   assert.equal(appearanceTabBtn.textContent.trim(), '🌐 Language & Appearance', '首页分页按钮应实时切换为英文');
   assert.equal(networkTabBtn.textContent.trim(), '🧰 Terminal & Network', '终端与网络分页按钮应实时切换为英文');
-  assert.deepEqual(getTokenCardPairs(), [
-    ['Total Processed', 'Total'],
-    ["Today's Usage", 'Today'],
-    ['This Month', 'Month'],
-    ['This Year', 'Year']
-  ], 'English 模式下 Token 概览卡片标签与右上角标记应实时切换为英文');
+  assert.deepEqual(getTokenCardLabels(), [
+    'Total Tokens (Cache)',
+    "Today's Usage",
+    'This Week',
+    'This Month',
+    'This Year'
+  ], 'English 模式下 Token 概览卡片标题应实时切换为简洁英文');
 
   api.setLocale('zh-CN');
   assert.equal(env.win.__antigravityZhGetLang?.(), 'zh');
@@ -1709,12 +1717,30 @@ test('需求 5d: 移除独立汉化悬浮图标，设置下拉框同步切换 an
   assert.ok(settingsPanel.querySelector('.panel-title')?.textContent?.includes('Antigravity Suite 功能设置'), '#panel-settings 标题应实时恢复为中文');
   assert.equal(appearanceTabBtn.textContent.trim(), '🌐 语言与外观', '首页分页按钮应实时恢复为中文');
   assert.equal(networkTabBtn.textContent.trim(), '🧰 终端与网络', '终端与网络分页按钮应实时恢复为中文');
-  assert.deepEqual(getTokenCardPairs(), [
-    ['处理 Token 总数', '总计'],
-    ['今日使用', '今日'],
-    ['本月使用', '本月'],
-    ['年度使用', '本年']
-  ], '切回 zh-CN 应还原 Token 概览卡片中文标签');
+  assert.deepEqual(getTokenCardLabels(), [
+    'Token 总计（含缓存）',
+    '今日使用',
+    '本周使用',
+    '本月使用',
+    '年度使用'
+  ], '切回 zh-CN 应还原 Token 概览卡片简洁中文标题');
+
+  // 校验 ≈ US$... · 部分未计价 与 未计价 在三语系下的切换
+  sumCostNode.textContent = '≈ US$12.34 · 部分未计价';
+  api.setLocale('zh-TW');
+  assert.equal(sumCostNode.textContent.trim(), '≈ US$12.34 · 部分未計價');
+  api.setLocale('en');
+  assert.equal(sumCostNode.textContent.trim(), '≈ US$12.34 · Partial unpriced');
+  api.setLocale('zh-CN');
+  assert.equal(sumCostNode.textContent.trim(), '≈ US$12.34 · 部分未计价');
+
+  sumCostNode.textContent = '未计价';
+  api.setLocale('zh-TW');
+  assert.equal(sumCostNode.textContent.trim(), '未計價');
+  api.setLocale('en');
+  assert.equal(sumCostNode.textContent.trim(), 'Unpriced');
+  api.setLocale('zh-CN');
+  assert.equal(sumCostNode.textContent.trim(), '未计价');
 
   // 多语言注册扩展能力校验
   assert.equal(api.registerLocale({ code: 'ja', label: '日本語 · Japanese', capsuleLang: 'en', hansCode: 'en' }), true);

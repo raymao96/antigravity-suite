@@ -765,29 +765,34 @@
       <div id="tokens-main-view">
         <div class="token-stat-cards" id="token-stat-cards">
           <div class="t-card">
-            <div class="t-card-lbl"><span>处理 Token 总数</span><span style="color:var(--ag-text-muted)">总计</span></div>
-            <div style="font-size:11px;color:var(--ag-text-muted);margin:-2px 0 4px">含缓存读取</div>
+            <div class="t-card-lbl">Token 总计（含缓存）</div>
             <div class="t-card-val" id="t-total-val">--</div>
             <div class="t-card-sub" id="t-total-sub">读取中...</div>
-            <div class="t-card-cost" id="t-total-cost">≈ $0.00 (¥0.00) · 日均 $0.00</div>
+            <div class="t-card-cost" id="t-total-cost">≈ US$0.00</div>
           </div>
           <div class="t-card">
-            <div class="t-card-lbl"><span>今日使用</span><span style="color:var(--ag-text-muted)">今日</span></div>
+            <div class="t-card-lbl">今日使用</div>
             <div class="t-card-val" id="t-today-val">--</div>
             <div class="t-card-sub" id="t-today-sub">读取中...</div>
-            <div class="t-card-cost" id="t-today-cost">≈ $0.00 (¥0.00)</div>
+            <div class="t-card-cost" id="t-today-cost">≈ US$0.00</div>
           </div>
           <div class="t-card">
-            <div class="t-card-lbl"><span>本月使用</span><span style="color:var(--ag-text-muted)">本月</span></div>
+            <div class="t-card-lbl">本周使用</div>
+            <div class="t-card-val" id="t-week-val">--</div>
+            <div class="t-card-sub" id="t-week-sub">读取中...</div>
+            <div class="t-card-cost" id="t-week-cost">≈ US$0.00</div>
+          </div>
+          <div class="t-card">
+            <div class="t-card-lbl">本月使用</div>
             <div class="t-card-val" id="t-month-val">--</div>
             <div class="t-card-sub" id="t-month-sub">读取中...</div>
-            <div class="t-card-cost" id="t-month-cost">≈ $0.00 (¥0.00) · 日均 $0.00</div>
+            <div class="t-card-cost" id="t-month-cost">≈ US$0.00</div>
           </div>
           <div class="t-card">
-            <div class="t-card-lbl"><span>年度使用</span><span style="color:var(--ag-text-muted)">本年</span></div>
+            <div class="t-card-lbl">年度使用</div>
             <div class="t-card-val" id="t-year-val">--</div>
             <div class="t-card-sub" id="t-year-sub">读取中...</div>
-            <div class="t-card-cost" id="t-year-cost">≈ $0.00 (¥0.00) · 日均 $0.00</div>
+            <div class="t-card-cost" id="t-year-cost">≈ US$0.00</div>
           </div>
         </div>
 
@@ -830,11 +835,13 @@
         <div id="h-summary-bar" class="heat-summary-bar">
           <div class="heat-sum-item">
             <span class="heat-sum-label">区间合计:</span>
+            <span id="h-sum-scope" class="heat-sum-scope" style="display:none"></span>
             <span id="h-sum-tokens" class="heat-sum-val">-- Tokens</span>
+            <button id="h-sum-reset" class="heat-sum-reset-btn" type="button" style="display:none" title="显示默认区间">重设</button>
           </div>
           <div class="heat-sum-item" data-cost-metric="true">
             <span class="heat-sum-label">预估费用:</span>
-            <span id="h-sum-cost" class="heat-sum-val">≈ $0.00 (¥0.00)</span>
+            <span id="h-sum-cost" class="heat-sum-val">≈ US$0.00</span>
           </div>
           <div class="heat-sum-item" data-cost-metric="true">
             <span class="heat-sum-label">折合每天:</span>

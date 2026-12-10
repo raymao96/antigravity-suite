@@ -1503,16 +1503,17 @@ test('all-period reference cost and source switching reactivity on cards & popov
 
   const tTotalCost = h.elements.get('t-total-cost');
   assert.ok(tTotalCost, 'Total cost element exists');
-  assert.match(tTotalCost.textContent, /≈ \$5\.00/);
-  assert.match(tTotalCost.textContent, /日均/);
+  assert.equal(tTotalCost.textContent, '≈ US$5.00');
+  assert.doesNotMatch(tTotalCost.textContent, /日均|NT\$|¥|\(/);
+  assert.match(tTotalCost.title, /日均 US\$/);
   h.elements.get('h-tab-yearly').click();
-  assert.match(h.elements.get('h-sum-cost').textContent, /≈ \$5\.00/);
+  assert.equal(h.elements.get('h-sum-cost').textContent, '≈ US$5.00');
   h.elements.get('h-tab-cum').click();
-  assert.match(h.elements.get('h-sum-cost').textContent, /≈ \$5\.00/);
+  assert.equal(h.elements.get('h-sum-cost').textContent, '≈ US$5.00');
 
   h.elements.get('src-tab-desktop').click();
-  assert.match(tTotalCost.textContent, /≈ \$1\.50/);
-  assert.match(h.elements.get('h-sum-cost').textContent, /≈ \$1\.50/);
+  assert.equal(tTotalCost.textContent, '≈ US$1.50');
+  assert.equal(h.elements.get('h-sum-cost').textContent, '≈ US$1.50');
 
   api.dispose();
 });
@@ -1898,6 +1899,249 @@ test('ELV-93 SVG hourglass wait state and 2.33/2.34 marketplace avoidance with /
     return prevQsa ? prevQsa.call(h.sandbox.document, sel) : [];
   };
   assert.equal(api.isMarketplaceActiveForTest(), false);
+
+  api.dispose();
+});
+
+test('weekly stat card, default 7d/1w summary bar scope, interactive day/week selection, reset & source/tab/page cleanup', () => {
+  const path = require('node:path');
+  const templateHtml = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'template.html'), 'utf8');
+  const stylesCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
+
+  // 1. 驗證模板與樣式包含 5 張精簡統計卡片（單一標題、US$ 佔位）與摘要列範圍／重設控制項
+  assert.match(templateHtml, /<div class="t-card-lbl">Token 总计（含缓存）<\/div>/);
+  assert.doesNotMatch(templateHtml, /id="token-stat-cards"[\s\S]*?含缓存读取/);
+  assert.match(templateHtml, /id="t-total-cost">≈ US\$0\.00</);
+  assert.match(templateHtml, /id="t-today-val"[\s\S]*id="t-week-val"[\s\S]*id="t-month-val"/);
+  assert.match(templateHtml, /id="t-week-sub"/);
+  assert.match(templateHtml, /id="t-week-cost">≈ US\$0\.00</);
+  assert.match(templateHtml, /id="h-sum-cost"[^>]*>≈ US\$0\.00</);
+  assert.match(templateHtml, /id="h-sum-scope"/);
+  assert.match(templateHtml, /id="h-sum-reset"/);
+  assert.match(stylesCss, /\.token-stat-cards\{[^}]*repeat\(5,minmax\(0,1fr\)\)/);
+  assert.match(stylesCss, /\.heat-cell\.is-selected/);
+  assert.match(stylesCss, /\.w-bar-col\.is-selected/);
+
+  const h = harness();
+  h.sandbox.localStorage = { getItem: (k) => (k === 'ag_suite_base_currency' ? 'TWD' : null), setItem() {}, removeItem() {} };
+  const api = h.sandbox.__AGContextMeter;
+
+  const fmtLocal = d => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const addD = n => new Date(today.getFullYear(), today.getMonth(), today.getDate() + n);
+
+  const todayStr = fmtLocal(today);
+  const recentStr = fmtLocal(addD(-3)); // 近 7 天內
+  const oldStr = fmtLocal(addD(-21)); // 3 週前，非近 7 天且非本週
+  const firstUseStr = fmtLocal(addD(-30));
+
+  const dow = today.getDay();
+  const diffFromMon = dow === 0 ? 6 : dow - 1;
+  const weekStartStr = fmtLocal(addD(-diffFromMon));
+
+  const expectedWeekAllTokens = 200000 + (recentStr >= weekStartStr ? 100000 : 0);
+  const expectedWeekDesktopTokens = 120000 + (recentStr >= weekStartStr ? 60000 : 0);
+
+  const payload = {
+    firstUseDate: firstUseStr,
+    dailyMap: {
+      [todayStr]: { input: 160000, cache: 20000, output: 20000, total: 200000 },
+      [recentStr]: { input: 80000, cache: 10000, output: 10000, total: 100000 },
+      [oldStr]: { input: 400000, cache: 50000, output: 50000, total: 500000 }
+    },
+    dailyMapBySource: {
+      all: {
+        [todayStr]: { input: 160000, cache: 20000, output: 20000, total: 200000 },
+        [recentStr]: { input: 80000, cache: 10000, output: 10000, total: 100000 },
+        [oldStr]: { input: 400000, cache: 50000, output: 50000, total: 500000 }
+      },
+      desktop: {
+        [todayStr]: { input: 100000, cache: 10000, output: 10000, total: 120000 },
+        [recentStr]: { input: 50000, cache: 5000, output: 5000, total: 60000 },
+        [oldStr]: { input: 200000, cache: 25000, output: 25000, total: 250000 }
+      },
+      cli: {
+        [todayStr]: { input: 60000, cache: 10000, output: 10000, total: 80000 },
+        [recentStr]: { input: 30000, cache: 5000, output: 5000, total: 40000 },
+        [oldStr]: { input: 200000, cache: 25000, output: 25000, total: 250000 }
+      }
+    },
+    costEstimateByDay: {
+      all: {
+        [todayStr]: { pricedCostUSD: 2.0, pricedRequestsCount: 1, pricedTokens: 200000 },
+        [recentStr]: { pricedCostUSD: 1.0, pricedRequestsCount: 1, pricedTokens: 100000 },
+        [oldStr]: { pricedCostUSD: 5.0, pricedRequestsCount: 1, pricedTokens: 500000 }
+      },
+      desktop: {
+        [todayStr]: { pricedCostUSD: 1.2, pricedRequestsCount: 1, pricedTokens: 120000 },
+        [recentStr]: { pricedCostUSD: 0.6, pricedRequestsCount: 1, pricedTokens: 60000 },
+        [oldStr]: { pricedCostUSD: 2.5, pricedRequestsCount: 1, pricedTokens: 250000 }
+      },
+      cli: {
+        [todayStr]: { pricedCostUSD: 0.8, pricedRequestsCount: 1, pricedTokens: 80000 },
+        [recentStr]: { pricedCostUSD: 0.4, pricedRequestsCount: 1, pricedTokens: 40000 },
+        [oldStr]: { pricedCostUSD: 2.5, pricedRequestsCount: 1, pricedTokens: 250000 }
+      }
+    }
+  };
+
+  api.applyTokenHistoryPayload(payload);
+
+  // 2. 驗證上方 5 張統計卡片費用皆只顯示 ≈ US$X.XX（無括號換算與截斷後綴），懸浮 title 保留明細
+  const fmtCard = n => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${(n / 1e3).toFixed(1)}K`);
+  assert.equal(h.elements.get('t-week-val').textContent, fmtCard(expectedWeekAllTokens));
+  assert.match(h.elements.get('t-week-sub').textContent, /天 · 日均/);
+  for (const costId of ['t-total-cost', 't-today-cost', 't-week-cost', 't-month-cost', 't-year-cost']) {
+    const cEl = h.elements.get(costId);
+    assert.match(cEl.textContent, /^≈ US\$\d+\.\d{2}$/, `${costId} 應只顯示 ≈ US$X.XX`);
+    assert.doesNotMatch(cEl.textContent, /\(|NT\$|¥|日均|部分未计价/, `${costId} 不得含括號幣別或截斷後綴`);
+    assert.match(cEl.title, /NT\$/, `${costId} title 應保留本地幣別換算供懸浮檢視`);
+  }
+
+  // 3. 驗證「每天」分頁預設摘要列為近 7 天（300K，不等於全量 800K）
+  const sumTokensEl = h.elements.get('h-sum-tokens');
+  const sumCostEl = h.elements.get('h-sum-cost');
+  const sumScopeEl = h.elements.get('h-sum-scope');
+  const sumResetBtn = h.elements.get('h-sum-reset');
+  assert.equal(sumScopeEl.textContent, '近 7 天');
+  assert.equal(sumScopeEl.style.display, 'inline-flex');
+  assert.equal(sumResetBtn.style.display, 'none');
+  assert.equal(sumTokensEl.textContent, '300K Tokens');
+  assert.equal(sumCostEl.textContent, '≈ US$3.00');
+  assert.doesNotMatch(sumCostEl.textContent, /\(|NT\$|¥/);
+
+  // 4. 點選單日（oldStr）連動更新，再次點擊取消，再點後點重設恢復
+  const findDailyCell = dateKey => {
+    for (const col of h.elements.get('h-grid-cols').children) {
+      for (const cell of col.children) {
+        if (cell.getAttribute('data-date') === dateKey) return cell;
+      }
+    }
+    return null;
+  };
+  const oldCell = findDailyCell(oldStr);
+  assert.ok(oldCell, 'target historical day cell exists');
+
+  oldCell.click();
+  assert.equal(oldCell.classList.contains('is-selected'), true);
+  assert.equal(sumScopeEl.textContent, oldStr);
+  assert.equal(sumResetBtn.style.display, 'inline-flex');
+  assert.equal(sumTokensEl.textContent, '500K Tokens');
+  assert.equal(sumCostEl.textContent, '≈ US$5.00');
+
+  // 再次點擊同一日格子 -> 恢復預設近 7 天
+  oldCell.click();
+  assert.equal(oldCell.classList.contains('is-selected'), false);
+  assert.equal(sumScopeEl.textContent, '近 7 天');
+  assert.equal(sumResetBtn.style.display, 'none');
+  assert.equal(sumTokensEl.textContent, '300K Tokens');
+
+  // 再次點選並改用 #h-sum-reset 按鈕恢復
+  oldCell.click();
+  assert.equal(oldCell.classList.contains('is-selected'), true);
+  sumResetBtn.click();
+  assert.equal(findDailyCell(oldStr).classList.contains('is-selected'), false);
+  assert.equal(sumScopeEl.textContent, '近 7 天');
+  assert.equal(sumResetBtn.style.display, 'none');
+  assert.equal(sumTokensEl.textContent, '300K Tokens');
+
+  // 5. 切換到「每週」分頁：預設僅統計今日所在週（不含 oldStr 的 500K），且清楚標示「本周」
+  h.elements.get('h-tab-weekly').click();
+  assert.equal(sumScopeEl.textContent, '本周');
+  assert.equal(sumResetBtn.style.display, 'none');
+  assert.notEqual(sumTokensEl.textContent, '800K Tokens');
+
+  const weeklyCols = h.elements.get('h-weekly-box').children;
+  assert.equal(weeklyCols.length, 52);
+  // firstUseStr = today - 30, oldStr = today - 21 => day offset 9 => week col index 1
+  const oldWeekCol = weeklyCols[1];
+  assert.ok(oldWeekCol);
+  oldWeekCol.click();
+  assert.equal(oldWeekCol.classList.contains('is-selected'), true);
+  assert.equal(sumResetBtn.style.display, 'inline-flex');
+  assert.equal(sumTokensEl.textContent, '500K Tokens');
+  assert.equal(sumCostEl.textContent, '≈ US$5.00');
+
+  // 再次點擊同一週長條恢復預設「本周」
+  oldWeekCol.click();
+  assert.equal(oldWeekCol.classList.contains('is-selected'), false);
+  assert.equal(sumScopeEl.textContent, '本周');
+  assert.equal(sumResetBtn.style.display, 'none');
+
+  // 6. 選中週長條後切換來源為 desktop，清除選取且卡片與摘要列同步更新
+  oldWeekCol.click();
+  assert.equal(oldWeekCol.classList.contains('is-selected'), true);
+  h.elements.get('src-tab-desktop').click();
+  assert.equal(h.elements.get('t-week-val').textContent, fmtCard(expectedWeekDesktopTokens));
+  assert.equal(sumScopeEl.textContent, '本周');
+  assert.equal(sumResetBtn.style.display, 'none');
+
+  // 7. 滿一年歷史資料翻動時間視窗時，清除選取並改顯示視窗末 7 天 / 末週
+  h.elements.get('src-tab-all').click();
+  const longHistoryFirst = fmtLocal(addD(-500));
+  api.applyTokenHistoryPayload({
+    ...payload,
+    firstUseDate: longHistoryFirst,
+    dailyMap: {
+      ...payload.dailyMap,
+      [longHistoryFirst]: { input: 50000, cache: 0, output: 0, total: 50000 }
+    },
+    dailyMapBySource: {
+      all: {
+        ...payload.dailyMapBySource.all,
+        [longHistoryFirst]: { input: 50000, cache: 0, output: 0, total: 50000 }
+      },
+      desktop: payload.dailyMapBySource.desktop,
+      cli: payload.dailyMapBySource.cli
+    }
+  });
+  h.elements.get('h-tab-daily').click();
+  const oldCell2 = findDailyCell(oldStr);
+  assert.ok(oldCell2);
+  oldCell2.click();
+  assert.equal(sumResetBtn.style.display, 'inline-flex');
+  h.elements.get('h-page-prev').click();
+  assert.equal(sumResetBtn.style.display, 'none');
+  assert.equal(sumScopeEl.textContent, '窗口末 7 天');
+
+  // 8. 驗證部分未計價與完全未計價時的顯示（上方卡片保持簡潔 ≈ US$ / 未计价，摘要列顯示 ≈ US$X.XX · 部分未计价 或 未计价）
+  const partialStr = fmtLocal(addD(-1));
+  const unpricedStr = fmtLocal(addD(-2));
+  api.applyTokenHistoryPayload({
+    firstUseDate: firstUseStr,
+    dailyMap: {
+      [todayStr]: { input: 100000, cache: 0, output: 0, total: 100000 },
+      [partialStr]: { input: 100000, cache: 0, output: 0, total: 100000 },
+      [unpricedStr]: { input: 100000, cache: 0, output: 0, total: 100000 }
+    },
+    dailyMapBySource: {
+      all: {
+        [todayStr]: { input: 100000, cache: 0, output: 0, total: 100000 },
+        [partialStr]: { input: 100000, cache: 0, output: 0, total: 100000 },
+        [unpricedStr]: { input: 100000, cache: 0, output: 0, total: 100000 }
+      }
+    },
+    costEstimateByDay: {
+      all: {
+        [todayStr]: { pricedCostUSD: 1.25, pricedRequestsCount: 1, pricedTokens: 100000 },
+        [partialStr]: { pricedCostUSD: 2.5, pricedRequestsCount: 1, unpricedRequestsCount: 1, pricedTokens: 50000, unpricedTokens: 50000 },
+        [unpricedStr]: { pricedCostUSD: 0, pricedRequestsCount: 0, unpricedRequestsCount: 1, pricedTokens: 0, unpricedTokens: 100000 }
+      }
+    }
+  });
+  h.elements.get('h-tab-daily').click();
+  assert.equal(h.elements.get('t-total-cost').textContent, '≈ US$3.75');
+  assert.equal(sumCostEl.textContent, '≈ US$3.75 · 部分未计价');
+  const unpricedCell = findDailyCell(unpricedStr);
+  assert.ok(unpricedCell);
+  unpricedCell.click();
+  assert.equal(sumCostEl.textContent, '未计价');
 
   api.dispose();
 });

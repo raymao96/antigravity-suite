@@ -93,6 +93,10 @@
       totalOutputTokens: 0,
       totalCacheTokens: 0,
       todayTokens: 0,
+      weekTokens: 0,
+      weekActiveDays: 0,
+      weekStartDate: '',
+      weekEndDate: '',
       monthTokens: 0,
       yearTokens: 0,
       totalSteps: 0,
@@ -143,6 +147,10 @@
   let heatPageOffset = 0;
   let heatMonthOffset = 0;
   let heatYearOffset = 0;
+  let selectedHeatDateKey = null;
+  let selectedHeatWeekStartKey = null;
+  let currentDailyHeatItems = [];
+  let currentWeeklyHeatItems = [];
   let activeCostModel = 'gemini-3.8-flash';
   let activeCostMode = 'identified';
   function getDailyModelCost(record, date, model, options = {}) {
@@ -151,10 +159,26 @@
   function calculateIntervalCost(map, dates, model, options = {}) {
     return calculateModelIntervalCost(map, dates, model, { ...options, identifiedCosts: ANTIGRAVITY_TOKEN_DATA.costEstimateByDay?.[activeTokenSource] });
   }
-  function formatIdentifiedCost(cost, totalTokens = 0) {
-    if (totalTokens > 0 && !cost.pricedCount) return '暂无可计价数据';
-    const amount = `≈ $${Number(cost.totalCostUSD ?? cost.costUSD ?? 0).toFixed(2)}${formatUsdSecondaryParen(Number(cost.totalCostUSD ?? cost.costUSD ?? 0))}`;
+  function formatIdentifiedCost(cost, totalTokens = 0, options = {}) {
+    const compact = Boolean(options?.compact);
+    if (totalTokens > 0 && !cost.pricedCount) return '未计价';
+    const usd = Number(cost.totalCostUSD ?? cost.costUSD ?? 0);
+    const amount = `≈ US$${usd.toFixed(2)}`;
+    if (compact) return amount;
     return amount + ((cost.unpricedTokens || cost.unpricedCount || cost.missingPricing) ? ' · 部分未计价' : '');
+  }
+  function formatIdentifiedCostTitle(cost, totalTokens = 0, options = {}) {
+    if (totalTokens > 0 && !cost.pricedCount) return '未计价';
+    const usd = Number(cost.totalCostUSD ?? cost.costUSD ?? 0);
+    const baseParen = formatUsdSecondaryParen(usd).trim();
+    const parts = [`≈ US$${usd.toFixed(2)}${baseParen ? ` ${baseParen}` : ''}`];
+    if (options?.includeDailyAvg && cost.pricedCount) {
+      parts.push(`日均 US$${Number(cost.dailyAverageUSD || 0).toFixed(2)}`);
+    }
+    if (cost.unpricedTokens || cost.unpricedCount || cost.missingPricing) {
+      parts.push('部分未计价');
+    }
+    return parts.join(' · ');
   }
   let autoCheckUpdate = false;
   let cachedLatestRelease = null;
@@ -1709,6 +1733,8 @@
   let activeTokenSource = 'all';
   function switchTokenSource(src) {
     activeTokenSource = src;
+    selectedHeatDateKey = null;
+    selectedHeatWeekStartKey = null;
     try { localStorage?.setItem('ag_token_source_v1', src); } catch {}
     setPillActive(el('src-tab-all'), src === 'all');
     setPillActive(el('src-tab-desktop'), src === 'desktop');
@@ -2747,6 +2773,8 @@
     const views = ['daily', 'weekly', 'monthly', 'yearly', 'cum', 'hourly', 'weeks26'];
     if (!views.includes(view)) view = 'daily';
     activeHeatView = view;
+    selectedHeatDateKey = null;
+    selectedHeatWeekStartKey = null;
 
     views.forEach(v => {
       const tabBtn = el(`h-tab-${v}`);
@@ -2807,6 +2835,8 @@
   switchHeatView('daily', false);
 
   el('h-page-prev')?.addEventListener('click', () => {
+    selectedHeatDateKey = null;
+    selectedHeatWeekStartKey = null;
     if (activeHeatView === 'monthly') {
       heatMonthOffset -= 1;
     } else if (activeHeatView === 'yearly') {
@@ -2817,6 +2847,8 @@
     renderActiveHeatView(true);
   });
   el('h-page-next')?.addEventListener('click', () => {
+    selectedHeatDateKey = null;
+    selectedHeatWeekStartKey = null;
     if (activeHeatView === 'monthly') {
       if (heatMonthOffset < 0) heatMonthOffset += 1;
     } else if (activeHeatView === 'yearly') {
@@ -2825,6 +2857,9 @@
       if (heatPageOffset < 0) heatPageOffset += 1;
     }
     renderActiveHeatView(true);
+  });
+  el('h-sum-reset')?.addEventListener('click', () => {
+    if (typeof resetHeatSummarySelection === 'function') resetHeatSummarySelection();
   });
 
   el('refresh').addEventListener('click', () => { if (state.route && !state.scanBusy) void scan(state.generation, state.route, true); });
@@ -2960,6 +2995,13 @@
     return d;
   }
 
+  function getNaturalWeekStartYmd(ymd) {
+    const d = parseLocalYmd(ymd) || new Date();
+    const dow = d.getDay();
+    const diffFromMon = dow === 0 ? 6 : dow - 1;
+    return formatLocalYmd(addDays(d, -diffFromMon));
+  }
+
   function getFirstUseDateStr() {
     const map = ANTIGRAVITY_TOKEN_DATA.dailyMap || {};
     const keys = Object.keys(map).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && (map[k]?.total > 0)).sort();
@@ -3057,6 +3099,10 @@
     if (hasExistingData && !hasIncomingPayloadContent && !payload.isAccountSwitched && !payload.forceReset) {
       return false;
     }
+    if (payload.isAccountSwitched || payload.forceReset) {
+      selectedHeatDateKey = null;
+      selectedHeatWeekStartKey = null;
+    }
 
     ANTIGRAVITY_TOKEN_DATA.rawPayload = payload;
     ANTIGRAVITY_TOKEN_DATA.costEstimateByDay = payload.costEstimateByDay || null;
@@ -3103,9 +3149,11 @@
       if (Array.isArray(payload.analyticsCalls)) ANTIGRAVITY_TOKEN_DATA.analyticsCalls = payload.analyticsCalls;
 
       const keys = Object.keys(newMap).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && newMap[k]?.total > 0).sort();
+      const weekStartDate = getNaturalWeekStartYmd(todayStr);
+      const weekEndDate = todayStr;
       const monthPrefix = todayStr.slice(0, 7);
       const yearPrefix = todayStr.slice(0, 4);
-      let totalTokens = 0, todayTokens = 0, monthTokens = 0, yearTokens = 0, monthDays = 0;
+      let totalTokens = 0, todayTokens = 0, weekTokens = 0, weekActiveDays = 0, monthTokens = 0, yearTokens = 0, monthDays = 0;
       let totalInput = 0, totalOutput = 0, totalCache = 0;
       let curMonthInput = 0, curMonthOutput = 0, curMonthCache = 0;
       for (const k of keys) {
@@ -3116,6 +3164,10 @@
         totalOutput += Number(r.output) || 0;
         totalCache += Number(r.cache) || 0;
         if (k === todayStr) todayTokens += t;
+        if (k >= weekStartDate && k <= weekEndDate) {
+          weekTokens += t;
+          if (t > 0) weekActiveDays += 1;
+        }
         if (k.startsWith(monthPrefix)) {
           monthTokens += t;
           curMonthInput += Number(r.input) || 0;
@@ -3130,6 +3182,10 @@
         grandTotalTokens: Math.max(totalTokens, Number(rawSum.grandTotalTokens) || 0),
         totalTokens: Math.max(totalTokens, Number(rawSum.grandTotalTokens) || 0),
         todayTokens: todayTokens > 0 ? todayTokens : (Number(rawSum.todayTokens) || 0),
+        weekTokens: Math.max(weekTokens, Number(rawSum.weekTokens) || 0),
+        weekActiveDays: Math.max(weekActiveDays, Number(rawSum.weekActiveDays) || 0),
+        weekStartDate,
+        weekEndDate,
         monthTokens: Math.max(monthTokens, Number(rawSum.monthTokens) || 0),
         yearTokens: Math.max(yearTokens, Number(rawSum.yearTokens) || 0),
         totalInputTokens: Math.max(totalInput, Number(rawSum.totalInputTokens) || 0),
@@ -3194,10 +3250,19 @@
     const sum = ANTIGRAVITY_TOKEN_DATA.summary;
     const totalTokens = sum.grandTotalTokens;
     const shownToday = sum.todayTokens;
+    const weekTokens = Number(sum.weekTokens) || 0;
+    const weekActiveDays = Number(sum.weekActiveDays) || 0;
     const monthTokens = sum.monthTokens;
     const yearTokens = sum.yearTokens;
     const convCount = sum.totalConversations;
     const totalDays = sum.totalDays || Object.keys(ANTIGRAVITY_TOKEN_DATA.dailyMap).length;
+    const weekStartStr = sum.weekStartDate || getNaturalWeekStartYmd(todayStr);
+    const weekStartDt = parseLocalYmd(weekStartStr);
+    const nowDt = parseLocalYmd(todayStr);
+    const weekElapsedDays = (weekStartDt && nowDt)
+      ? Math.max(1, Math.min(7, Math.round((nowDt.getTime() - weekStartDt.getTime()) / 86400000) + 1))
+      : 1;
+    const avgWeek = Math.round(weekTokens / weekElapsedDays);
     const avgMonth = Math.round(monthTokens / Math.max(1, totalDays));
 
     const fmtCardM = v => {
@@ -3218,6 +3283,8 @@
     const tTotalSub = el('t-total-sub');
     const tTodayVal = el('t-today-val');
     const tTodaySub = el('t-today-sub');
+    const tWeekVal = el('t-week-val');
+    const tWeekSub = el('t-week-sub');
     const tMonthVal = el('t-month-val');
     const tMonthSub = el('t-month-sub');
     const tYearVal = el('t-year-val');
@@ -3227,6 +3294,8 @@
     if (tTotalSub) tTotalSub.textContent = `${totalTokens.toLocaleString('en-US')} Tokens`;
     if (tTodayVal) tTodayVal.textContent = fmtCardM(shownToday);
     if (tTodaySub) tTodaySub.textContent = `${convCount} 会话实时累加`;
+    if (tWeekVal) tWeekVal.textContent = fmtCardM(weekTokens);
+    if (tWeekSub) tWeekSub.textContent = `${weekActiveDays} 天 · 日均 ${fmtCardM(avgWeek)}`;
     if (tMonthVal) tMonthVal.textContent = fmtCardM(monthTokens);
     if (tMonthSub) tMonthSub.textContent = `日均约 ${fmtCardM(avgMonth)}`;
     if (tYearVal) tYearVal.textContent = fmtCardM(yearTokens);
@@ -3241,6 +3310,9 @@
     const todayCostInfo = getDailyModelCost(ANTIGRAVITY_TOKEN_DATA.dailyMap[nowYmd], nowYmd, activeCostModel, { mode: activeCostMode });
     const totalCostAgg = calculateIntervalCost(ANTIGRAVITY_TOKEN_DATA.dailyMap, allDateKeys, activeCostModel, { mode: activeCostMode, todayStr: nowYmd });
 
+    const weekKeys = allDateKeys.filter(k => k >= weekStartStr && k <= nowYmd);
+    const weekCostAgg = calculateIntervalCost(ANTIGRAVITY_TOKEN_DATA.dailyMap, weekKeys, activeCostModel, { mode: activeCostMode, todayStr: nowYmd });
+
     const monthKeys = allDateKeys.filter(k => k.startsWith(thisMonthPrefix) && k <= nowYmd);
     const monthCostAgg = calculateIntervalCost(ANTIGRAVITY_TOKEN_DATA.dailyMap, monthKeys, activeCostModel, { mode: activeCostMode, todayStr: nowYmd });
 
@@ -3249,21 +3321,26 @@
 
     const tTotalCost = el('t-total-cost');
     const tTodayCost = el('t-today-cost');
+    const tWeekCost = el('t-week-cost');
     const tMonthCost = el('t-month-cost');
     const tYearCost = el('t-year-cost');
 
-    if (tTotalCost) {
-      tTotalCost.textContent = `${formatIdentifiedCost(totalCostAgg, totalCostAgg.totalTokens)}${totalCostAgg.pricedCount ? ` · 日均 $${totalCostAgg.dailyAverageUSD.toFixed(2)}` : ''}`;
-    }
-    if (tTodayCost) {
-      tTodayCost.textContent = formatIdentifiedCost(todayCostInfo, shownToday);
-    }
-    if (tMonthCost) {
-      tMonthCost.textContent = `${formatIdentifiedCost(monthCostAgg, monthCostAgg.totalTokens)}${monthCostAgg.pricedCount ? ` · 日均 $${monthCostAgg.dailyAverageUSD.toFixed(2)}` : ''}`;
-    }
-    if (tYearCost) {
-      tYearCost.textContent = `${formatIdentifiedCost(yearCostAgg, yearCostAgg.totalTokens)}${yearCostAgg.pricedCount ? ` · 日均 $${yearCostAgg.dailyAverageUSD.toFixed(2)}` : ''}`;
-    }
+    const setCardCost = (node, costObj, tokens, includeDailyAvg = false) => {
+      if (!node) return;
+      const titleText = formatIdentifiedCostTitle(costObj, tokens, { includeDailyAvg });
+      node.title = titleText;
+      if (typeof node.setAttribute === 'function') {
+        if (titleText) node.setAttribute('title', titleText);
+        else node.removeAttribute?.('title');
+      }
+      node.textContent = formatIdentifiedCost(costObj, tokens, { compact: true });
+    };
+
+    setCardCost(tTotalCost, totalCostAgg, totalCostAgg.totalTokens, true);
+    setCardCost(tTodayCost, todayCostInfo, shownToday, false);
+    setCardCost(tWeekCost, weekCostAgg, weekCostAgg.totalTokens, true);
+    setCardCost(tMonthCost, monthCostAgg, monthCostAgg.totalTokens, true);
+    setCardCost(tYearCost, yearCostAgg, yearCostAgg.totalTokens, true);
 
     // 规范化已完整保留输入/缓存/输出分类，执行费用视图渲染
     renderActiveCostEstimateView();

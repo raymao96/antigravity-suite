@@ -95,6 +95,10 @@
       totalOutputTokens: 0,
       totalCacheTokens: 0,
       todayTokens: 0,
+      weekTokens: 0,
+      weekActiveDays: 0,
+      weekStartDate: '',
+      weekEndDate: '',
       monthTokens: 0,
       yearTokens: 0,
       totalSteps: 0,
@@ -1538,15 +1542,15 @@
 
     /* 全局 Token 用量一览 */
     #view-tokens{display:flex;flex-direction:column;gap:10px}
-    .token-stat-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-    .t-card{background:var(--ag-bg-card);border:1px solid var(--ag-border-card);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:3px;min-width:0;transition:background-color .14s ease}
+    .token-stat-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+    .t-card{background:var(--ag-bg-card);border:1px solid var(--ag-border-card);border-radius:8px;padding:9px;display:flex;flex-direction:column;gap:3px;min-width:0;transition:background-color .14s ease}
     .t-card:hover{background:var(--ag-bg-card-hover)}
-    .t-card-lbl{font-size:12px;color:var(--ag-text-muted);display:flex;justify-content:space-between;gap:4px;min-width:0}
-    .t-card-val{font-size:17px;font-weight:600;color:var(--ag-text-primary);letter-spacing:0;font-variant-numeric:tabular-nums}
+    .t-card-lbl{font-size:11px;line-height:1.35;color:var(--ag-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+    .t-card-val{font-size:16px;font-weight:600;color:var(--ag-text-primary);letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     #t-total-val{color:var(--ag-custom-token-total,var(--ag-text-primary))}
     #t-today-val{color:var(--ag-text-primary)}
-    .t-card-sub{font-size:11.5px;color:var(--ag-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .t-card-cost{font-size:11.5px;color:var(--ag-text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+    .t-card-sub{font-size:11px;color:var(--ag-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .t-card-cost{font-size:11px;color:var(--ag-text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 
     .heatmap-section{background:var(--ag-heat-bg);border:1px solid var(--ag-border-card);border-radius:10px;padding:12px}
     .heat-header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
@@ -1639,6 +1643,7 @@
     .heat-cell:hover{z-index:5;outline:1.5px solid var(--ag-heat-outline)}
     .heat-cell.is-future{opacity:0.36}
     .heat-cell.is-today{outline:1.5px solid var(--ag-custom-token-accent,var(--ag-token-accent-default));outline-offset:0.5px}
+    .heat-cell.is-selected{z-index:6;outline:2px solid var(--ag-custom-token-accent,var(--ag-token-accent-default,#a78bfa));outline-offset:1px;box-shadow:0 0 0 2px var(--ag-accent-bg,rgba(167,139,250,0.22))}
     .lvl-0{background:var(--ag-heat-lvl-0)}
     .lvl-1{background:var(--ag-heat-lvl-1)}
     .lvl-2{background:var(--ag-heat-lvl-2)}
@@ -1649,9 +1654,11 @@
     .heat-month-item{position:absolute;white-space:nowrap}
 
     #h-weekly-box{display:none;height:105px;align-items:flex-end;gap:3px;border-bottom:1px solid var(--ag-border-subtle);padding-bottom:3px}
-    .w-bar-col{flex:1;height:100%;display:flex;align-items:flex-end;cursor:pointer}
-    .w-bar-fill{width:100%;border-radius:2px 2px 0 0;background:var(--ag-heat-lvl-0);min-height:3px;transition:height .22s ease,background-color .14s ease}
+    .w-bar-col{flex:1;height:100%;display:flex;align-items:flex-end;cursor:pointer;position:relative;border-radius:3px 3px 0 0;transition:background-color .12s ease}
+    .w-bar-fill{width:100%;border-radius:2px 2px 0 0;background:var(--ag-heat-lvl-0);min-height:3px;transition:height .22s ease,background-color .14s ease,box-shadow .14s ease}
     .w-bar-col:hover .w-bar-fill{background:var(--ag-custom-token-accent,var(--ag-heat-lvl-4))!important}
+    .w-bar-col.is-selected{background:var(--ag-accent-bg,rgba(167,139,250,0.14))}
+    .w-bar-col.is-selected .w-bar-fill{background:var(--ag-custom-token-accent,var(--ag-token-accent-default,#a78bfa))!important;outline:1.5px solid var(--ag-heat-outline,#ffffff);outline-offset:-0.5px;box-shadow:0 0 8px var(--ag-accent-glow,rgba(167,139,250,0.44))}
 
     #h-monthly-box{display:none;height:105px;width:100%;box-sizing:border-box;align-items:center;justify-content:center}
     .heat-month-grid{display:grid;width:100%;height:100%;align-content:center;justify-content:center}
@@ -1685,8 +1692,28 @@
       margin-top:8px;padding:6px 9px;background:var(--ag-bg-subcard);border-radius:6px;
       border:1px solid var(--ag-border-subcard);font-size:12px;
     }
-    .heat-sum-item{display:inline-flex;align-items:center;gap:4px}
+    .heat-sum-item{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
     .heat-sum-label{color:var(--ag-text-muted);font-size:11.5px}
+    .heat-sum-scope{
+      display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;
+      font-size:11px;font-weight:500;line-height:1.35;font-variant-numeric:tabular-nums;
+      background:var(--ag-bg-card);border:1px solid var(--ag-border-card);color:var(--ag-text-secondary);
+      white-space:nowrap;
+    }
+    .heat-sum-scope.is-custom{
+      background:var(--ag-accent-bg,rgba(167,139,250,0.14));
+      border-color:var(--ag-accent-border,rgba(167,139,250,0.34));
+      color:var(--ag-custom-token-accent,var(--ag-token-accent-default,#a78bfa));
+      font-weight:600;
+    }
+    .heat-sum-reset-btn{
+      display:inline-flex;align-items:center;justify-content:center;
+      padding:1px 6px;border-radius:4px;font-size:11px;font-weight:500;line-height:1.35;
+      border:1px solid var(--ag-btn-border);background:var(--ag-btn-bg);color:var(--ag-text-secondary);
+      cursor:pointer;white-space:nowrap;transition:background-color .12s ease,color .12s ease,border-color .12s ease;
+    }
+    .heat-sum-reset-btn:hover{background:var(--ag-btn-hover);color:var(--ag-text-primary);border-color:var(--ag-btn-border-hover)}
+    .heat-sum-reset-btn:focus-visible{outline:2px solid var(--ag-custom-token-accent,var(--ag-token-accent-default,#a78bfa));outline-offset:1px}
     .heat-sum-val{color:var(--ag-text-primary);font-weight:600;font-variant-numeric:tabular-nums}
     .heat-cost-disclaimer{font-size:11.5px;color:var(--ag-text-muted);margin-top:4px;line-height:1.45}
 
@@ -2093,7 +2120,11 @@
     :host([data-theme="light"]) .unlock-btn-danger,
     :host([data-panel-tone="light"]) .unlock-btn-danger{color:var(--ag-text-danger,#dc2626)}
 
+    @media (max-width:660px){
+      .token-stat-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+    }
     @media (max-width:440px){
+      .token-stat-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
       .ctx-preset-grid{grid-template-columns:minmax(0,1fr)}
       .ctx-tier-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
       .ctx-enhance-status-grid{grid-template-columns:minmax(0,1fr)}
@@ -4331,29 +4362,34 @@
       <div id="tokens-main-view">
         <div class="token-stat-cards" id="token-stat-cards">
           <div class="t-card">
-            <div class="t-card-lbl"><span>处理 Token 总数</span><span style="color:var(--ag-text-muted)">总计</span></div>
-            <div style="font-size:11px;color:var(--ag-text-muted);margin:-2px 0 4px">含缓存读取</div>
+            <div class="t-card-lbl">Token 总计（含缓存）</div>
             <div class="t-card-val" id="t-total-val">--</div>
             <div class="t-card-sub" id="t-total-sub">读取中...</div>
-            <div class="t-card-cost" id="t-total-cost">≈ $0.00 (¥0.00) · 日均 $0.00</div>
+            <div class="t-card-cost" id="t-total-cost">≈ US$0.00</div>
           </div>
           <div class="t-card">
-            <div class="t-card-lbl"><span>今日使用</span><span style="color:var(--ag-text-muted)">今日</span></div>
+            <div class="t-card-lbl">今日使用</div>
             <div class="t-card-val" id="t-today-val">--</div>
             <div class="t-card-sub" id="t-today-sub">读取中...</div>
-            <div class="t-card-cost" id="t-today-cost">≈ $0.00 (¥0.00)</div>
+            <div class="t-card-cost" id="t-today-cost">≈ US$0.00</div>
           </div>
           <div class="t-card">
-            <div class="t-card-lbl"><span>本月使用</span><span style="color:var(--ag-text-muted)">本月</span></div>
+            <div class="t-card-lbl">本周使用</div>
+            <div class="t-card-val" id="t-week-val">--</div>
+            <div class="t-card-sub" id="t-week-sub">读取中...</div>
+            <div class="t-card-cost" id="t-week-cost">≈ US$0.00</div>
+          </div>
+          <div class="t-card">
+            <div class="t-card-lbl">本月使用</div>
             <div class="t-card-val" id="t-month-val">--</div>
             <div class="t-card-sub" id="t-month-sub">读取中...</div>
-            <div class="t-card-cost" id="t-month-cost">≈ $0.00 (¥0.00) · 日均 $0.00</div>
+            <div class="t-card-cost" id="t-month-cost">≈ US$0.00</div>
           </div>
           <div class="t-card">
-            <div class="t-card-lbl"><span>年度使用</span><span style="color:var(--ag-text-muted)">本年</span></div>
+            <div class="t-card-lbl">年度使用</div>
             <div class="t-card-val" id="t-year-val">--</div>
             <div class="t-card-sub" id="t-year-sub">读取中...</div>
-            <div class="t-card-cost" id="t-year-cost">≈ $0.00 (¥0.00) · 日均 $0.00</div>
+            <div class="t-card-cost" id="t-year-cost">≈ US$0.00</div>
           </div>
         </div>
 
@@ -4396,11 +4432,13 @@
         <div id="h-summary-bar" class="heat-summary-bar">
           <div class="heat-sum-item">
             <span class="heat-sum-label">区间合计:</span>
+            <span id="h-sum-scope" class="heat-sum-scope" style="display:none"></span>
             <span id="h-sum-tokens" class="heat-sum-val">-- Tokens</span>
+            <button id="h-sum-reset" class="heat-sum-reset-btn" type="button" style="display:none" title="显示默认区间">重设</button>
           </div>
           <div class="heat-sum-item" data-cost-metric="true">
             <span class="heat-sum-label">预估费用:</span>
-            <span id="h-sum-cost" class="heat-sum-val">≈ $0.00 (¥0.00)</span>
+            <span id="h-sum-cost" class="heat-sum-val">≈ US$0.00</span>
           </div>
           <div class="heat-sum-item" data-cost-metric="true">
             <span class="heat-sum-label">折合每天:</span>
@@ -5440,6 +5478,10 @@
   let heatPageOffset = 0;
   let heatMonthOffset = 0;
   let heatYearOffset = 0;
+  let selectedHeatDateKey = null;
+  let selectedHeatWeekStartKey = null;
+  let currentDailyHeatItems = [];
+  let currentWeeklyHeatItems = [];
   let activeCostModel = 'gemini-3.8-flash';
   let activeCostMode = 'identified';
   function getDailyModelCost(record, date, model, options = {}) {
@@ -5448,10 +5490,26 @@
   function calculateIntervalCost(map, dates, model, options = {}) {
     return calculateModelIntervalCost(map, dates, model, { ...options, identifiedCosts: ANTIGRAVITY_TOKEN_DATA.costEstimateByDay?.[activeTokenSource] });
   }
-  function formatIdentifiedCost(cost, totalTokens = 0) {
-    if (totalTokens > 0 && !cost.pricedCount) return '暂无可计价数据';
-    const amount = `≈ $${Number(cost.totalCostUSD ?? cost.costUSD ?? 0).toFixed(2)}${formatUsdSecondaryParen(Number(cost.totalCostUSD ?? cost.costUSD ?? 0))}`;
+  function formatIdentifiedCost(cost, totalTokens = 0, options = {}) {
+    const compact = Boolean(options?.compact);
+    if (totalTokens > 0 && !cost.pricedCount) return '未计价';
+    const usd = Number(cost.totalCostUSD ?? cost.costUSD ?? 0);
+    const amount = `≈ US$${usd.toFixed(2)}`;
+    if (compact) return amount;
     return amount + ((cost.unpricedTokens || cost.unpricedCount || cost.missingPricing) ? ' · 部分未计价' : '');
+  }
+  function formatIdentifiedCostTitle(cost, totalTokens = 0, options = {}) {
+    if (totalTokens > 0 && !cost.pricedCount) return '未计价';
+    const usd = Number(cost.totalCostUSD ?? cost.costUSD ?? 0);
+    const baseParen = formatUsdSecondaryParen(usd).trim();
+    const parts = [`≈ US$${usd.toFixed(2)}${baseParen ? ` ${baseParen}` : ''}`];
+    if (options?.includeDailyAvg && cost.pricedCount) {
+      parts.push(`日均 US$${Number(cost.dailyAverageUSD || 0).toFixed(2)}`);
+    }
+    if (cost.unpricedTokens || cost.unpricedCount || cost.missingPricing) {
+      parts.push('部分未计价');
+    }
+    return parts.join(' · ');
   }
   let autoCheckUpdate = false;
   let cachedLatestRelease = null;
@@ -9762,6 +9820,8 @@ function closeAllDropdowns(exceptWrap = null) {
   let activeTokenSource = 'all';
   function switchTokenSource(src) {
     activeTokenSource = src;
+    selectedHeatDateKey = null;
+    selectedHeatWeekStartKey = null;
     try { localStorage?.setItem('ag_token_source_v1', src); } catch {}
     setPillActive(el('src-tab-all'), src === 'all');
     setPillActive(el('src-tab-desktop'), src === 'desktop');
@@ -10800,6 +10860,8 @@ function closeAllDropdowns(exceptWrap = null) {
     const views = ['daily', 'weekly', 'monthly', 'yearly', 'cum', 'hourly', 'weeks26'];
     if (!views.includes(view)) view = 'daily';
     activeHeatView = view;
+    selectedHeatDateKey = null;
+    selectedHeatWeekStartKey = null;
 
     views.forEach(v => {
       const tabBtn = el(`h-tab-${v}`);
@@ -10860,6 +10922,8 @@ function closeAllDropdowns(exceptWrap = null) {
   switchHeatView('daily', false);
 
   el('h-page-prev')?.addEventListener('click', () => {
+    selectedHeatDateKey = null;
+    selectedHeatWeekStartKey = null;
     if (activeHeatView === 'monthly') {
       heatMonthOffset -= 1;
     } else if (activeHeatView === 'yearly') {
@@ -10870,6 +10934,8 @@ function closeAllDropdowns(exceptWrap = null) {
     renderActiveHeatView(true);
   });
   el('h-page-next')?.addEventListener('click', () => {
+    selectedHeatDateKey = null;
+    selectedHeatWeekStartKey = null;
     if (activeHeatView === 'monthly') {
       if (heatMonthOffset < 0) heatMonthOffset += 1;
     } else if (activeHeatView === 'yearly') {
@@ -10878,6 +10944,9 @@ function closeAllDropdowns(exceptWrap = null) {
       if (heatPageOffset < 0) heatPageOffset += 1;
     }
     renderActiveHeatView(true);
+  });
+  el('h-sum-reset')?.addEventListener('click', () => {
+    if (typeof resetHeatSummarySelection === 'function') resetHeatSummarySelection();
   });
 
   el('refresh').addEventListener('click', () => { if (state.route && !state.scanBusy) void scan(state.generation, state.route, true); });
@@ -11013,6 +11082,13 @@ function closeAllDropdowns(exceptWrap = null) {
     return d;
   }
 
+  function getNaturalWeekStartYmd(ymd) {
+    const d = parseLocalYmd(ymd) || new Date();
+    const dow = d.getDay();
+    const diffFromMon = dow === 0 ? 6 : dow - 1;
+    return formatLocalYmd(addDays(d, -diffFromMon));
+  }
+
   function getFirstUseDateStr() {
     const map = ANTIGRAVITY_TOKEN_DATA.dailyMap || {};
     const keys = Object.keys(map).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && (map[k]?.total > 0)).sort();
@@ -11110,6 +11186,10 @@ function closeAllDropdowns(exceptWrap = null) {
     if (hasExistingData && !hasIncomingPayloadContent && !payload.isAccountSwitched && !payload.forceReset) {
       return false;
     }
+    if (payload.isAccountSwitched || payload.forceReset) {
+      selectedHeatDateKey = null;
+      selectedHeatWeekStartKey = null;
+    }
 
     ANTIGRAVITY_TOKEN_DATA.rawPayload = payload;
     ANTIGRAVITY_TOKEN_DATA.costEstimateByDay = payload.costEstimateByDay || null;
@@ -11156,9 +11236,11 @@ function closeAllDropdowns(exceptWrap = null) {
       if (Array.isArray(payload.analyticsCalls)) ANTIGRAVITY_TOKEN_DATA.analyticsCalls = payload.analyticsCalls;
 
       const keys = Object.keys(newMap).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && newMap[k]?.total > 0).sort();
+      const weekStartDate = getNaturalWeekStartYmd(todayStr);
+      const weekEndDate = todayStr;
       const monthPrefix = todayStr.slice(0, 7);
       const yearPrefix = todayStr.slice(0, 4);
-      let totalTokens = 0, todayTokens = 0, monthTokens = 0, yearTokens = 0, monthDays = 0;
+      let totalTokens = 0, todayTokens = 0, weekTokens = 0, weekActiveDays = 0, monthTokens = 0, yearTokens = 0, monthDays = 0;
       let totalInput = 0, totalOutput = 0, totalCache = 0;
       let curMonthInput = 0, curMonthOutput = 0, curMonthCache = 0;
       for (const k of keys) {
@@ -11169,6 +11251,10 @@ function closeAllDropdowns(exceptWrap = null) {
         totalOutput += Number(r.output) || 0;
         totalCache += Number(r.cache) || 0;
         if (k === todayStr) todayTokens += t;
+        if (k >= weekStartDate && k <= weekEndDate) {
+          weekTokens += t;
+          if (t > 0) weekActiveDays += 1;
+        }
         if (k.startsWith(monthPrefix)) {
           monthTokens += t;
           curMonthInput += Number(r.input) || 0;
@@ -11183,6 +11269,10 @@ function closeAllDropdowns(exceptWrap = null) {
         grandTotalTokens: Math.max(totalTokens, Number(rawSum.grandTotalTokens) || 0),
         totalTokens: Math.max(totalTokens, Number(rawSum.grandTotalTokens) || 0),
         todayTokens: todayTokens > 0 ? todayTokens : (Number(rawSum.todayTokens) || 0),
+        weekTokens: Math.max(weekTokens, Number(rawSum.weekTokens) || 0),
+        weekActiveDays: Math.max(weekActiveDays, Number(rawSum.weekActiveDays) || 0),
+        weekStartDate,
+        weekEndDate,
         monthTokens: Math.max(monthTokens, Number(rawSum.monthTokens) || 0),
         yearTokens: Math.max(yearTokens, Number(rawSum.yearTokens) || 0),
         totalInputTokens: Math.max(totalInput, Number(rawSum.totalInputTokens) || 0),
@@ -11247,10 +11337,19 @@ function closeAllDropdowns(exceptWrap = null) {
     const sum = ANTIGRAVITY_TOKEN_DATA.summary;
     const totalTokens = sum.grandTotalTokens;
     const shownToday = sum.todayTokens;
+    const weekTokens = Number(sum.weekTokens) || 0;
+    const weekActiveDays = Number(sum.weekActiveDays) || 0;
     const monthTokens = sum.monthTokens;
     const yearTokens = sum.yearTokens;
     const convCount = sum.totalConversations;
     const totalDays = sum.totalDays || Object.keys(ANTIGRAVITY_TOKEN_DATA.dailyMap).length;
+    const weekStartStr = sum.weekStartDate || getNaturalWeekStartYmd(todayStr);
+    const weekStartDt = parseLocalYmd(weekStartStr);
+    const nowDt = parseLocalYmd(todayStr);
+    const weekElapsedDays = (weekStartDt && nowDt)
+      ? Math.max(1, Math.min(7, Math.round((nowDt.getTime() - weekStartDt.getTime()) / 86400000) + 1))
+      : 1;
+    const avgWeek = Math.round(weekTokens / weekElapsedDays);
     const avgMonth = Math.round(monthTokens / Math.max(1, totalDays));
 
     const fmtCardM = v => {
@@ -11271,6 +11370,8 @@ function closeAllDropdowns(exceptWrap = null) {
     const tTotalSub = el('t-total-sub');
     const tTodayVal = el('t-today-val');
     const tTodaySub = el('t-today-sub');
+    const tWeekVal = el('t-week-val');
+    const tWeekSub = el('t-week-sub');
     const tMonthVal = el('t-month-val');
     const tMonthSub = el('t-month-sub');
     const tYearVal = el('t-year-val');
@@ -11280,6 +11381,8 @@ function closeAllDropdowns(exceptWrap = null) {
     if (tTotalSub) tTotalSub.textContent = `${totalTokens.toLocaleString('en-US')} Tokens`;
     if (tTodayVal) tTodayVal.textContent = fmtCardM(shownToday);
     if (tTodaySub) tTodaySub.textContent = `${convCount} 会话实时累加`;
+    if (tWeekVal) tWeekVal.textContent = fmtCardM(weekTokens);
+    if (tWeekSub) tWeekSub.textContent = `${weekActiveDays} 天 · 日均 ${fmtCardM(avgWeek)}`;
     if (tMonthVal) tMonthVal.textContent = fmtCardM(monthTokens);
     if (tMonthSub) tMonthSub.textContent = `日均约 ${fmtCardM(avgMonth)}`;
     if (tYearVal) tYearVal.textContent = fmtCardM(yearTokens);
@@ -11294,6 +11397,9 @@ function closeAllDropdowns(exceptWrap = null) {
     const todayCostInfo = getDailyModelCost(ANTIGRAVITY_TOKEN_DATA.dailyMap[nowYmd], nowYmd, activeCostModel, { mode: activeCostMode });
     const totalCostAgg = calculateIntervalCost(ANTIGRAVITY_TOKEN_DATA.dailyMap, allDateKeys, activeCostModel, { mode: activeCostMode, todayStr: nowYmd });
 
+    const weekKeys = allDateKeys.filter(k => k >= weekStartStr && k <= nowYmd);
+    const weekCostAgg = calculateIntervalCost(ANTIGRAVITY_TOKEN_DATA.dailyMap, weekKeys, activeCostModel, { mode: activeCostMode, todayStr: nowYmd });
+
     const monthKeys = allDateKeys.filter(k => k.startsWith(thisMonthPrefix) && k <= nowYmd);
     const monthCostAgg = calculateIntervalCost(ANTIGRAVITY_TOKEN_DATA.dailyMap, monthKeys, activeCostModel, { mode: activeCostMode, todayStr: nowYmd });
 
@@ -11302,21 +11408,26 @@ function closeAllDropdowns(exceptWrap = null) {
 
     const tTotalCost = el('t-total-cost');
     const tTodayCost = el('t-today-cost');
+    const tWeekCost = el('t-week-cost');
     const tMonthCost = el('t-month-cost');
     const tYearCost = el('t-year-cost');
 
-    if (tTotalCost) {
-      tTotalCost.textContent = `${formatIdentifiedCost(totalCostAgg, totalCostAgg.totalTokens)}${totalCostAgg.pricedCount ? ` · 日均 $${totalCostAgg.dailyAverageUSD.toFixed(2)}` : ''}`;
-    }
-    if (tTodayCost) {
-      tTodayCost.textContent = formatIdentifiedCost(todayCostInfo, shownToday);
-    }
-    if (tMonthCost) {
-      tMonthCost.textContent = `${formatIdentifiedCost(monthCostAgg, monthCostAgg.totalTokens)}${monthCostAgg.pricedCount ? ` · 日均 $${monthCostAgg.dailyAverageUSD.toFixed(2)}` : ''}`;
-    }
-    if (tYearCost) {
-      tYearCost.textContent = `${formatIdentifiedCost(yearCostAgg, yearCostAgg.totalTokens)}${yearCostAgg.pricedCount ? ` · 日均 $${yearCostAgg.dailyAverageUSD.toFixed(2)}` : ''}`;
-    }
+    const setCardCost = (node, costObj, tokens, includeDailyAvg = false) => {
+      if (!node) return;
+      const titleText = formatIdentifiedCostTitle(costObj, tokens, { includeDailyAvg });
+      node.title = titleText;
+      if (typeof node.setAttribute === 'function') {
+        if (titleText) node.setAttribute('title', titleText);
+        else node.removeAttribute?.('title');
+      }
+      node.textContent = formatIdentifiedCost(costObj, tokens, { compact: true });
+    };
+
+    setCardCost(tTotalCost, totalCostAgg, totalCostAgg.totalTokens, true);
+    setCardCost(tTodayCost, todayCostInfo, shownToday, false);
+    setCardCost(tWeekCost, weekCostAgg, weekCostAgg.totalTokens, true);
+    setCardCost(tMonthCost, monthCostAgg, monthCostAgg.totalTokens, true);
+    setCardCost(tYearCost, yearCostAgg, yearCostAgg.totalTokens, true);
 
     // 规范化已完整保留输入/缓存/输出分类，执行费用视图渲染
     renderActiveCostEstimateView();
@@ -11787,18 +11898,92 @@ function shouldShowApiRefCost() {
     heatPop.style.opacity = '1';
   }
 
+  function toggleElementClass(node, className, enabled) {
+    if (!node || !className) return;
+    if (node.classList) {
+      if (enabled) node.classList.add(className);
+      else node.classList.remove(className);
+    } else {
+      const cls = String(node.className || '').split(/\s+/).filter(c => c && c !== className);
+      if (enabled) cls.push(className);
+      node.className = cls.join(' ');
+    }
+  }
+
+  function syncDailySelectionAndSummary(list, todayKey) {
+    const validSelected = Boolean(selectedHeatDateKey && list.some(x => x.key === selectedHeatDateKey));
+    if (!validSelected) selectedHeatDateKey = null;
+
+    for (const entry of currentDailyHeatItems) {
+      const isSelected = Boolean(selectedHeatDateKey && entry.key === selectedHeatDateKey);
+      toggleElementClass(entry.cell, 'is-selected', isSelected);
+      if (isSelected) entry.cell?.setAttribute?.('aria-pressed', 'true');
+      else entry.cell?.removeAttribute?.('aria-pressed');
+    }
+
+    if (selectedHeatDateKey) {
+      updateSummaryBar('daily', [selectedHeatDateKey], {
+        scopeLabel: selectedHeatDateKey,
+        isCustomSelection: true
+      });
+      return;
+    }
+
+    const todayIdx = list.findIndex(x => x.key === todayKey);
+    const defaultKeys = todayIdx >= 0
+      ? list.slice(Math.max(0, todayIdx - 6), todayIdx + 1).map(x => x.key)
+      : list.slice(-7).map(x => x.key);
+    updateSummaryBar('daily', defaultKeys, {
+      scopeLabel: todayIdx >= 0 ? '近 7 天' : '窗口末 7 天',
+      isCustomSelection: false
+    });
+  }
+
+  function syncWeeklySelectionAndSummary(weeksData, todayKey) {
+    const selectedWeek = selectedHeatWeekStartKey
+      ? (weeksData.find(w => w.startKey === selectedHeatWeekStartKey) || null)
+      : null;
+    if (!selectedWeek) selectedHeatWeekStartKey = null;
+
+    for (const entry of currentWeeklyHeatItems) {
+      const isSelected = Boolean(selectedHeatWeekStartKey && entry.startKey === selectedHeatWeekStartKey);
+      toggleElementClass(entry.col, 'is-selected', isSelected);
+      if (isSelected) entry.col?.setAttribute?.('aria-pressed', 'true');
+      else entry.col?.removeAttribute?.('aria-pressed');
+    }
+
+    if (selectedWeek) {
+      updateSummaryBar('weekly', selectedWeek.dates, {
+        scopeLabel: selectedWeek.rangeLabel,
+        isCustomSelection: true
+      });
+      return;
+    }
+
+    const todayWeek = weeksData.find(w => w.dates.includes(todayKey)) || null;
+    const defaultWeek = todayWeek || weeksData[weeksData.length - 1];
+    updateSummaryBar('weekly', defaultWeek ? defaultWeek.dates : [], {
+      scopeLabel: todayWeek ? '本周' : '窗口末周',
+      isCustomSelection: false
+    });
+  }
+
+  function resetHeatSummarySelection() {
+    selectedHeatDateKey = null;
+    selectedHeatWeekStartKey = null;
+    hidePopover();
+    if (activeHeatView === 'daily' || activeHeatView === 'weekly') {
+      renderActiveHeatView(true);
+    } else {
+      updateSummaryBar(activeHeatView, []);
+    }
+  }
+
   function renderHeatmapGrid(forceRebuild = false) {
     const colsBox = el('h-grid-cols');
     const monthsBox = el('h-months');
     if (!colsBox || !monthsBox) return;
     const win = computeTimelineWindow();
-    const sig = `${win.firstStr}:${formatLocalYmd(win.winStart)}:${Object.keys(ANTIGRAVITY_TOKEN_DATA.dailyMap).length}`;
-    if (!forceRebuild && colsBox.children.length > 0 && colsBox.getAttribute('data-sig') === sig) return;
-
-    colsBox.replaceChildren();
-    monthsBox.replaceChildren();
-    colsBox.setAttribute('data-sig', sig);
-
     const todayKey = formatLocalYmd(win.today);
     const list = [];
     for (let i = 0; i < win.totalDays; i++) {
@@ -11808,6 +11993,17 @@ function shouldShowApiRefCost() {
       const rec = ANTIGRAVITY_TOKEN_DATA.dailyMap[key];
       list.push({ date: d, key, tokens: rec ? rec.total : 0, rec, isFuture, isToday: key === todayKey });
     }
+
+    const sig = `${win.firstStr}:${formatLocalYmd(win.winStart)}:${activeTokenSource}:${Object.keys(ANTIGRAVITY_TOKEN_DATA.dailyMap).length}`;
+    if (!forceRebuild && colsBox.children.length > 0 && colsBox.getAttribute('data-sig') === sig) {
+      syncDailySelectionAndSummary(list, todayKey);
+      return;
+    }
+
+    colsBox.replaceChildren();
+    monthsBox.replaceChildren();
+    colsBox.setAttribute('data-sig', sig);
+    currentDailyHeatItems = [];
 
     const monthMarkers = [];
     let lastM = -1;
@@ -11858,8 +12054,13 @@ function shouldShowApiRefCost() {
 
         cell.addEventListener('mouseenter', showPop);
         cell.addEventListener('mouseleave', hidePopover);
-        cell.addEventListener('click', showPop);
+        cell.addEventListener('click', () => {
+          showPop();
+          selectedHeatDateKey = (selectedHeatDateKey === item.key) ? null : item.key;
+          syncDailySelectionAndSummary(list, todayKey);
+        });
 
+        currentDailyHeatItems.push({ key: item.key, cell });
         col.appendChild(cell);
       });
       colsBox.appendChild(col);
@@ -11873,7 +12074,7 @@ function shouldShowApiRefCost() {
       monthsBox.appendChild(lbl);
     });
 
-    updateSummaryBar('daily', list.map(x => x.key));
+    syncDailySelectionAndSummary(list, todayKey);
   }
 
   function renderHeatmap7x24() {
@@ -11937,10 +12138,12 @@ function shouldShowApiRefCost() {
     const box = el('h-weekly-box');
     if (!box) return;
     box.replaceChildren();
+    currentWeeklyHeatItems = [];
 
     const scale = getEffectiveHeatmapScale();
     const [cEmpty, c1, c2, c3, c4] = scale;
     const win = computeTimelineWindow();
+    const todayKey = formatLocalYmd(win.today);
     const totalWeeks = 52;
     const weeksData = [];
     let max = 1;
@@ -11948,16 +12151,22 @@ function shouldShowApiRefCost() {
     for (let c = 0; c < totalWeeks; c++) {
       let sum = 0;
       let sDate = null, eDate = null;
+      const dates = [];
       for (let r = 0; r < 7; r++) {
         const d = addDays(win.winStart, c * 7 + r);
         const k = formatLocalYmd(d);
+        dates.push(k);
         if (!sDate) sDate = d;
         eDate = d;
         const rec = ANTIGRAVITY_TOKEN_DATA.dailyMap[k];
         if (rec) sum += rec.total;
       }
       if (sum > max) max = sum;
-      weeksData.push({ sum, sDate, eDate, startKey: formatLocalYmd(sDate) });
+      const startKey = formatLocalYmd(sDate);
+      const rangeLabel = sDate.getFullYear() === eDate.getFullYear()
+        ? `${formatDotYmd(sDate)}–${formatDotYmd(eDate).slice(5)}`
+        : `${formatDotYmd(sDate)}–${formatDotYmd(eDate)}`;
+      weeksData.push({ sum, sDate, eDate, startKey, rangeLabel, dates });
     }
 
     weeksData.forEach(w => {
@@ -11977,11 +12186,9 @@ function shouldShowApiRefCost() {
         let costStr = '';
         let detHtml = '<span>周累计</span>';
         if (showCost) {
-          const weekDates = [];
-          for (let r = 0; r < 7; r++) weekDates.push(formatLocalYmd(addDays(w.sDate, r)));
-          const costAgg = calculateIntervalCost(ANTIGRAVITY_TOKEN_DATA.dailyMap, weekDates, activeCostModel, {
+          const costAgg = calculateIntervalCost(ANTIGRAVITY_TOKEN_DATA.dailyMap, w.dates, activeCostModel, {
             mode: activeCostMode,
-            todayStr: formatLocalYmd(win.today)
+            todayStr: todayKey
           });
           costStr = costAgg.totalCostUSD > 0 ? ` · ${formatIdentifiedCost(costAgg, costAgg.totalTokens)}` : (costAgg.totalTokens ? ' · 未计价' : '');
           detHtml = `<span>每周总量 (折合日均 $${costAgg.totalTokens && !costAgg.pricedCount ? '--' : costAgg.dailyAverageUSD.toFixed(2)})</span>`;
@@ -11996,14 +12203,17 @@ function shouldShowApiRefCost() {
 
       col.addEventListener('mouseenter', showPop);
       col.addEventListener('mouseleave', hidePopover);
-      col.addEventListener('click', showPop);
+      col.addEventListener('click', () => {
+        showPop();
+        selectedHeatWeekStartKey = (selectedHeatWeekStartKey === w.startKey) ? null : w.startKey;
+        syncWeeklySelectionAndSummary(weeksData, todayKey);
+      });
 
+      currentWeeklyHeatItems.push({ startKey: w.startKey, col });
       box.appendChild(col);
     });
 
-    const allWinDates = [];
-    for (let i = 0; i < win.totalDays; i++) allWinDates.push(formatLocalYmd(addDays(win.winStart, i)));
-    updateSummaryBar('weekly', allWinDates);
+    syncWeeklySelectionAndSummary(weeksData, todayKey);
   }
 
   function renderHeatmapCum() {
@@ -12115,13 +12325,15 @@ function shouldShowApiRefCost() {
     updateSummaryBar('cum', allWinDates);
   }
 
-  function updateSummaryBar(viewType, dateKeys = []) {
+  function updateSummaryBar(viewType, dateKeys = [], options = {}) {
     const sumTokensEl = el('h-sum-tokens');
     const sumCostEl = el('h-sum-cost');
     const sumDailyAvgEl = el('h-sum-daily-avg');
     const sumActiveAvgEl = el('h-sum-active-avg');
     const subRatioWrapEl = el('h-sum-sub-ratio-wrap');
     const subRatioEl = el('h-sum-sub-ratio');
+    const sumScopeEl = el('h-sum-scope');
+    const sumResetBtn = el('h-sum-reset');
     if (!sumTokensEl || !sumCostEl) return;
 
     const win = computeTimelineWindow();
@@ -12131,7 +12343,30 @@ function shouldShowApiRefCost() {
       todayStr
     });
 
+    const scopeLabel = typeof options?.scopeLabel === 'string' ? options.scopeLabel.trim() : '';
+    const isCustomSelection = Boolean(options?.isCustomSelection);
+    if (sumScopeEl) {
+      if (scopeLabel) {
+        sumScopeEl.textContent = scopeLabel;
+        sumScopeEl.style.display = 'inline-flex';
+        toggleElementClass(sumScopeEl, 'is-custom', isCustomSelection);
+      } else {
+        sumScopeEl.textContent = '';
+        sumScopeEl.style.display = 'none';
+        toggleElementClass(sumScopeEl, 'is-custom', false);
+      }
+    }
+    if (sumResetBtn) {
+      sumResetBtn.style.display = isCustomSelection ? 'inline-flex' : 'none';
+    }
+
     sumTokensEl.textContent = `${fmtYi(costAgg.totalTokens)} Tokens`;
+    const sumCostTitle = formatIdentifiedCostTitle(costAgg, costAgg.totalTokens, { includeDailyAvg: true });
+    sumCostEl.title = sumCostTitle;
+    if (typeof sumCostEl.setAttribute === 'function') {
+      if (sumCostTitle) sumCostEl.setAttribute('title', sumCostTitle);
+      else sumCostEl.removeAttribute?.('title');
+    }
     sumCostEl.textContent = formatIdentifiedCost(costAgg, costAgg.totalTokens);
     sumDailyAvgEl.textContent = costAgg.totalTokens && !costAgg.pricedCount ? '--' : `$${costAgg.dailyAverageUSD.toFixed(2)}`;
     sumActiveAvgEl.textContent = costAgg.totalTokens && !costAgg.pricedCount ? '--' : `$${costAgg.activeDailyAverageUSD.toFixed(2)} (${costAgg.activeDays}天)`;
@@ -14792,16 +15027,21 @@ function shouldShowApiRefCost() {
     '详情 ▼': 'Details ▼',
     '详情收回 ▲': 'Collapse ▲',
     '前往设置修改': 'Edit in Settings',
+    'Token 总计（含缓存）': 'Total Tokens (Cache)',
     '处理 Token 总数': 'Total Processed',
     '含缓存读取': 'Incl. cache reads',
     '总计': 'Total',
     '今日使用': "Today's Usage",
     '今日': 'Today',
+    '本周使用': 'This Week',
+    '本周': 'Week',
     '本月使用': 'This Month',
     '本月': 'Month',
     '年度使用': 'This Year',
     '本年': 'Year',
     '全年': 'Year',
+    '未计价': 'Unpriced',
+    '暂无可计价数据': 'No pricing data',
     'Token 活动': 'Token Activity',
     '每天': 'Daily',
     '每周': 'Weekly',
@@ -14809,6 +15049,11 @@ function shouldShowApiRefCost() {
     '今年': 'Yearly',
     '总量走势': 'Cumulative',
     '区间合计:': 'Range Total:',
+    '近 7 天': 'Last 7d',
+    '窗口末 7 天': 'Window Last 7d',
+    '窗口末周': 'Window Last Wk',
+    '重设': 'Reset',
+    '显示默认区间': 'Show default range',
     '预估费用:': 'Est. Cost:',
     '折合每天:': 'Daily Avg:',
     '活跃日均:': 'Active Day Avg:',
@@ -14989,8 +15234,13 @@ function shouldShowApiRefCost() {
     [/^✖ 测试启动失败：([\s\S]+)$/, (_, rest) => `✖ Test launch failed: ${translateSuiteDynamicFragmentEn(rest)}`],
     [/^(\d[\d,]*) 会话实时累加$/, '$1 sessions tracked'],
     [/^日均约 ([\s\S]+)$/, 'Daily avg ~$1'],
+    [/^(\d[\d,]*) 天 · 日均 ([\s\S]+)$/, '$1d · Avg $2'],
     [/^(\d[\d,]*) 天活动记录$/, '$1 active days'],
-    [/^(≈ \$[\s\S]+?) · 日均 (\$[\d.,]+)$/, '$1 · Avg $2/day'],
+    [/^(≈ (?:US)?\$[\s\S]+?) · 日均 ((?:US)?\$[\d.,]+) · 部分未计价$/, '$1 · Avg $2/day · Partial unpriced'],
+    [/^(≈ (?:US)?\$[\s\S]+?) · 日均 ((?:US)?\$[\d.,]+)$/, '$1 · Avg $2/day'],
+    [/^(≈ (?:US)?\$[\s\S]+?) · 部分未计价$/, '$1 · Partial unpriced'],
+    [/^(\S+\s+Tokens)\s*·\s*(≈ (?:US)?\$[\d.,]+)\s*·\s*部分未计价$/, '$1 · $2 · Partial unpriced'],
+    [/^(\S+\s+Tokens)\s*·\s*未计价$/, '$1 · Unpriced'],
     [/^· 今日 ([\s\S]+)$/, '· Today $1'],
     [/^(\$[\d.,]+)\s*\((\d+)天\)$/, '$1 ($2d)'],
     [/^(\d+)月$/, (_, m) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m) - 1] || `${m}M`],
@@ -15065,14 +15315,24 @@ function shouldShowApiRefCost() {
     '模式与档位名保留英文': '模式與等級名保留英文',
     '5 档色阶预设：': '5 級色階預設：',
     '恢复 5 档预设': '恢復 5 級預設',
+    'Token 总计（含缓存）': 'Token 總計（含快取）',
     '处理 Token 总数': '處理 Token 總數',
     '总计': '總計',
     '今日使用': '今日使用',
     '今日': '今日',
+    '本周使用': '本週使用',
+    '本周': '本週',
     '本月使用': '本月使用',
     '本月': '本月',
     '年度使用': '年度使用',
     '本年': '本年',
+    '未计价': '未計價',
+    '暂无可计价数据': '暫無可計價資料',
+    '近 7 天': '近 7 天',
+    '窗口末 7 天': '視窗末 7 天',
+    '窗口末周': '視窗末週',
+    '重设': '重設',
+    '显示默认区间': '顯示預設區間',
     '无限': '無限',
     '默认同时保留右上角进度环、顶栏推理速度、输入框底部脉冲胶囊与 API 参考估算费用；需要极简界面时，可随时切换仅顶栏显示或按需隐藏。': '預設顯示右上角進度環、頂部列的推理速度、輸入框底部的脈衝膠囊與 API 參考金額。可隨時切換為僅在頂部列顯示，或依需要隱藏個別項目。',
     '关闭时隐藏顶栏内联 tok/s 徽章，点击上下文圆环仍可在详情面板查看完整输出速度与首字延迟': '關閉後，頂部列會隱藏 tok/s 徽章。仍可點選上下文圓環，在明細視窗檢視完整輸出速度與首字延遲。',
