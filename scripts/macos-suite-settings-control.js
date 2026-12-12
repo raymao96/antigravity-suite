@@ -89,7 +89,7 @@ async function installControl(session, state) {
     session.initialized = true;
   }
   const { frameTree: { frame } } = await session.call('Page.getFrameTree');
-  if (!/^https:\/\/127\.0\.0\.1:\d+\//.test(frame.url)) return;
+  if (!/^https?:\/\/127\.0\.0\.1:\d+\//.test(frame.url)) return;
   const { executionContextId } = await session.call('Page.createIsolatedWorld', { frameId: frame.id, worldName });
   session.token = randomUUID();
   session.contextId = executionContextId;
